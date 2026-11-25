@@ -1,74 +1,62 @@
 #!/usr/bin/env node
+/**
+ * Packages dist/ into releases/<name>-v<version>-<git hash>.zip for upload to ChurchTools.
+ *
+ * Based on scripts/package.js from churchtools/extension-boilerplate (aaddfe6). Changes:
+ * - The original called os.platform() without importing os, so it crashed everywhere.
+ * - The original produced different layouts per OS (Windows: dist contents at the zip root,
+ *   Unix: a dist/ folder inside the zip). This version writes the zip in Node (fflate) with
+ *   one layout on every OS.
+ *
+ * Layout (UNVERIFIED which one ChurchTools expects):
+ *   default         index.html and assets/ at the zip root
+ *   --layout=folder everything inside a dist/ folder (what the boilerplate's Unix branch did)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { zipSync } from 'fflate';
 
-import fs from 'fs';
-import path from 'path';
-import { execSync } from 'child_process';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const rootDir = path.resolve(__dirname, '..');
-
-// Read package.json for project info
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const projectName = packageJson.name;
-const version = packageJson.version;
+const layout = process.argv.includes('--layout=folder') ? 'folder' : 'root';
 
-// Get git commit hash (short)
-let gitHash = '';
+let gitHash;
 try {
-    gitHash = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
-} catch (error) {
-    console.warn('Warning: Could not get git hash, using timestamp');
+    gitHash = execSync('git rev-parse --short HEAD', { cwd: rootDir, encoding: 'utf8' }).trim();
+} catch {
+    console.warn('Warning: could not get git hash, using timestamp');
     gitHash = Date.now().toString(36);
 }
 
-// Create releases directory
-const releasesDir = path.join(rootDir, 'releases');
-if (!fs.existsSync(releasesDir)) {
-    fs.mkdirSync(releasesDir, { recursive: true });
-}
-
-// Define archive name
-const archiveName = `${projectName}-v${version}-${gitHash}.zip`;
-const archivePath = path.join(releasesDir, archiveName);
-
-console.log('📦 Creating ChurchTools extension package...');
-console.log(`   Project: ${projectName}`);
-console.log(`   Version: ${version}`);
-console.log(`   Git Hash: ${gitHash}`);
-console.log(`   Archive: ${archiveName}`);
-
-// Check if dist directory exists
 const distDir = path.join(rootDir, 'dist');
 if (!fs.existsSync(distDir)) {
-    console.error('❌ Error: dist directory not found. Run "npm run build" first.');
+    console.error('Error: dist directory not found. Run "npm run build" first.');
     process.exit(1);
 }
 
-try {
-    // Create ZIP archive using system zip command or PowerShell on Windows
-    const zipCommand = os.platform() === 'win32'
-        ? `powershell -WorkingDirectory "${rootDir}" -ExecutionPolicy Unrestricted -Command "Compress-Archive -Path 'dist/*' -DestinationPath '${archivePath}' -Force"`
-        : `cd "${rootDir}" && zip -r "${archivePath}" dist/ -x "*.map" "*.DS_Store"`;
-    execSync(zipCommand, { stdio: 'inherit' });
-    
-    console.log('✅ Package created successfully!');
-    console.log(`📁 Location: ${archivePath}`);
-    console.log('');
-    console.log('🚀 Next steps:');
-    console.log('   1. Upload the ZIP file to your ChurchTools instance');
-    console.log('   2. Go to Admin → Extensions → Upload Extension');
-    console.log('   3. Select the ZIP file and install');
-    console.log('');
-    
-    // Show file size
-    const stats = fs.statSync(archivePath);
-    const fileSizeInBytes = stats.size;
-    const fileSizeInMB = (fileSizeInBytes / (1024 * 1024)).toFixed(2);
-    console.log(`📊 Package size: ${fileSizeInMB} MB`);
-    
-} catch (error) {
-    console.error('❌ Error creating package:', error.message);
-    process.exit(1);
+/** Collects files below dir as { 'posix/relative/path': Uint8Array }, skipping source maps. */
+function collect(dir, prefix, out) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) collect(full, rel, out);
+        else if (!entry.name.endsWith('.map') && entry.name !== '.DS_Store') {
+            out[rel] = new Uint8Array(fs.readFileSync(full));
+        }
+    }
+    return out;
 }
+
+const files = collect(distDir, layout === 'folder' ? 'dist' : '', {});
+const suffix = layout === 'folder' ? '-folder' : '';
+const archiveName = `${packageJson.name}-v${packageJson.version}-${gitHash}${suffix}.zip`;
+const releasesDir = path.join(rootDir, 'releases');
+fs.mkdirSync(releasesDir, { recursive: true });
+const archivePath = path.join(releasesDir, archiveName);
+fs.writeFileSync(archivePath, zipSync(files, { level: 9 }));
+
+console.log(`Created ${path.relative(rootDir, archivePath)} (${layout} layout)`);
+for (const name of Object.keys(files)) console.log(`  ${name}`);
+console.log(`Size: ${(fs.statSync(archivePath).size / 1024).toFixed(1)} KiB`);
