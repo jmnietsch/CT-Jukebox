@@ -3,15 +3,23 @@ import { defineConfig, loadEnv } from 'vite';
 
 /**
  * Based on vite.config.ts from churchtools/extension-boilerplate (aaddfe6).
- * Added: a dev proxy for /api (first-party cookies, no CORS entry needed) and optional
- * HTTPS from mkcert files in .cert/ (needed for Safari, see README).
+ * Added for local development only:
+ * - a proxy for /api, so cookies are first-party and no CORS entry is needed;
+ * - the proxy adds `Authorization: Login <CT_LOGIN_TOKEN>` on the server side, so the test
+ *   account's token never reaches browser code (header format from our instance's OpenAPI
+ *   spec, securityScheme "Login-Token-Header");
+ * - optional HTTPS from mkcert files in .cert/ (Safari, see README).
  */
-export default ({ mode }: { mode: string }) => {
-    const env = loadEnv(mode, process.cwd());
-    process.env = { ...process.env, ...env };
+export const DEFAULT_KEY = 'lobpreis-jukebox';
 
-    const target = env.VITE_BASE_URL;
-    const useProxy = (env.VITE_DEV_API ?? 'proxy') !== 'direct' && Boolean(target);
+export default ({ mode, command }: { mode: string; command: 'serve' | 'build' }) => {
+    // '' prefix: also read non-VITE_ variables, but only VITE_* are exposed to the client.
+    const env = loadEnv(mode, process.cwd(), '');
+    const key = env.VITE_KEY || DEFAULT_KEY;
+    const target = env.VITE_BASE_URL || env.CT_BASE_URL;
+    const token = command === 'serve' ? env.CT_LOGIN_TOKEN : undefined;
+    const useProxy = command === 'serve' && (env.VITE_DEV_API ?? 'proxy') !== 'direct' && Boolean(target);
+
     const certFile = '.cert/localhost.pem';
     const keyFile = '.cert/localhost-key.pem';
     const https =
@@ -20,22 +28,33 @@ export default ({ mode }: { mode: string }) => {
             : undefined;
 
     return defineConfig({
-        base: `/ccm/${env.VITE_KEY}/`,
+        base: `/ccm/${key}/`,
+        define: {
+            'import.meta.env.VITE_KEY': JSON.stringify(key),
+            'import.meta.env.VITE_BASE_URL': JSON.stringify(command === 'serve' ? (target ?? '') : ''),
+        },
         server: {
             https,
+            // Never expose the token-injecting proxy to the network.
+            host: 'localhost',
             proxy: useProxy
                 ? {
                       '/api': {
                           target,
                           changeOrigin: true,
                           secure: true,
-                          // Make ChurchTools' cookies first-party for localhost.
                           cookieDomainRewrite: '',
                           configure: (proxy) => {
-                              proxy.on('proxyReq', (proxyReq) => {
-                                  // ChurchTools may compare Origin with its own host.
-                                  if (proxyReq.getHeader('origin')) proxyReq.setHeader('origin', target);
+                              proxy.on('proxyReq', (proxyReq, req) => {
+                                  if (proxyReq.getHeader('origin')) proxyReq.setHeader('origin', target!);
                                   proxyReq.removeHeader('referer');
+                                  // The spike's "anonymous" probe must not be logged in.
+                                  if (req.headers['x-spike-anonymous']) {
+                                      proxyReq.removeHeader('cookie');
+                                      proxyReq.removeHeader('x-spike-anonymous');
+                                      return;
+                                  }
+                                  if (token) proxyReq.setHeader('authorization', `Login ${token}`);
                               });
                               proxy.on('proxyRes', (proxyRes) => {
                                   const cookies = proxyRes.headers['set-cookie'];

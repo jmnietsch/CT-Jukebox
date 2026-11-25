@@ -1,0 +1,153 @@
+/* Scoped under .spike so it doesn't fight ChurchTools' own styles if the page isn't framed. */
+.spike {
+    --bg: #f3f5f8;
+    --ink: #0f1b2d;
+    --muted: #5b6678;
+    --accent: #2b50d8;
+    --ok: #1d7a3a;
+    --fail: #b3261e;
+    --warn: #9a6200;
+    --line: #d9dee7;
+    box-sizing: border-box;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.spike *,
+.spike *::before,
+.spike *::after {
+    box-sizing: inherit;
+}
+.spike h1 {
+    font-size: 1.5rem;
+    margin: 0 0 8px;
+}
+.spike h2 {
+    font-size: 1.2rem;
+    margin: 0 0 4px;
+}
+.spike h3 {
+    font-size: 1rem;
+    margin: 16px 0 6px;
+}
+.spike .spike-header,
+.spike .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+.spike .intro,
+.spike .muted {
+    color: var(--muted);
+}
+.spike .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0;
+}
+.spike button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+.spike button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+.spike button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.spike .player {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    aspect-ratio: 16 / 9;
+    background: #000;
+}
+.spike .player iframe,
+.spike .player > div {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+.spike .grid2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+}
+.spike figure {
+    margin: 0;
+}
+.spike figcaption {
+    font-size: 12px;
+    color: var(--muted);
+    word-break: break-all;
+}
+.spike table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.spike th,
+.spike td {
+    text-align: left;
+    vertical-align: top;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--line);
+    word-break: break-word;
+}
+.spike .badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+}
+.spike .badge-ok { background: var(--ok); }
+.spike .badge-fail { background: var(--fail); }
+.spike .badge-warn { background: var(--warn); }
+.spike .badge-wait,
+.spike .badge-info { background: var(--muted); }
+.spike .verdict {
+    font-size: 1.05rem;
+}
+.spike .log {
+    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    max-height: 240px;
+    overflow: auto;
+    padding-left: 24px;
+}
+.spike .log-ok { color: var(--ok); }
+.spike .log-fail { color: var(--fail); }
+.spike pre.json,
+.spike textarea.report {
+    width: 100%;
+    max-height: 320px;
+    overflow: auto;
+    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    background: var(--bg);
+    padding: 8px;
+    border: 1px solid var(--line);
+    white-space: pre-wrap;
+}
+.spike details {
+    margin-top: 12px;
+}
