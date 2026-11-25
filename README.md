@@ -1,114 +1,70 @@
-# ChurchTools Extension Boilerplate
+# Lobpreis-Jukebox (ChurchTools extension)
 
-This project provides a boilerplate for building your own extension for [ChurchTools](https://www.church.tools).
+A ChurchTools extension that plays single worship songs as segments of the church's public
+YouTube service recordings, using the official embedded YouTube player. Nothing is downloaded
+or re-hosted. It runs at `/ccm/lobpreis-jukebox/` on our ChurchTools instance, with the
+visitor's own ChurchTools session.
 
-## Getting Started
+**Current state: Phase 0 spike.** The page is a diagnostics page, not the jukebox yet.
+Results go into [SPIKE_RESULTS.md](SPIKE_RESULTS.md), install steps are in [INSTALL.md](INSTALL.md).
 
-### Prerequisites
+Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
+(commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
+separate `Youtube_Jukebox` project and is only copied from, never changed.
 
--   Node.js 20.19+ or 22.12+ (Node.js 24 LTS recommended)
--   npm or yarn
+## Requirements
 
-### Installation
+Node.js 20.19+ or 22.12+, npm.
 
-1. Clone the repository
-2. Install dependencies:
-    ```bash
-    npm install
-    ```
+## Commands
 
-### Optional: Using Dev Container
-
-This project includes a dev container configuration. If you use VS Code with the "Dev Containers" extension, you can:
-
-1. Clone the repository
-2. Open it in VS Code
-3. Click the Remote Indicator in the bottom-left corner of VS Code status bar
-4. Select "Reopen in Container"
-
-The container includes the tools mentioned in the prerequisites pre-installed and also runs `npm install` on startup.
+```sh
+npm install
+npm run dev            # dev server, http://localhost:5173/ccm/lobpreis-jukebox/
+npm test               # Vitest
+npm run build          # type check + build into dist/
+npm run deploy         # build + zip into releases/ (index.html at the zip root)
+npm run deploy:folder  # same, but files inside a dist/ folder in the zip
+```
 
 ## Configuration
 
-Copy `.env-example` to `.env` and fill in your data.
+Copy `.env-example` to `.env` (git-ignored). See the comments there. The extension key
+defaults to `lobpreis-jukebox` and must equal the key the extension has in ChurchTools;
+it becomes the URL path and is used to find the extension's key-value module.
 
-In the `.env` file, configure the necessary constants for your project. This file is included in `.gitignore` to prevent sensitive data from being committed to version control.
+## Local development against our instance
 
-## Development and Deployment
+The dev server proxies `/api` to `CT_BASE_URL`. That has three effects:
 
-### Development Server
+- **No CORS entry needed.** The browser only talks to `localhost`.
+- **Login without a browser session.** The proxy adds `Authorization: Login <CT_LOGIN_TOKEN>`
+  to every proxied request, on the server side. The token never reaches browser code and is
+  never in `dist/`. Use a test/bot account (e.g. a dedicated bot account), never a personal or
+  admin account. The dev server only listens on `localhost`.
+- **Safari.** Safari drops `Secure; SameSite=None` cookies on `http://localhost` and blocks
+  third-party cookies. The proxy makes cookies first-party and rewrites them for plain HTTP.
+  This only matters for cookie sessions (`VITE_DEV_API=direct` or a browser login); the
+  token header doesn't need cookies. If you need real HTTPS locally, create a certificate with
+  [mkcert](https://github.com/FiloSottile/mkcert) and put it at `.cert/localhost.pem` and
+  `.cert/localhost-key.pem` (git-ignored); the dev server then uses `https://localhost:5173`.
 
-Start a development server with hot-reload:
+Without the proxy (`VITE_DEV_API=direct`), the browser calls the instance directly. Then add
+`http://localhost:5173` under *System settings → Integrations → API → Cross-Origin Resource
+Sharing* in ChurchTools (path from the boilerplate README, unverified on our version), and log
+in to ChurchTools in the same browser.
 
-```bash
-npm run dev
-```
+## API notes
 
-> **Note:** For local development, make sure to configure CORS in your ChurchTools
-> instance to allow requests from your local development server
-> (typically `http://localhost:5173`).
-> This can be done in the ChurchTools admin settings under:
-> "System Settings" > "Integrations" > "API" > "Cross-Origin Resource Sharing"
->
-> If login works in Chrome but not in Safari, the issue is usually that Safari has stricter cookie handling:
-> - Safari blocks `Secure; SameSite=None` cookies on `http://localhost` (Chrome allows them in dev).
-> - Safari also blocks cookies if the API is on another domain (third‑party cookies).
->
-> **Fix:**
-> 1. Use a Vite proxy so API calls go through your local server (`/api → https://xyz.church.tools`). This makes cookies look first‑party.
-> 2. Run your dev server with **HTTPS**. You can generate a local trusted certificate with [mkcert](https://github.com/FiloSottile/mkcert).
->
-> With proxy + HTTPS, Safari will accept and store cookies just like Chrome.
+Checked against our instance's OpenAPI spec (`/system/runtime/swagger/openapi.json`,
+OpenAPI 3.1, downloaded 2026-11-25):
 
-### Building for Production
+| Endpoint | In spec | Notes |
+|---|---|---|
+| `GET /whoami` | yes | Anonymous: 200 with `id: -1`. `?only_allow_authenticated=true`: 401. |
+| `GET /permissions/global` | yes | Per-module permissions; custom modules appear as extra keys. |
+| `GET /events`, `GET /events/{id}/agenda`, `GET /events/{id}/agenda/songs` | yes | For Phase 1. |
+| `GET /songs`, `GET /songs/{id}` (`include`) | yes | For Phase 1. |
+| `/custommodules/...` (KV store) | **no** | Only the schemas (`CustomModule*`) are in the spec, not the paths. Paths come from the boilerplate README. **Unverified.** On 2026-11-25, before the extension was installed, both `GET /custommodules` and `GET /custommodules/lobpreis-jukebox` answered 404 `Not found.`, with and without login. |
 
-To create a production build:
-
-```bash
-npm run build
-```
-
-### Preview Production Build
-
-To preview the production build locally:
-
-```bash
-npm run preview
-```
-
-### Deployment
-
-To build and package your extension for deployment:
-
-```bash
-npm run deploy
-```
-
-This command will:
-
-1. Build the project
-2. Package it using the `scripts/package.js` script
-
-You can find the package in the `releases` directory.
-
-## API
-
-Following endpoints are available. Permissions are possible per route. Types are documented in `ct-types.d.ts` (CustomModuleCreate, CustomModuleDataCategoryCreate, CustomModuleDataValueCreate)
-
-GET `/custommodules` get all extensions  
-GET `/custommodules/{extensionkey}` get an extensions by its key  
-GET `/custommodules/{moduleId}` get an extension by its ID
-
-GET `/custommodules/{moduleId}/customdatacategories`  
-POST `/custommodules/{moduleId}/customdatacategories`  
-PUT `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}`  
-DELETE `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}`
-
-GET `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues`  
-POST `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues`  
-PUT `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues/{valueId}`  
-DELETE `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues/{valueId}`
-
-## Support
-
-For questions about the ChurchTools API, visit the [Forum](https://forum.church.tools).
+Auth header format `Authorization: Login <token>` is from the spec's security schemes.
