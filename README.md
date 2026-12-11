@@ -5,7 +5,7 @@ YouTube service recordings, using the official embedded YouTube player. Nothing 
 or re-hosted. It runs at `/ccm/lobpreis-jukebox/` on our ChurchTools instance, with the
 visitor's own ChurchTools session.
 
-**Current state: Phase 0 spike.** The page is a diagnostics page, not the jukebox yet.
+**Current state: Phase 0 spike.** Roadmap and open questions: [PLAN.md](PLAN.md). The page is a diagnostics page, not the jukebox yet.
 Results go into [SPIKE_RESULTS.md](SPIKE_RESULTS.md), install steps are in [INSTALL.md](INSTALL.md).
 
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
