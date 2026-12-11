@@ -25,7 +25,15 @@ npm test               # Vitest
 npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
 npm run deploy:folder  # same, but files inside a dist/ folder in the zip
+npm run seed:test      # fill the TEST instance with demo data (see the script's header)
 ```
+
+## Layout
+
+- `src/spike/`, `src/panels/`: the Phase-0 diagnostics page (what `main.ts` shows today).
+- `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox`.
+- `src/catalog/`: builds the published catalog from ChurchTools data (PLAN.md, D1).
+- `data/import/`: prototype data for seeding and the one-off timing import.
 
 ## Configuration
 
