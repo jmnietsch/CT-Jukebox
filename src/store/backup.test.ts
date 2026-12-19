@@ -57,4 +57,13 @@ describe('backup', () => {
         ]);
         expect(replace.settings).toEqual(settings);
     });
+
+    it('leaves the YouTube API key out of the file and keeps the one here on import', () => {
+        const withKey = { ...settings, youtubeChannel: '@example', youtubeApiKey: 'secret' };
+        const backup = parseBackup(JSON.parse(JSON.stringify(buildBackup(withKey, [], { host: '', extensionKey: '' }))));
+        expect(backup.settings).toEqual({ ...settings, youtubeChannel: '@example' });
+        expect(planBackupImport(backup, new Map(), withKey, 'replace').settings).toBeNull();
+        const other = { ...withKey, youtubeChannel: '@old' };
+        expect(planBackupImport(backup, new Map(), other, 'replace').settings).toEqual(withKey);
+    });
 });

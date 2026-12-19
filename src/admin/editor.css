@@ -364,3 +364,16 @@
   text-decoration: line-through;
   color: var(--text-muted);
 }
+
+.editor-item-timing.is-suggested {
+  color: var(--warning, #b7791f);
+  font-style: italic;
+}
+
+.editor-suggestion-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  background: color-mix(in srgb, var(--warning, #b7791f) 14%, transparent);
+}

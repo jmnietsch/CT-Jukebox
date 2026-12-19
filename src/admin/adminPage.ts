@@ -17,6 +17,13 @@ import { parseTimings } from '../jukebox/data/timings';
 import { initThemeToggle } from '../jukebox/ui/theme';
 import { planPrototypeImport, type SeedMap } from './importPrototype';
 import { parseYouTubeId } from './youtubeId';
+import { fetchChannelVideos, parseChannel } from '../youtube/dataApi';
+import {
+    CONFIDENCE_LABELS,
+    MATCHED_BY_LABELS,
+    suggestRecordings,
+    type RecordingSuggestion,
+} from '../youtube/match';
 import '../jukebox/styles/base.css';
 import './admin.css';
 import { el, errorText } from './dom';
@@ -82,6 +89,21 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const importApply = el('button', { type: 'button', class: 'button button-primary' }, 'Import ausführen');
     importApply.hidden = true;
     const backupStatus = el('p', { class: 'admin-log', role: 'status' });
+    const channelInput = el('input', { type: 'text', class: 'field-control', id: 'yt-channel', placeholder: '@kanalname' });
+    const apiKeyInput = el('input', {
+        // Text, masked by CSS: a password field invites the browser to fill in the ChurchTools login.
+        type: 'text',
+        class: 'field-control admin-secret',
+        id: 'yt-key',
+        autocomplete: 'off',
+        spellcheck: 'false',
+        placeholder: 'AIza…',
+    });
+    const saveYouTubeButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Speichern');
+    const searchButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Aufnahmen suchen');
+    const acceptAllButton = el('button', { type: 'button', class: 'button button-primary' }, 'Alle sicheren Vorschläge übernehmen');
+    acceptAllButton.hidden = true;
+    const youtubeStatus = el('p', { class: 'admin-log', role: 'status' });
     const tableBody = el('tbody');
     const summary = el('p', { class: 'admin-muted' });
 
@@ -115,6 +137,28 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 { class: 'card' },
                 el('div', { class: 'admin-actions' }, publishButton, reloadButton, importButton),
                 status,
+            ),
+            el(
+                'section',
+                { class: 'card' },
+                el('h2', {}, 'Aufnahmen finden'),
+                el(
+                    'p',
+                    {},
+                    'Sucht im YouTube-Kanal der Gemeinde nach den Aufnahmen der Gottesdienste, die noch keine haben ',
+                    '(Livestream am selben Tag, sonst Datum im Titel). Vorschläge erscheinen in der Tabelle und werden erst mit „Übernehmen“ gespeichert. ',
+                    'Der API-Schlüssel ist nur für Jukebox-Admins lesbar und kommt nicht in die Sicherung.',
+                ),
+                el(
+                    'div',
+                    { class: 'admin-settings' },
+                    el('label', { for: 'yt-channel' }, 'YouTube-Kanal', channelInput),
+                    el('label', { for: 'yt-key' }, 'YouTube-API-Schlüssel', apiKeyInput),
+                    saveYouTubeButton,
+                    searchButton,
+                    acceptAllButton,
+                ),
+                youtubeStatus,
             ),
             el(
                 'section',
@@ -170,7 +214,18 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     let settings: StoredValue<JukeboxSettings> | null = null;
     let recordings = new Map<number, StoredValue<RecordingEntry>>();
     let preview: CatalogService[] = [];
-    const buttons = [saveSettingsButton, reloadButton, importButton, publishButton, exportButton, importApply];
+    const buttons = [
+        saveSettingsButton,
+        reloadButton,
+        importButton,
+        publishButton,
+        exportButton,
+        importApply,
+        saveYouTubeButton,
+        searchButton,
+        acceptAllButton,
+    ];
+    let suggestions = new Map<number, RecordingSuggestion>();
     let pendingBackup: JukeboxBackup | null = null;
 
     function requireStore(): KvStore {
@@ -219,6 +274,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 input.value = recordings.get(service.eventId)?.data.youtubeVideoId ?? '';
                 const state = el('span', { class: 'state' });
                 input.addEventListener('change', () => void saveVideo(service, input, state));
+                const suggestion = recordings.get(service.eventId)?.data.youtubeVideoId ? undefined : suggestions.get(service.eventId);
+                const hint = suggestion ? suggestionHint(service, suggestion, input, state) : null;
                 return el(
                     'tr',
                     {},
@@ -226,7 +283,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     el('td', {}, service.name),
                     el('td', { class: 'num' }, `${songs.length} (${timed})`),
                     el('td', { class: 'num' }, sermon ? 'ja' : '–'),
-                    el('td', {}, input),
+                    el('td', {}, input, hint ?? ''),
                     el('td', {}, state),
                     el(
                         'td',
@@ -236,6 +293,97 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 );
             }),
         );
+    }
+
+    function suggestionHint(
+        service: CatalogService,
+        suggestion: RecordingSuggestion,
+        input: HTMLInputElement,
+        state: HTMLElement,
+    ): HTMLElement {
+        const accept = el('button', { type: 'button', class: 'button button-secondary admin-accept' }, 'Übernehmen');
+        accept.addEventListener('click', () => {
+            input.value = suggestion.videoId;
+            void saveVideo(service, input, state).then(() => {
+                if (recordings.get(service.eventId)?.data.youtubeVideoId === suggestion.videoId) renderRows();
+            });
+        });
+        const time = new Date(suggestion.videoTime).toLocaleString('de-DE', {
+            timeZone: 'Europe/Berlin',
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+        return el(
+            'div',
+            { class: `admin-suggestion admin-suggestion-${suggestion.confidence}` },
+            el('span', {}, 'Vorschlag: '),
+            el(
+                'a',
+                { href: `https://www.youtube.com/watch?v=${suggestion.videoId}`, target: '_blank', rel: 'noopener noreferrer' },
+                suggestion.title || suggestion.videoId,
+            ),
+            el(
+                'span',
+                { class: 'admin-muted' },
+                ` (${MATCHED_BY_LABELS[suggestion.matchedBy]}, ${time}, ${CONFIDENCE_LABELS[suggestion.confidence]}) `,
+            ),
+            accept,
+        );
+    }
+
+    function youtubeReady(): boolean {
+        const config = currentSettings();
+        return !!config.youtubeApiKey && !!config.youtubeChannel;
+    }
+
+    /** Services in the table without a recording. */
+    function servicesWithoutRecording(): CatalogService[] {
+        return preview.filter((service) => !recordings.get(service.eventId)?.data.youtubeVideoId);
+    }
+
+    async function searchRecordings(): Promise<string> {
+        const config = currentSettings();
+        if (!youtubeReady()) throw new Error('Bitte zuerst Kanal und API-Schlüssel eintragen und speichern.');
+        const open = servicesWithoutRecording();
+        if (open.length === 0) {
+            suggestions = new Map();
+            renderRows();
+            acceptAllButton.hidden = true;
+            return 'Alle Gottesdienste haben schon eine Aufnahme.';
+        }
+        const oldest = open.reduce((min, service) => (service.date < min ? service.date : min), open[0].date);
+        const videos = await fetchChannelVideos({
+            apiKey: config.youtubeApiKey ?? '',
+            channel: config.youtubeChannel ?? '',
+            since: oldest,
+        });
+        const taken = new Set(
+            [...recordings.values()].map((value) => value.data.youtubeVideoId).filter((id): id is string => !!id),
+        );
+        suggestions = suggestRecordings(open, videos, taken);
+        renderRows();
+        const sure = [...suggestions.values()].filter((suggestion) => suggestion.confidence === 'high').length;
+        acceptAllButton.hidden = sure === 0;
+        const missing = open.length - suggestions.size;
+        return (
+            `${videos.length} Videos im Kanal gelesen. ${suggestions.size} von ${open.length} Gottesdiensten ohne Aufnahme haben einen Vorschlag` +
+            (sure ? ` (${sure} sicher)` : '') +
+            (missing ? `, ${missing} ohne Treffer (Link dort von Hand eintragen).` : '.')
+        );
+    }
+
+    async function runYouTube(label: string, task: () => Promise<string>): Promise<void> {
+        setBusy(true);
+        youtubeStatus.textContent = `${label} …`;
+        try {
+            youtubeStatus.textContent = await task();
+        } catch (error) {
+            youtubeStatus.textContent = `${label} fehlgeschlagen: ${errorText(error)}`;
+        } finally {
+            setBusy(false);
+        }
     }
 
     async function saveVideo(service: CatalogService, input: HTMLInputElement, state: HTMLElement): Promise<void> {
@@ -287,9 +435,17 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         settings = await readSettings(store);
         fromInput.value = currentSettings().fromDate;
         calendarsInput.value = currentSettings().calendarNames.join(', ');
+        channelInput.value = currentSettings().youtubeChannel ?? '';
+        apiKeyInput.value = currentSettings().youtubeApiKey ?? '';
         recordings = await readRecordings(store);
         preview = await build();
         renderRows();
+        if (youtubeReady() && servicesWithoutRecording().length > 0) {
+            // Not awaited: the page is usable while YouTube answers; the buttons stay free.
+            void searchRecordings()
+                .then((text) => (youtubeStatus.textContent = text))
+                .catch((error: unknown) => (youtubeStatus.textContent = `Aufnahmen suchen fehlgeschlagen: ${errorText(error)}`));
+        }
         return 'Geladen. Änderungen an Aufnahmen werden sofort gespeichert, für Hörer sichtbar erst nach „Katalog veröffentlichen“.';
     }
 
@@ -313,6 +469,54 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     );
 
     reloadButton.addEventListener('click', () => void run('Laden', load));
+
+    saveYouTubeButton.addEventListener('click', () =>
+        void runYouTube('Speichern', async () => {
+            const channel = channelInput.value.trim();
+            const apiKey = apiKeyInput.value.trim();
+            if (channel && !parseChannel(channel)) {
+                throw new Error('Kanal nicht erkannt. Erwartet @name, eine Kanal-ID (UC…) oder einen Kanal-Link.');
+            }
+            const next: JukeboxSettings = { ...currentSettings() };
+            if (channel) next.youtubeChannel = channel;
+            else delete next.youtubeChannel;
+            if (apiKey) next.youtubeApiKey = apiKey;
+            else delete next.youtubeApiKey;
+            settings = await saveSettings(requireStore(), next, settings);
+            if (!youtubeReady()) return 'Gespeichert. Für die Suche fehlen noch Kanal oder Schlüssel.';
+            try {
+                return `Gespeichert. ${await searchRecordings()}`;
+            } catch (error) {
+                return `Gespeichert, aber die Suche ging nicht: ${errorText(error)}`;
+            }
+        }),
+    );
+
+    searchButton.addEventListener('click', () => void runYouTube('Aufnahmen suchen', searchRecordings));
+
+    acceptAllButton.addEventListener('click', () =>
+        void runYouTube('Übernehmen', async () => {
+            let saved = 0;
+            for (const suggestion of suggestions.values()) {
+                if (suggestion.confidence !== 'high') continue;
+                const existing = recordings.get(suggestion.eventId);
+                if (existing?.data.youtubeVideoId) continue;
+                const entry: RecordingEntry = {
+                    version: 1,
+                    eventId: suggestion.eventId,
+                    timings: {},
+                    ...existing?.data,
+                    youtubeVideoId: suggestion.videoId,
+                    updatedAt: new Date().toISOString(),
+                };
+                recordings.set(suggestion.eventId, await saveRecording(requireStore(), entry, existing));
+                saved += 1;
+            }
+            renderRows();
+            acceptAllButton.hidden = true;
+            return `${saved} Aufnahmen übernommen. Für Hörer sichtbar nach „Katalog veröffentlichen“ oder beim Speichern der Zeitmarken.`;
+        }),
+    );
 
     importButton.addEventListener('click', () =>
         void run('Import', async () => {
