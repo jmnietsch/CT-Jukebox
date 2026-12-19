@@ -20,11 +20,19 @@ So arbeitet es:
 
 ## Einrichten (Windows, einmalig)
 
+Das Skript gibt es als Zip im Editor der Erweiterung („Skript herunterladen“) oder hier im Repo.
 Voraussetzungen: **Python 3.10–3.13** (TensorFlow gibt es für 3.14 noch nicht) und **ffmpeg**
-im PATH (`winget install Gyan.FFmpeg`).
+im PATH:
 
 ```powershell
-cd tools\segment-finder
+winget install --id Python.Python.3.12 -e
+winget install --id Gyan.FFmpeg -e
+```
+
+Dann im Ordner des Skripts **`setup.bat`** starten (legt `.venv` an, installiert alles und
+eine `.env`-Vorlage). Von Hand geht es so:
+
+```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
@@ -33,6 +41,9 @@ pip install --no-deps "inaSpeechSegmenter>=0.8,<0.9"
 
 (`--no-deps`, weil inaSpeechSegmenter sonst `tensorflow[and-cuda]` verlangt, das es für
 Windows nicht gibt. Läuft auf der CPU: etwa 1 Minute pro Gottesdienst.)
+
+Danach startet **`finde.bat`** das Skript mit dieser Umgebung, z. B.
+`finde.bat https://www.youtube.com/watch?v=testVideo04 --event 1234`.
 
 Für den Ablauf aus ChurchTools eine Datei `tools\segment-finder\.env` anlegen (nicht im Git):
 

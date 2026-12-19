@@ -28,3 +28,4 @@ releases
 # local mkcert certificates for the HTTPS dev server
 .cert
 
+public/segment-finder.zip

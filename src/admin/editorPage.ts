@@ -285,6 +285,12 @@ class Editor {
     private audio: AudioSuggestions | null = null;
     private readonly segmentsInput = el('input', { type: 'file', accept: 'application/json,.json', hidden: '' });
     private readonly segmentsButton = button('Vorschläge aus Datei laden');
+    /** The local script itself, served with the extension (scripts/bundle-segment-finder.mjs). */
+    private readonly scriptLink = el(
+        'a',
+        { href: `${import.meta.env.BASE_URL}segment-finder.zip`, download: 'segment-finder.zip' },
+        'Skript herunterladen',
+    );
     private readonly startValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly endValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly markStart = button('Start setzen (S)', 'primary');
@@ -529,7 +535,9 @@ class Editor {
                     { class: 'admin-muted editor-hint' },
                     '„Fehlende Marken vorschlagen“ setzt Start und Ende aller Abschnitte ohne Zeitmarke nach Kapitelmarken oder den ',
                     'geplanten Zeiten im Ablaufplan; am genauesten, wenn das erste Lied schon markiert ist. ',
-                    '„Vorschläge aus Datei laden“ nimmt stattdessen die Audio-Analyse des Segment-Finders (…segments.json vom PC).',
+                    '„Vorschläge aus Datei laden“ nimmt stattdessen die Audio-Analyse des Segment-Finders (…segments.json vom PC; ',
+                    this.scriptLink,
+                    ', entpacken, setup.bat starten, Anleitung in README.md).',
                 ),
                 el(
                     'p',
