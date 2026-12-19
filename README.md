@@ -5,8 +5,10 @@ YouTube service recordings, using the official embedded YouTube player. Nothing 
 or re-hosted. It runs at `/ccm/lobpreis-jukebox/` on our ChurchTools instance, with the
 visitor's own ChurchTools session.
 
-**Current state: Phase 0 spike.** Roadmap and open questions: [PLAN.md](PLAN.md). The page is a diagnostics page, not the jukebox yet.
-Results go into [SPIKE_RESULTS.md](SPIKE_RESULTS.md), install steps are in [INSTALL.md](INSTALL.md).
+**Current state: Phase 1, read-only jukebox.** Roadmap and open questions: [PLAN.md](PLAN.md).
+Pages: the jukebox (default), `?view=admin` to build and publish the catalog, and
+`?view=diagnose` for the Phase-0 diagnostics, whose results go into
+[SPIKE_RESULTS.md](SPIKE_RESULTS.md). Install steps are in [INSTALL.md](INSTALL.md).
 
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
 (commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
@@ -30,9 +32,12 @@ npm run seed:test -- --songs-backup <dir>   # fill the TEST instance (see the sc
 
 ## Layout
 
-- `src/spike/`, `src/panels/`: the Phase-0 diagnostics page (what `main.ts` shows today).
-- `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox`.
-- `src/catalog/`: builds the published catalog from ChurchTools data (PLAN.md, D1).
+- `src/main.ts`: picks the view (jukebox, admin, diagnose).
+- `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox` (`app.ts` is the page).
+- `src/catalog/`: builds the published catalog (services with segments) from ChurchTools data (PLAN.md, D1).
+- `src/store/`: the extension's key-value store (`catalog`, `recordings`, `settings`).
+- `src/admin/`: the admin view, YouTube link parsing, the prototype timing import.
+- `src/spike/`, `src/panels/`: the Phase-0 diagnostics page.
 - `data/import/`: prototype data for seeding and the one-off timing import.
 
 ## Configuration

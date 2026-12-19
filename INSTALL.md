@@ -47,3 +47,34 @@ response header of the page.
 
 The spike creates one data category `spike` with one value. Deleting the extension
 (or later just that category) removes it.
+
+# Phase 1: the jukebox (v0.1.x)
+
+Same upload as above (`releases/lobpreis-jukebox-v0.1.0-<hash>.zip`).
+
+**The key is built into the zip.** The page loads its files from `/ccm/<key>/assets/…`, so
+the key given in ChurchTools must be the one the zip was built for (default
+`lobpreis-jukebox`). For another key, build with `VITE_KEY=<key> npm run deploy`. A wrong key
+shows as "MIME type text/html" errors for `assets/index-….js` and an empty page. (The test
+instance uses the key `jbox`.) The diagnostics page
+is still there at `/ccm/lobpreis-jukebox/?view=diagnose`, so the Phase-0 runs can be done
+with this build too.
+
+1. Open `/ccm/lobpreis-jukebox/?view=admin` (or "Verwaltung" in the jukebox header, shown to
+   people with "Abläufe sehen" rights) as the jukebox admin.
+2. Check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
+   instance use 2025-01-01, because two prototype services are from 2025.
+3. "Zeitmarken aus dem Prototyp importieren" (once). It finds the prototype's songs by
+   agenda item id, on the test instance through `data/import/seed-map.json`.
+4. Enter missing YouTube recordings per service (link or id; saved at once).
+5. "Katalog veröffentlichen". Then open the jukebox as a normal member.
+
+Rights for the extension (names as in the permission object, see SPIKE_RESULTS.md):
+
+| Who | Rights |
+|---|---|
+| Members | `view`; `view custom data` on the category "Katalog" |
+| Jukebox admin | additionally `create custom category`; `view custom category`, `view custom data`, `create custom data`, `edit custom data`, `delete custom data` on all three categories (Katalog, Aufnahmen, Einstellungen); plus ChurchTools' own rights to see the services calendar, its Abläufe, the songs and the Dienst "Musik" |
+
+The categories are created on first use by the admin view, so per-category rights can only
+be set after step 2.

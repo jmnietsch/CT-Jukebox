@@ -1,21 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { buildCatalogService, catalogSongs, linkedSongIds, localDate, musicTeam, DEFAULT_SETTINGS } from './build';
+import { buildCatalogService, catalogSegments, isSermonItem, linkedSongIds, localDate, musicTeam, DEFAULT_SETTINGS } from './build';
 import { agenda, event, songs } from './fixtures/ct';
 
 const songsById = new Map(songs.map((song) => [song.id!, song]));
 
-describe('catalogSongs', () => {
-    it('keeps linked songs and song-like text items in agenda order', () => {
-        const result = catalogSongs(agenda, songsById);
-        expect(result.map((song) => [song.agendaItemId, song.position])).toEqual([
-            [901, 1],
-            [903, 2],
-            [904, 3],
+const songSegments = () => catalogSegments(agenda, songsById).filter((segment) => segment.kind === 'song');
+
+describe('catalogSegments', () => {
+    it('keeps linked songs, song-like text items and sermons in agenda order', () => {
+        const result = catalogSegments(agenda, songsById);
+        expect(result.map((segment) => [segment.agendaItemId, segment.kind, segment.position])).toEqual([
+            [901, 'song', 1],
+            [902, 'sermon', 1],
+            [903, 'song', 2],
+            [904, 'song', 3],
         ]);
     });
 
+    it('recognises sermons by title or by the Dienst [Predigt]', () => {
+        expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Predigt: Lukas 15' })).toBe(true);
+        expect(
+            isSermonItem({ id: 1, type: 'text', position: 1, title: 'Wort', responsible: { text: '[Predigt]' } }),
+        ).toBe(true);
+        expect(isSermonItem({ id: 1, type: 'header', position: 1, title: 'Predigt' })).toBe(false);
+        expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Gebet' })).toBe(false);
+    });
+
+    it('attaches timings by agenda item id', () => {
+        const timing = { startSec: 10, endSec: 200, gainDb: -3 };
+        const result = catalogSegments(agenda, songsById, { '903': timing });
+        expect(result.find((segment) => segment.agendaItemId === 903)?.timing).toEqual(timing);
+        expect(result.find((segment) => segment.agendaItemId === 901)?.timing).toBeNull();
+    });
+
     it('takes the title from the linked song, not the item title', () => {
-        const [, second, third] = catalogSongs(agenda, songsById);
+        const [, second, third] = songSegments();
         expect(second).toMatchObject({
             title: 'FJ4, 130 - Heilig, heilig das Lamm Gottes',
             songId: 65,
@@ -57,18 +76,18 @@ describe('buildCatalogService', () => {
             event,
             agenda,
             songsById,
-            youtubeVideoId: 'testVideo01',
+            recording: { version: 1, eventId: 2064, youtubeVideoId: 'testVideo01', timings: {}, updatedAt: '' },
             now: new Date('2026-12-11T10:00:00Z'),
         });
         expect(service).toMatchObject({
-            version: 1,
+            version: 2,
             eventId: 2064,
             date: '2026-11-15',
             name: 'Gottesdienst',
             youtubeVideoId: 'testVideo01',
             publishedAt: '2026-12-11T10:00:00.000Z',
         });
-        expect(service.songs).toHaveLength(3);
+        expect(service.segments).toHaveLength(4);
         expect(JSON.stringify(service)).not.toContain('Muster');
     });
 

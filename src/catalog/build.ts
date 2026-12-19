@@ -1,5 +1,13 @@
 import { looksLikeSongTitle, parseSongName, stripSongLabel } from './songName';
-import { CATALOG_VERSION, type CatalogPerson, type CatalogService, type CatalogSong } from './types';
+import {
+    CATALOG_VERSION,
+    type CatalogPerson,
+    type CatalogSegment,
+    type CatalogService,
+    type RecordingEntry,
+    type SegmentKind,
+    type SegmentTiming,
+} from './types';
 
 /*
  * Minimal structural views of the ChurchTools responses we read (full types in
@@ -102,29 +110,55 @@ export function musicTeam(event: CtEventLike, agenda: CtAgendaLike, settings: Ca
     return [...found.values()].sort((a, b) => a.firstName.localeCompare(b.firstName, 'de'));
 }
 
-export function catalogSongs(agenda: CtAgendaLike, songsById: ReadonlyMap<number, CtSongLike>): CatalogSong[] {
-    const items = [...agenda.items].sort((a, b) => a.position - b.position);
-    const result: CatalogSong[] = [];
-    for (const item of items) {
-        const linked = item.type === 'song' && item.song?.songId !== undefined;
-        if (!linked && !(item.type === 'text' || item.type === 'normal')) continue;
-        if (!linked && !looksLikeSongTitle(item.title)) continue;
+/** Sermon items: "Predigt …" as title, or the Dienst "[Predigt]" as responsible. */
+export function isSermonItem(item: CtAgendaItemLike): boolean {
+    if (item.type !== 'text' && item.type !== 'normal') return false;
+    return /^predigt\b/iu.test(item.title.trim()) || /\[predigt\]/iu.test(item.responsible?.text ?? '');
+}
 
+function segmentKind(item: CtAgendaItemLike): SegmentKind | null {
+    if (item.type === 'song' && item.song?.songId !== undefined) return 'song';
+    if (item.type !== 'text' && item.type !== 'normal') return null;
+    if (isSermonItem(item)) return 'sermon';
+    return looksLikeSongTitle(item.title) ? 'song' : null;
+}
+
+/**
+ * The segments of a service in agenda order: linked songs, song-like text items of older
+ * agendas, and sermons. Timings come from the admin's recording entry, if any.
+ */
+export function catalogSegments(
+    agenda: CtAgendaLike,
+    songsById: ReadonlyMap<number, CtSongLike>,
+    timings: Readonly<Record<string, SegmentTiming>> = {},
+): CatalogSegment[] {
+    const items = [...agenda.items].sort((a, b) => a.position - b.position);
+    const result: CatalogSegment[] = [];
+    const counts: Record<SegmentKind, number> = { song: 0, sermon: 0 };
+    for (const item of items) {
+        const kind = segmentKind(item);
+        if (!kind) continue;
+        const linked = kind === 'song' && item.type === 'song';
         const song = linked ? songsById.get(item.song!.songId!) : undefined;
         // The item title is in flux (variants A/B/C, may be "Lied:" or empty): prefer the song name.
-        const rawTitle = song?.name || item.song?.title || stripSongLabel(item.title);
+        const rawTitle =
+            kind === 'sermon' ? item.title.trim() : song?.name || item.song?.title || stripSongLabel(item.title);
         if (!rawTitle) continue;
-        const parsed = parseSongName(rawTitle);
+        const parsed = kind === 'song' ? parseSongName(rawTitle) : { book: null, number: null };
+        counts[kind] += 1;
         result.push({
             agendaItemId: item.id,
-            position: result.length + 1,
+            kind,
+            position: counts[kind],
             title: rawTitle.normalize('NFC'),
             songId: linked ? item.song!.songId! : null,
             arrangementId: linked ? (item.song!.arrangementId ?? null) : null,
             ccli: song?.ccli || null,
             book: parsed.book,
             number: parsed.number,
-            fromTextItem: !linked,
+            fromTextItem: kind === 'song' && !linked,
+            tags: [],
+            timing: timings[String(item.id)] ?? null,
         });
     }
     return result;
@@ -134,7 +168,8 @@ export interface BuildInput {
     event: CtEventLike;
     agenda: CtAgendaLike;
     songsById: ReadonlyMap<number, CtSongLike>;
-    youtubeVideoId: string | null;
+    /** The admin's recording and timings for this service, if any. */
+    recording?: RecordingEntry | null;
     settings?: CatalogSettings;
     now?: Date;
 }
@@ -149,9 +184,9 @@ export function buildCatalogService(input: BuildInput): CatalogService {
         date: localDate(event.startDate, settings.timeZone),
         startDate: event.startDate,
         name: event.name ?? '',
-        youtubeVideoId: input.youtubeVideoId,
+        youtubeVideoId: input.recording?.youtubeVideoId ?? null,
         team: musicTeam(event, input.agenda, settings),
-        songs: catalogSongs(input.agenda, input.songsById),
+        segments: catalogSegments(input.agenda, input.songsById, input.recording?.timings),
         publishedAt: (input.now ?? new Date()).toISOString(),
     };
 }

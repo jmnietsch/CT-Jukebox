@@ -7,7 +7,8 @@ import {
     type CtEventLike,
     type CtSongLike,
 } from './build';
-import type { CatalogService } from './types';
+import { mapLimit } from './mapLimit';
+import type { CatalogService, RecordingEntry } from './types';
 
 /**
  * Reads the ChurchTools data the catalog is built from, with the session of whoever runs it
@@ -34,15 +35,21 @@ export function addDays(date: string, days: number): string {
     return value.toISOString().slice(0, 10);
 }
 
-/** Services in the date range and calendars. `/events` allows at most 100 per page. */
+/**
+ * Services in the date range and calendars. `/events` has no pagination meta (the client's
+ * getAllPages fails on it) and is documented with at most 100 per call, so the range is read
+ * in windows of 60 days, which never hold 100 events of ours.
+ */
 export async function listServices(api: CtApi, options: SourceOptions): Promise<CtEventLike[]> {
-    const events = await api.getAllPages<CtEventLike>(
-        '/events',
-        { from: options.from, to: addDays(options.until, 1), include: ['eventServices'] },
-        100,
-    );
+    const end = addDays(options.until, 1);
+    const byId = new Map<number, CtEventLike>();
+    for (let from = options.from; from < end; from = addDays(from, 60)) {
+        const to = addDays(from, 60) < end ? addDays(from, 60) : end;
+        const events = await api.get<CtEventLike[]>('/events', { from, to, include: 'eventServices', limit: 100 });
+        for (const event of events) if (event.id !== undefined) byId.set(event.id, event);
+    }
     const calendars = new Set(options.calendarIds);
-    return events.filter(
+    return [...byId.values()].filter(
         (event) => !event.isCanceled && event.calendar && calendars.has(event.calendar.domainIdentifier),
     );
 }
@@ -84,7 +91,7 @@ export interface BuildResult {
 export async function buildCatalog(
     api: CtApi,
     options: SourceOptions,
-    recordingFor: (eventId: number) => string | null,
+    recordingFor: (eventId: number) => RecordingEntry | null,
 ): Promise<BuildResult> {
     const base = options.settings ?? DEFAULT_SETTINGS;
     const settings = { ...base, musicServiceIds: await musicServiceIds(api, base.musicServiceNames) };
@@ -92,11 +99,12 @@ export async function buildCatalog(
 
     const agendas = new Map<number, CtAgendaLike>();
     const withoutAgenda: CtEventLike[] = [];
-    for (const event of events) {
-        const agenda = await getAgenda(api, event.id!);
+    const fetched = await mapLimit(events, 6, (event) => getAgenda(api, event.id!));
+    events.forEach((event, index) => {
+        const agenda = fetched[index];
         if (agenda) agendas.set(event.id!, agenda);
         else withoutAgenda.push(event);
-    }
+    });
     const songsById = await getSongs(api, [...new Set([...agendas.values()].flatMap(linkedSongIds))]);
 
     const services = events
@@ -106,9 +114,18 @@ export async function buildCatalog(
                 event,
                 agenda: agendas.get(event.id!)!,
                 songsById,
-                youtubeVideoId: recordingFor(event.id!),
+                recording: recordingFor(event.id!),
                 settings,
             }),
         );
     return { services, withoutAgenda };
+}
+
+/** Ids of the calendars with these names (D2: "Gottesdienst"). */
+export async function findCalendarIds(api: CtApi, names: string[]): Promise<string[]> {
+    const calendars = await api.get<Array<{ id: number; name: string }>>('/calendars');
+    const wanted = new Set(names.map((name) => name.trim().toLocaleLowerCase('de')));
+    return calendars
+        .filter((calendar) => wanted.has(calendar.name.trim().toLocaleLowerCase('de')))
+        .map((calendar) => String(calendar.id));
 }
