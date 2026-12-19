@@ -134,3 +134,22 @@ Verwaltung → **Sicherung**:
   categories exist, set the category rights, import, publish.
 
 Event ids are per ChurchTools instance, so a backup only fits the instance it came from.
+
+# Phase 3: recording suggestions (v0.3.x)
+
+Same upload and key rules (`releases/lobpreis-jukebox-v0.3.0-<hash>.zip`). No new ChurchTools
+rights. Needs a YouTube Data API key once:
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/apis/credentials), in a
+   project with "YouTube Data API v3" enabled, create (or reuse) an API key.
+2. Edit the key: "Application restrictions" → "Websites", add
+   `https://example-test.church.tools/*` and `https://example.church.tools/*`;
+   "API restrictions" → only "YouTube Data API v3".
+3. Verwaltung → **Aufnahmen finden**: enter the channel (`@handle`, channel id or channel
+   link) and the key, then "Speichern". The key is stored in the category „Einstellungen“
+   (admins only) and is never written into a backup file.
+
+From then on the Verwaltung looks for recordings whenever it opens and a service has none:
+each suggestion shows the video title, why it matched and how sure it is, with
+„Übernehmen“; „Alle sicheren Vorschläge übernehmen“ takes every "sicher" one at once.
+Publish as before (or save the service in the editor).
