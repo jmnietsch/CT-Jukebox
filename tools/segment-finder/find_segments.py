@@ -5,6 +5,8 @@ Beispiele:
   python find_segments.py https://www.youtube.com/watch?v=testVideo04 --event 1234
   python find_segments.py testVideo04                       # ohne Ablauf: nur Musikblöcke
   python find_segments.py --prototype                       # die 7 Prototyp-Gottesdienste + Genauigkeit
+  python find_segments.py testVideo04 --event 1234 --upload # Vorschläge in die Erweiterung schreiben
+  python find_segments.py --all --upload                    # alle Gottesdienste mit Aufnahme, noch ohne Zeitmarken
 
 Siehe README.md.
 """
@@ -37,6 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", nargs="?", help="YouTube-Link oder Video-ID")
     parser.add_argument("--event", type=int, help="ChurchTools-Event-ID des Gottesdienstes (Ablauf aus CT_URL/CT_TOKEN)")
+    parser.add_argument("--upload", action="store_true", help="Vorschläge in die Erweiterung schreiben (Editor zeigt sie zum Prüfen)")
+    parser.add_argument("--all", action="store_true", help="alle Gottesdienste, für die in der Erweiterung eine Aufnahme eingetragen ist")
+    parser.add_argument("--force", action="store_true", help="mit --all: auch Gottesdienste mit Zeitmarken oder schon vorhandenen Vorschlägen")
     parser.add_argument("--prototype", action="store_true", help="die 7 Gottesdienste aus data/import/songs.prototype.json")
     parser.add_argument("--only", help="mit --prototype: nur dieses Video")
     parser.add_argument("--songs", type=Path, default=REPO / "data/import/songs.prototype.json")
@@ -54,7 +59,26 @@ def main(argv: list[str] | None = None) -> int:
     options = Options(args.cache, args.out, args.target_db, args.glue, args.dip_db, args.quiet, args.replay)
 
     jobs = []
-    if args.prototype:
+    store = None
+    if args.upload or args.all:
+        from segfinder.ctstore import ExtensionStore
+
+        store = ExtensionStore(churchtools_from_env(), os.environ.get("CT_EXTENSION_KEY", "lobpreis-jukebox"))
+    truth_file = args.truth
+    if args.all:
+        ct = churchtools_from_env()
+        existing = {s.get("eventId"): s.get("youtubeVideoId") for _, s in store.values("suggestions")}
+        skipped = 0
+        for recording in sorted(store.recordings(), key=lambda r: r["eventId"]):
+            vid = recording.get("youtubeVideoId")
+            if not vid:
+                continue
+            if not args.force and (recording.get("timings") or existing.get(recording["eventId"]) == vid):
+                skipped += 1
+                continue
+            jobs.append((vid, ct.agenda(recording["eventId"])))
+        print(f"{len(jobs)} Gottesdienste zu bearbeiten, {skipped} übersprungen (haben schon Zeitmarken oder Vorschläge; --force)")
+    elif args.prototype:
         for agenda in prototype_services(args.songs):
             if args.only and agenda.youtube_video_id != video_id(args.only):
                 continue
@@ -67,7 +91,6 @@ def main(argv: list[str] | None = None) -> int:
     elif args.video:
         agenda = churchtools_from_env().agenda(args.event) if args.event else None
         jobs.append((video_id(args.video), agenda))
-        truth_file = args.truth
     else:
         parser.print_help()
         return 2
@@ -75,13 +98,27 @@ def main(argv: list[str] | None = None) -> int:
     truth = json.loads(truth_file.read_text(encoding="utf-8")) if truth_file else None
     totals = {"genau": 0, "ungefähr": 0, "falsch": 0, "fehlt": 0}
     targets: list[float] = []
+    failures = 0
     for vid, agenda in jobs:
         if agenda:
             print(f"\n=== {agenda.start} {agenda.name or ''} – {len(agenda.songs)} Lieder im Ablauf")
-        result = analyse(vid, agenda, options)
+        try:
+            result = analyse(vid, agenda, options)
+        except Exception as error:  # one broken video shouldn't stop a batch
+            print(f"  ✗ {vid}: {error}")
+            failures += 1
+            continue
         files = write(result, agenda, options)
         print_table(result)
         print("  → " + ", ".join(str(f) for f in files))
+        if args.upload:
+            if not agenda or agenda.source != "churchtools" or agenda.event_id is None:
+                print("  Hochladen übersprungen: nur mit --event bzw. --all (Ablauf aus ChurchTools).")
+            else:
+                from segfinder.ctstore import suggestion_entry
+
+                how = store.save_suggestion(suggestion_entry(agenda.event_id, vid, result.suggestions))
+                print(f"  ↑ Vorschläge in der Erweiterung gespeichert ({how}). Im Editor: „Fehlende Marken vorschlagen“.")
         if truth:
             titles = {item.key: item.title for item in agenda.items} if agenda else {}
             checks = compare(truth, vid, result.suggestions, titles)
@@ -91,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
             for key, value in summary(checks).items():
                 totals[key] += value
             targets += implied_target(result, truth)
+    if failures:
+        print(f"\n{failures} Video(s) fehlgeschlagen; erneut starten, Fertiges kommt aus dem Cache.")
     if truth:
         print("\nGenauigkeit (genau = Start ±10 s und Ende ±15 s):", ", ".join(f"{k} {v}" for k, v in totals.items()))
         target = median(targets)

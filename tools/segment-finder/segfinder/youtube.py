@@ -49,9 +49,21 @@ def download_audio(vid: str, cache_dir: Path, quiet: bool = False) -> tuple[Path
         "quiet": quiet,
         "noprogress": quiet,
         "noplaylist": True,
+        # YouTube's media servers often time out on the first connect; retry generously.
+        "socket_timeout": 60,
+        "retries": 10,
+        "fragment_retries": 10,
     }
-    with yt_dlp.YoutubeDL(options) as ydl:
-        info = ydl.extract_info(f"https://www.youtube.com/watch?v={vid}", download=True)
+    info = None
+    for attempt in range(1, 6):
+        try:
+            with yt_dlp.YoutubeDL(options) as ydl:
+                info = ydl.extract_info(f"https://www.youtube.com/watch?v={vid}", download=True)
+            break
+        except yt_dlp.utils.DownloadError as error:
+            if attempt == 5:
+                raise
+            print(f"  Download fehlgeschlagen ({error}); neuer Versuch {attempt + 1}/5 …")
     path = cached_audio(cache_dir, vid)
     if path is None:
         raise RuntimeError(f"Download von {vid} lieferte keine Audiodatei")

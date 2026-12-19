@@ -50,6 +50,10 @@ export const CATEGORIES = {
     catalog: { name: 'Katalog', description: 'Veröffentlichte Gottesdienste und Lieder (für alle Hörer)' },
     recordings: { name: 'Aufnahmen', description: 'Video und Zeitmarken je Gottesdienst (nur Jukebox-Admins)' },
     settings: { name: 'Einstellungen', description: 'Kalender und Zeitraum des Katalogs (nur Jukebox-Admins)' },
+    suggestions: {
+        name: 'Vorschläge',
+        description: 'Vom Segment-Finder gefundene Zeitmarken je Gottesdienst (nur Jukebox-Admins)',
+    },
 } as const;
 
 export type CategoryShorty = keyof typeof CATEGORIES;

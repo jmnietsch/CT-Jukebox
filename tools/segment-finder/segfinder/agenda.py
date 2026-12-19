@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -86,12 +87,31 @@ class ChurchTools:
             self.base = "https://" + self.base
         self.token = token
 
-    def get(self, path: str) -> dict:
-        request = urllib.request.Request(f"{self.base}/api{path}", headers={"Accept": "application/json"})
+    def request(self, method: str, path: str, body: dict | None = None):
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        request = urllib.request.Request(
+            f"{self.base}/api{path}", data=data, method=method, headers={"Accept": "application/json"}
+        )
+        if data is not None:
+            request.add_header("Content-Type", "application/json")
         if self.token:
             request.add_header("Authorization", f"Login {self.token}")
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.load(response)["data"]
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                raw = response.read()
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(f"ChurchTools {method} {path}: HTTP {error.code} {detail}") from None
+        return json.loads(raw).get("data") if raw else None
+
+    def get(self, path: str):
+        return self.request("GET", path)
+
+    def post(self, path: str, body: dict):
+        return self.request("POST", path, body)
+
+    def put(self, path: str, body: dict):
+        return self.request("PUT", path, body)
 
     def agenda(self, event_id: int) -> Agenda:
         return from_churchtools(self.get(f"/events/{event_id}"), self.get(f"/events/{event_id}/agenda"))

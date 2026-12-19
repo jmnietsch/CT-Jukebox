@@ -169,3 +169,51 @@ def test_real_recordings_gain_matches_hand_gains():
                 suggested = _gain_for(loudness_db(power, value["startSec"], value["endSec"]), -23.5)
                 errors.append(abs(suggested - value["gainDb"]))
     assert errors and max(errors) <= 1.0 and sum(errors) / len(errors) < 0.5
+
+
+# --- Upload into the extension's key-value store ---
+
+from segfinder.ctstore import ExtensionStore, suggestion_entry  # noqa: E402
+
+
+class FakeCt:
+    def __init__(self):
+        self.categories = [{"id": 5, "shorty": "recordings"}]
+        self.values = {5: [{"id": 50, "value": json.dumps({"version": 1, "eventId": 2, "youtubeVideoId": "abcdefghijk", "timings": {}})}]}
+        self.calls = []
+
+    def get(self, path):
+        if path == "/custommodules":
+            return [{"id": 11, "shorty": "lobpreis-jukebox"}]
+        if path == "/custommodules/11/customdatacategories":
+            return self.categories
+        category = int(path.split("/")[4])
+        return self.values.get(category, [])
+
+    def post(self, path, body):
+        self.calls.append(("POST", path, body))
+        if path.endswith("customdatacategories"):
+            self.categories.append({"id": 6, "shorty": body["shorty"]})
+            return {"id": 6}
+        category = int(path.split("/")[4])
+        self.values.setdefault(category, []).append({"id": 60, "value": body["value"]})
+        return {"id": 60}
+
+    def put(self, path, body):
+        self.calls.append(("PUT", path, body))
+        return {}
+
+
+def test_upload_creates_category_then_replaces_value():
+    ct = FakeCt()
+    store = ExtensionStore(ct, "lobpreis-jukebox")
+    assert [r["eventId"] for r in store.recordings()] == [2]
+    entry = suggestion_entry(2, "abcdefghijk", [
+        {"key": "17", "agendaItemId": 17, "kind": "song", "startSec": 10.0, "endSec": 200.0, "gainDb": -3.0, "confidence": "high"},
+        {"key": "music1", "kind": "music", "startSec": 300.0, "endSec": 400.0, "gainDb": 0, "confidence": "low"},
+    ])
+    assert entry["items"] == {"17": {"kind": "song", "startSec": 10.0, "endSec": 200.0, "gainDb": -3.0, "confidence": "high"}}
+    assert store.save_suggestion(entry) == "neu"
+    assert ct.calls[0][0] == "POST" and ct.calls[0][2]["shorty"] == "suggestions" and ct.calls[0][2]["customModuleId"] == 11
+    assert store.save_suggestion(entry) == "ersetzt"
+    assert ct.calls[-1][0] == "PUT" and ct.calls[-1][1].endswith("/6/customdatavalues/60")
