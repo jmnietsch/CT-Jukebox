@@ -30,8 +30,8 @@ export function createTransport(root: HTMLElement, handlers: TransportHandlers) 
         <button id="next-button" class="button button-secondary button-icon" type="button" aria-label="Nächster Song" title="Nächster Song (N)">${icon("next")}</button>
       </div>
       <div class="button-group" role="group" aria-label="Optionen">
-        <button id="shuffle-button" class="button button-secondary button-icon" type="button" aria-pressed="false" aria-label="Zufällige Reihenfolge" title="Zufällige Reihenfolge">${icon("shuffle")}</button>
-        <button id="autoplay-button" class="button button-secondary button-icon" type="button" aria-pressed="false" aria-label="Autoplay" title="Autoplay: nächsten Song automatisch starten">${icon("repeat")}</button>
+        <button id="shuffle-button" class="button button-secondary button-icon button-toggle" type="button" aria-pressed="false" aria-label="Zufällige Reihenfolge" title="Zufällige Reihenfolge">${icon("shuffle")}</button>
+        <button id="autoplay-button" class="button button-secondary button-toggle" type="button" aria-pressed="false" title="Autoplay: nächsten Song automatisch starten">Autoplay</button>
         <div class="volume-control">
           <button id="mute-toggle" class="button button-secondary button-icon" type="button" aria-pressed="false" aria-label="Ton aus" title="Ton aus (M)" disabled>${icon("volume")}</button>
           <input id="volume-slider" class="volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Lautstärke" disabled />
@@ -39,7 +39,7 @@ export function createTransport(root: HTMLElement, handlers: TransportHandlers) 
       </div>
     </div>
     <p id="up-next" class="up-next"></p>
-    <p class="shortcut-hint">Tastenkürzel: Leertaste Abspielen · ←/→ 5 s · N/P Song · M Ton · / Suche</p>
+    <p class="shortcut-hint">Leertaste ▶ · ←/→ 5 s · N/P Song · M Ton · / Suche</p>
   `;
 
   const seek = $("#song-seek", root) as HTMLInputElement;

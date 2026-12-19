@@ -5,10 +5,10 @@ import { DEFAULT_URL_STATE, parseUrlState, serializeUrlState } from "./lib/urlSt
 import { YouTubeController, type PlayerProgress } from "./player/youtube";
 import { $, textElement } from "./ui/dom";
 import { createFilters } from "./ui/filters";
-import { formatDate, formatTeam } from "./ui/format";
+import { displayName, formatDate, teamText } from "./ui/format";
 import { createTimeline } from "./ui/timeline";
 import { createTransport } from "./ui/transport";
-import { renderSongList } from "./ui/songList";
+import { countVersions, renderSongList } from "./ui/songList";
 import { attachShortcuts, SEEK_STEP_SECONDS } from "./ui/shortcuts";
 import { initThemeToggle } from "./ui/theme";
 import "./styles/base.css";
@@ -48,7 +48,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
     <main class="page-layout">
       <section class="main-column" aria-label="Aktueller Song">
         <section class="now-playing" aria-live="polite">
-          <p class="eyebrow">Jetzt läuft</p>
+          <p id="now-label" class="eyebrow">Ausgewählt</p>
           <h1 id="current-title">Lobpreis-Jukebox</h1>
           <p id="current-meta" class="current-meta"></p>
         </section>
@@ -75,11 +75,13 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   const searchInput = $("#song-search") as HTMLInputElement;
   const currentTitle = $("#current-title");
   const currentMeta = $("#current-meta");
+  const nowLabel = $("#now-label");
   const playerElement = $("#player");
   const playerMessage = $("#player-message");
   const songListElement = $("#song-list");
   const state: UrlState = { ...DEFAULT_URL_STATE };
   const songs: Song[] = options.songs;
+  const versionCounts = countVersions(songs);
   let currentSong: Song | null = null;
   let shuffle = false;
   let player: YouTubeController | null = null;
@@ -153,11 +155,18 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
       return;
     }
 
-    currentTitle.textContent = currentSong.title;
-    currentMeta.textContent = `Gottesdienst ${formatDate(currentSong.date)} · Team: ${formatTeam(currentSong.team)}`;
-    setPageTitle(currentSong.title);
+    const name = displayName(currentSong.title);
+    const team = teamText(currentSong.team);
+    currentTitle.textContent = name.title;
+    currentMeta.replaceChildren();
+    if (name.reference) currentMeta.append(textElement("span", name.reference, "current-ref"));
+    currentMeta.append(
+      [`Gottesdienst ${formatDate(currentSong.date)}`, team ? `Team: ${team}` : null].filter(Boolean).join(" · "),
+    );
+    setPageTitle(name.title);
     const next = nextSong(currentSong.agendaItemId, filteredSongs(), shuffle);
-    transport.setUpNext(`${autoplay ? "Danach automatisch" : "Als Nächstes"}: ${next?.title ?? "–"}`);
+    const nextTitle = next ? displayName(next.title).title : "–";
+    transport.setUpNext(`${autoplay ? "Danach automatisch" : "Als Nächstes"}: ${nextTitle}`);
     renderTimeline();
   }
 
@@ -168,7 +177,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   function renderSongs(): void {
     const visible = filteredSongs();
     $("#result-count").textContent = String(visible.length);
-    $("#list-heading").textContent = state.title ? `Alle Versionen: ${state.title}` : "Alle Lieder";
+    $("#list-heading").textContent = state.title ? `Alle Versionen: ${displayName(state.title).title}` : "Alle Lieder";
     renderSongList(
       songListElement,
       {
@@ -176,6 +185,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
         currentId: currentSong?.agendaItemId ?? null,
         titleFilter: state.title,
         hasFilters: hasActiveFilters(),
+        versionCounts,
       },
       {
         onPlay: (song) => {
@@ -233,21 +243,29 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
     writeUrl();
   }
 
-  function showError(message: string): void {
-    const error = textElement("p", message, "error-message banner");
-    error.setAttribute("role", "alert");
-    app.querySelector(".page-layout")?.replaceChildren(error);
+  /** Neutral empty state: nothing published yet is not an error. */
+  function showEmpty(message: string): void {
+    const card = document.createElement("section");
+    card.className = "card empty-catalog";
+    card.append(textElement("h2", "Noch keine Lieder"), textElement("p", message));
+    if (options.adminHref) {
+      const link = textElement("a", "Zur Verwaltung", "button button-primary");
+      link.href = options.adminHref;
+      card.append(link);
+    }
+    app.querySelector(".page-layout")?.replaceChildren(card);
   }
 
   function onProgress(progress: PlayerProgress): void {
     isPlaying = progress.playing;
+    nowLabel.textContent = isPlaying ? "Jetzt läuft" : "Ausgewählt";
     lastTime = progress.time;
     transport.updateProgress(currentSong, progress);
   }
 
   function start(): void {
     if (songs.length === 0) {
-      showError(options.emptyMessage);
+      showEmpty(options.emptyMessage);
       return;
     }
 

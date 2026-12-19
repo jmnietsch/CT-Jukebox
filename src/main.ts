@@ -97,8 +97,8 @@ async function startJukebox(): Promise<void> {
         homeHref: viewHref(null),
         adminHref: isAdmin ? viewHref('admin') : null,
         emptyMessage: isAdmin
-            ? 'Noch keine Lieder veröffentlicht. Unter „Verwaltung“ den Katalog veröffentlichen.'
-            : 'Noch keine Lieder veröffentlicht.',
+            ? 'Sobald Aufnahmen eingetragen und die Lieder markiert sind, in der Verwaltung den Katalog veröffentlichen.'
+            : 'Hier erscheinen die Lieder, sobald die ersten Aufnahmen veröffentlicht sind.',
     });
 }
 

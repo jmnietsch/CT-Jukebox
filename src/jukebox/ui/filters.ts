@@ -1,6 +1,6 @@
 import type { Song, SongFilters } from "../data/types";
 import { $, textElement } from "./dom";
-import { formatDate } from "./format";
+import { displayName, formatDate } from "./format";
 
 export interface FilterHandlers {
   onChange<Key extends keyof SongFilters>(key: Key, value: SongFilters[Key]): void;
@@ -60,7 +60,7 @@ export function createFilters(root: HTMLElement, handlers: FilterHandlers) {
 
       active.replaceChildren();
       if (filters.title) {
-        const clear = textElement("button", `Lied: ${filters.title} ×`, "filter-chip");
+        const clear = textElement("button", `Lied: ${displayName(filters.title).title} ×`, "filter-chip");
         clear.type = "button";
         clear.setAttribute("aria-label", `Lied-Filter ${filters.title} entfernen`);
         clear.addEventListener("click", () => handlers.onChange("title", null));
