@@ -50,7 +50,13 @@ The spike creates one data category `spike` with one value. Deleting the extensi
 
 # Phase 1: the jukebox (v0.1.x)
 
-Same upload as above (`releases/lobpreis-jukebox-v0.1.0-<hash>.zip`). The diagnostics page
+Same upload as above (`releases/lobpreis-jukebox-v0.1.0-<hash>.zip`).
+
+**The key is built into the zip.** The page loads its files from `/ccm/<key>/assets/…`, so
+the key given in ChurchTools must be the one the zip was built for (default
+`lobpreis-jukebox`). For another key, build with `VITE_KEY=<key> npm run deploy`. A wrong key
+shows as "MIME type text/html" errors for `assets/index-….js` and an empty page. (The test
+instance uses the key `jbox`.) The diagnostics page
 is still there at `/ccm/lobpreis-jukebox/?view=diagnose`, so the Phase-0 runs can be done
 with this build too.
 
