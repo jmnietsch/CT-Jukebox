@@ -53,11 +53,13 @@ const api: CtApi = churchtoolsClient;
 const kv: KvClient = churchtoolsClient;
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
-function viewHref(view: string | null): string {
+/** Link to a view; parameters of the current view (e.g. `event`) are dropped. */
+function viewHref(view: string | null, params: Record<string, string> = {}): string {
     const url = new URL(window.location.href);
     url.hash = '';
+    url.search = '';
     if (view) url.searchParams.set('view', view);
-    else url.searchParams.delete('view');
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     return `${url.pathname}${url.search}`;
 }
 
@@ -122,7 +124,7 @@ async function start(): Promise<void> {
             extensionKey: KEY,
             jukeboxHref: viewHref(null),
             diagnoseHref: viewHref('diagnose'),
-            editorHref: (eventId) => `${viewHref('editor')}&event=${eventId}`,
+            editorHref: (eventId) => viewHref('editor', { event: String(eventId) }),
         });
         return;
     }

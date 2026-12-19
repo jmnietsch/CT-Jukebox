@@ -96,7 +96,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     'p',
                     {},
                     'Hier wird aus den Gottesdiensten, Abläufen und dem Dienst „Musik“ der Katalog gebaut, den alle Hörer sehen. ',
-                    'Pro Gottesdienst die YouTube-Aufnahme eintragen und unter „Zeitmarken“ die Lieder markieren; dort gespeichert ist es sofort veröffentlicht. ',
+                    'Pro Gottesdienst die YouTube-Aufnahme eintragen und unter „Details bearbeiten“ die Lieder im Video markieren; dort gespeichert ist es sofort veröffentlicht. ',
                     '„Katalog veröffentlichen“ übernimmt Änderungen aus ChurchTools (Abläufe, Lieder, Dienste) für alle Gottesdienste. ',
                     'Hörer sehen nur Vornamen und nur, was veröffentlicht ist.',
                 ),
@@ -229,7 +229,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     el(
                         'td',
                         {},
-                        el('a', { class: 'button button-secondary admin-edit', href: options.editorHref(service.eventId) }, 'Zeitmarken'),
+                        el('a', { class: 'button button-secondary admin-edit', href: options.editorHref(service.eventId) }, 'Details bearbeiten'),
                     ),
                 );
             }),

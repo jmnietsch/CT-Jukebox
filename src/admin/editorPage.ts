@@ -339,7 +339,7 @@ class Editor {
             el(
                 'section',
                 { class: 'card' },
-                el('p', { class: 'eyebrow' }, 'Zeitmarken bearbeiten'),
+                el('p', { class: 'eyebrow' }, 'Gottesdienst bearbeiten: Aufnahme, Abschnitte, Zeitmarken'),
                 el('h1', {}, `${date} · ${event.name ?? 'Gottesdienst'}`),
                 el(
                     'p',

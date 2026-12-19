@@ -87,7 +87,7 @@ rights: the editor uses the jukebox admin's rights above.
 
 ## Timing a service
 
-1. In the Verwaltung, click **„Zeitmarken“** next to a service (or open
+1. In the Verwaltung, click **„Details bearbeiten“** next to a service (or open
    `/ccm/lobpreis-jukebox/?view=editor&event=<event id>`).
 2. Paste the YouTube recording at the top if it isn't there yet.
 3. Pick a song in the Ablaufplan list, play the video, press **S** (or „Start setzen“) where
