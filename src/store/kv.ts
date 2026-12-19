@@ -1,0 +1,138 @@
+/**
+ * Thin access to the extension's key-value store (custom module data), with the ChurchTools
+ * client injected so it can be tested with a fake. All KV access goes through here (risk R1:
+ * the /custommodules API may change while extensions are a prototype at ChurchTools).
+ *
+ * Values have no key of their own, so each JSON value carries the id it belongs to
+ * (e.g. `eventId`) and lookups read the whole category.
+ */
+export interface KvClient {
+    get<T>(uri: string, params?: Record<string, unknown>): Promise<T>;
+    post<T>(uri: string, body?: Record<string, unknown>): Promise<T>;
+    put<T>(uri: string, body: Record<string, unknown>): Promise<T>;
+    deleteApi<T>(uri: string): Promise<T>;
+}
+
+interface ModuleDto {
+    id: number;
+    shorty: string;
+}
+
+interface CategoryDto {
+    id: number;
+    shorty: string;
+}
+
+interface ValueDto {
+    id: number;
+    value: string | null;
+}
+
+export interface StoredValue<T> {
+    valueId: number;
+    data: T;
+}
+
+/** Thrown when the extension's module doesn't exist (not installed under this key). */
+export class ModuleNotFoundError extends Error {
+    readonly key: string;
+
+    constructor(key: string) {
+        super(`Die Erweiterung „${key}“ ist in ChurchTools nicht installiert.`);
+        this.key = key;
+    }
+}
+
+/** Value limit of the API (CustomModuleDataValueCreate.value maxLength). */
+export const MAX_VALUE_LENGTH = 10000;
+
+export const CATEGORIES = {
+    catalog: { name: 'Katalog', description: 'Veröffentlichte Gottesdienste und Lieder (für alle Hörer)' },
+    recordings: { name: 'Aufnahmen', description: 'Video und Zeitmarken je Gottesdienst (nur Jukebox-Admins)' },
+    settings: { name: 'Einstellungen', description: 'Kalender und Zeitraum des Katalogs (nur Jukebox-Admins)' },
+} as const;
+
+export type CategoryShorty = keyof typeof CATEGORIES;
+
+export class KvStore {
+    private categories: Map<string, number> | null = null;
+    private readonly client: KvClient;
+    readonly moduleId: number;
+
+    private constructor(client: KvClient, moduleId: number) {
+        this.client = client;
+        this.moduleId = moduleId;
+    }
+
+    static async open(client: KvClient, key: string): Promise<KvStore> {
+        const modules = await client.get<ModuleDto[]>('/custommodules');
+        const module = modules.find((entry) => entry.shorty === key);
+        if (!module) throw new ModuleNotFoundError(key);
+        return new KvStore(client, module.id);
+    }
+
+    private base(): string {
+        return `/custommodules/${this.moduleId}/customdatacategories`;
+    }
+
+    private async categoryMap(): Promise<Map<string, number>> {
+        if (!this.categories) {
+            const list = await this.client.get<CategoryDto[]>(this.base());
+            this.categories = new Map(list.map((category) => [category.shorty, category.id]));
+        }
+        return this.categories;
+    }
+
+    /** The category's id, or null if it doesn't exist (and `create` isn't set). */
+    async categoryId(shorty: CategoryShorty, create = false): Promise<number | null> {
+        const map = await this.categoryMap();
+        const existing = map.get(shorty);
+        if (existing !== undefined) return existing;
+        if (!create) return null;
+        const created = await this.client.post<CategoryDto>(this.base(), {
+            customModuleId: this.moduleId,
+            shorty,
+            ...CATEGORIES[shorty],
+        });
+        map.set(shorty, created.id);
+        return created.id;
+    }
+
+    /** All values of a category; values that aren't valid JSON are skipped. Missing category = empty. */
+    async list<T>(shorty: CategoryShorty): Promise<StoredValue<T>[]> {
+        const categoryId = await this.categoryId(shorty);
+        if (categoryId === null) return [];
+        const values = await this.client.get<ValueDto[]>(`${this.base()}/${categoryId}/customdatavalues`);
+        const result: StoredValue<T>[] = [];
+        for (const value of values) {
+            try {
+                if (value.value) result.push({ valueId: value.id, data: JSON.parse(value.value) as T });
+            } catch {
+                // Not ours or damaged: leave it alone.
+            }
+        }
+        return result;
+    }
+
+    /** Creates the value, or replaces it when `valueId` is given. */
+    async save<T>(shorty: CategoryShorty, data: T, valueId?: number): Promise<number> {
+        const categoryId = (await this.categoryId(shorty, true))!;
+        const value = JSON.stringify(data);
+        if (value.length > MAX_VALUE_LENGTH) {
+            throw new Error(`Eintrag zu groß für den Datenspeicher (${value.length} von ${MAX_VALUE_LENGTH} Zeichen).`);
+        }
+        const path = `${this.base()}/${categoryId}/customdatavalues`;
+        if (valueId !== undefined) {
+            await this.client.put(`${path}/${valueId}`, { dataCategoryId: categoryId, value });
+            return valueId;
+        }
+        const created = await this.client.post<ValueDto>(path, { dataCategoryId: categoryId, value });
+        return created.id;
+    }
+
+    async remove(shorty: CategoryShorty, valueId: number): Promise<void> {
+        const categoryId = await this.categoryId(shorty);
+        if (categoryId === null) return;
+        await this.client.deleteApi(`${this.base()}/${categoryId}/customdatavalues/${valueId}`);
+    }
+}

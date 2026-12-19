@@ -1,5 +1,7 @@
 export interface Song {
   agendaItemId: number;
+  /** Segment kind from the catalog ("song", "sermon"); the prototype only had songs. */
+  kind?: "song" | "sermon";
   title: string;
   ccli: string | null;
   date: string;

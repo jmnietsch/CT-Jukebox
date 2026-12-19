@@ -1,0 +1,502 @@
+/* Public jukebox page. Shared base (tokens, header, buttons) lives in styles/base.css. */
+
+.page-layout {
+  width: min(var(--content-width), 100%);
+  margin: 0 auto;
+  padding: 34px 36px 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, var(--sidebar-width));
+  align-items: start;
+  gap: 30px;
+}
+
+.main-column {
+  min-width: 0;
+}
+
+.now-playing {
+  min-height: 122px;
+  padding: 1px 0 20px;
+}
+
+.now-playing h1 {
+  margin-bottom: 7px;
+  font-size: clamp(1.75rem, 3.2vw, 2.45rem);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+
+.current-meta {
+  margin-bottom: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.player-frame {
+  width: 100%;
+  min-height: 270px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--player-bg);
+}
+
+.player-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* YouTube's controls are off; clicks must not reach the embedded video. */
+#player iframe {
+  pointer-events: none;
+}
+
+.player-message:not(:empty) {
+  margin: 12px 0 0;
+}
+
+/* Transport */
+.transport {
+  margin-top: 14px;
+  padding: 16px 20px 14px;
+}
+
+.seek-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.song-seek {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.song-time {
+  min-width: 3.2em;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.transport-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* Volume: the slider unfolds next to the mute button on hover or focus, like YouTube. */
+.volume-control {
+  display: flex;
+  align-items: center;
+}
+
+.volume-slider {
+  width: 0;
+  margin: 0;
+  opacity: 0;
+  accent-color: var(--accent);
+  transition: width 160ms ease, margin 160ms ease, opacity 160ms ease;
+}
+
+.volume-control:hover .volume-slider,
+.volume-control:focus-within .volume-slider {
+  width: 96px;
+  margin: 0 6px 0 8px;
+  opacity: 1;
+}
+
+.up-next {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.up-next:empty {
+  display: none;
+}
+
+.shortcut-hint {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Timeline */
+.timeline-card {
+  margin-top: 14px;
+  padding: 16px 20px 14px;
+}
+
+.timeline-heading-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.timeline-heading-row h2 {
+  margin-bottom: 0;
+  font-size: 1rem;
+  letter-spacing: -0.025em;
+}
+
+.timeline-range {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.timeline-track {
+  position: relative;
+  height: 12px;
+  border-radius: 20px;
+  background: var(--track);
+}
+
+.timeline-segment {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  min-width: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--segment);
+  cursor: pointer;
+}
+
+/* Larger invisible hit area around the thin bar. */
+.timeline-segment::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+
+.timeline-segment:hover {
+  background: var(--accent-hover);
+}
+
+.timeline-segment.is-current {
+  z-index: 1;
+  background: var(--accent);
+}
+
+.timeline-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+/* Video description */
+.description-card {
+  margin-top: 14px;
+  padding: 0 20px;
+}
+
+.description-card[hidden] {
+  display: none;
+}
+
+.description-card summary {
+  padding: 14px 0;
+  color: var(--text-strong);
+  cursor: pointer;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.description-body {
+  padding-bottom: 8px;
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.description-body p {
+  margin: 0 0 12px;
+  white-space: pre-line;
+}
+
+.description-body a {
+  color: var(--accent);
+}
+
+/* Sidebar */
+.sidebar {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.filters {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.filter-field {
+  display: grid;
+  gap: 6px;
+}
+
+.filter-label {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.filter-field .field-control {
+  width: 100%;
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.active-filters:empty {
+  display: none;
+}
+
+.filter-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--accent-soft-line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.filter-reset {
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.song-list-section {
+  padding: 16px 12px 16px;
+}
+
+.list-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 8px 10px;
+}
+
+.list-heading-row h2 {
+  margin-bottom: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.025em;
+}
+
+.result-count {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.song-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-row {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.song-row:hover {
+  background: var(--surface-subtle);
+}
+
+.song-row.is-current {
+  border-color: var(--accent-soft-line);
+  background: var(--accent-soft);
+}
+
+.song-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 6px 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.song-main:disabled {
+  cursor: default;
+}
+
+.song-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.song-title {
+  color: var(--text-strong);
+  font-family: var(--font-heading);
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.song-row.is-current .song-title {
+  color: var(--accent-text);
+}
+
+.song-meta {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+.song-duration,
+.no-timing {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.no-timing {
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--warning);
+  font-size: 0.7rem;
+}
+
+.song-row.is-unavailable .song-title,
+.song-row.is-unavailable .song-meta {
+  opacity: 0.6;
+}
+
+.song-versions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.song-versions:hover,
+.song-versions[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 16px 10px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+.error-message {
+  max-width: 640px;
+  margin: 60px auto;
+  padding: 20px;
+}
+
+@media (max-width: 900px) {
+  .page-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.75fr);
+    gap: 18px;
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+}
+
+/* Mobile layout is intentionally minimal for now: stack the columns, nothing more. */
+@media (max-width: 700px) {
+  .header-inner {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px;
+  }
+
+  .header-actions {
+    width: 100%;
+  }
+
+  .search-box {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .page-layout {
+    display: flex;
+    flex-direction: column;
+    padding: 24px 16px 42px;
+  }
+
+  .main-column,
+  .sidebar {
+    width: 100%;
+  }
+
+  .sidebar {
+    position: static;
+    max-height: none;
+  }
+
+  .now-playing {
+    min-height: auto;
+  }
+
+  .player-frame {
+    min-height: 200px;
+  }
+}

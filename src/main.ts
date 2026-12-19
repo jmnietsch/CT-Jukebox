@@ -1,23 +1,25 @@
-// Must stay the first import: registers the CSP violation listeners before anything else loads.
-import './spike/earlyCsp';
-import './spike/spike.css';
 import { churchtoolsClient } from '@churchtools/churchtools-client';
-import { contextPanel } from './panels/contextPanel';
-import { kvPanel } from './panels/kvPanel';
-import { navPanel } from './panels/navPanel';
-import { sessionPanel } from './panels/sessionPanel';
-import { youtubePanel } from './panels/youtubePanel';
-import { h } from './spike/dom';
-import { report, reportMarkdown } from './spike/report';
+import type { CtApi } from './catalog/ctSource';
+import { catalogToSongs } from './catalog/toJukebox';
+import type { KvClient } from './store/kv';
+import { KvStore, ModuleNotFoundError } from './store/kv';
+import { readCatalog } from './store/jukeboxData';
+import { isPlayable } from './jukebox/lib/songs';
+import { DEFAULT_THEME, isThemeChoice } from './jukebox/ui/theme';
 
 /*
- * Phase-0 spike page. Based on src/main.ts from churchtools/extension-boilerplate (aaddfe6):
- * base URL from window.settings, VITE_KEY. Dev login is done by the Vite proxy instead
- * (login token header added server-side, see vite.config.ts), so no credentials reach the bundle.
+ * Entry point. Based on src/main.ts of churchtools/extension-boilerplate (aaddfe6): base URL
+ * from window.settings, VITE_KEY. Dev login is done by the Vite proxy (login token header added
+ * server-side, see vite.config.ts), so no credentials reach the bundle.
+ *
+ * Views, chosen by the query string so the jukebox keeps the hash for its own state:
+ * - (default) the jukebox for listeners, reading only the published catalog (D1);
+ * - ?view=admin the admin view that builds and publishes the catalog;
+ * - ?view=diagnose the Phase-0 diagnostics page.
  */
 
-// Only in development: simulate ChurchTools' reset styles, as the boilerplate does.
 if (import.meta.env.DEV) {
+    // Only in development: simulate ChurchTools' reset styles, as the boilerplate does.
     import('./utils/reset.css');
 }
 
@@ -27,7 +29,15 @@ declare const window: Window &
     };
 
 const KEY: string = import.meta.env.VITE_KEY;
-export { KEY };
+
+// Theme before the first paint (an inline script in index.html might be blocked by CSP).
+try {
+    const stored = localStorage.getItem('theme');
+    const theme = isThemeChoice(stored) ? stored : DEFAULT_THEME;
+    if (theme !== 'system') document.documentElement.dataset.theme = theme;
+} catch {
+    document.documentElement.dataset.theme = DEFAULT_THEME;
+}
 
 // In production the extension is served by ChurchTools itself, so same origin is the fallback.
 // In dev, /api is proxied by Vite unless VITE_DEV_API=direct.
@@ -38,47 +48,89 @@ const apiBase: string =
         : window.location.origin);
 churchtoolsClient.setBaseUrl(apiBase);
 
-report.meta = {
-    Zeit: new Date().toISOString(),
-    Extension: `${KEY} (Build ${import.meta.env.MODE})`,
-    'API-Basis': apiBase,
-    'base_url aus window.settings': window.settings?.base_url ?? '(nicht gesetzt)',
-};
-
+const api: CtApi = churchtoolsClient;
+const kv: KvClient = churchtoolsClient;
 const app = document.querySelector<HTMLDivElement>('#app')!;
-const copyStatus = h('span', { class: 'muted' });
-const reportBox = h('textarea', { class: 'report', readonly: true, rows: '12', hidden: true });
-const copyBtn = h('button', { type: 'button', class: 'primary' }, 'Bericht kopieren');
-copyBtn.addEventListener('click', async () => {
-    const text = reportMarkdown(report);
-    reportBox.value = text;
-    reportBox.hidden = false;
+
+function viewHref(view: string | null): string {
+    const url = new URL(window.location.href);
+    url.hash = '';
+    if (view) url.searchParams.set('view', view);
+    else url.searchParams.delete('view');
+    return `${url.pathname}${url.search}`;
+}
+
+function message(text: string): void {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'banner error-message';
+    paragraph.style.margin = '24px';
+    paragraph.textContent = text;
+    app.replaceChildren(paragraph);
+}
+
+interface Whoami {
+    id: number;
+}
+
+/** May this person build the catalog? Needs to read Ablaufpläne (churchservice "view agenda"). */
+async function canBuildCatalog(): Promise<boolean> {
     try {
-        await navigator.clipboard.writeText(text);
-        copyStatus.textContent = 'In die Zwischenablage kopiert.';
+        const permissions = await api.get<{ churchservice?: { 'view agenda'?: number[] } }>('/permissions/global');
+        return (permissions.churchservice?.['view agenda'] ?? []).length > 0;
     } catch {
-        reportBox.select();
-        copyStatus.textContent = 'Kopieren blockiert: Text unten markieren und mit Strg+C kopieren.';
+        return false;
     }
+}
+
+async function startJukebox(): Promise<void> {
+    const [catalog, isAdmin] = await Promise.all([
+        KvStore.open(kv, KEY).then(readCatalog),
+        canBuildCatalog(),
+    ]);
+    const { mountJukebox } = await import('./jukebox/app');
+    mountJukebox(app, {
+        // Listeners only see what they can play; the admin view shows what's still missing.
+        songs: catalogToSongs(catalog).filter(isPlayable),
+        homeHref: viewHref(null),
+        adminHref: isAdmin ? viewHref('admin') : null,
+        emptyMessage: isAdmin
+            ? 'Noch keine Lieder veröffentlicht. Unter „Verwaltung“ den Katalog veröffentlichen.'
+            : 'Noch keine Lieder veröffentlicht.',
+    });
+}
+
+async function start(): Promise<void> {
+    const view = new URLSearchParams(window.location.search).get('view');
+    if (view === 'diagnose') {
+        const { mountSpike } = await import('./spike/page');
+        await mountSpike(app, KEY, apiBase);
+        return;
+    }
+
+    const me = await api.get<Whoami>('/whoami');
+    if (!me || me.id === -1) {
+        message('Bitte in ChurchTools anmelden, um die Jukebox zu nutzen.');
+        return;
+    }
+
+    if (view === 'admin') {
+        const { mountAdmin } = await import('./admin/adminPage');
+        mountAdmin(app, { api, kv, extensionKey: KEY, jukeboxHref: viewHref(null), diagnoseHref: viewHref('diagnose') });
+        return;
+    }
+    await startJukebox();
+}
+
+start().catch((error: unknown) => {
+    console.error(error);
+    if (error instanceof ModuleNotFoundError) {
+        message(`${error.message} Bitte die Erweiterung in ChurchTools installieren oder den Schlüssel prüfen.`);
+        return;
+    }
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    message(
+        status === 403
+            ? 'Keine Berechtigung für die Jukebox-Daten. Bitte die Rechte der Erweiterung prüfen.'
+            : `Die Jukebox konnte nicht geladen werden: ${error instanceof Error ? error.message : String(error)}`,
+    );
 });
-
-const header = h(
-    'header',
-    { class: 'spike-header' },
-    h('h1', {}, 'Lobpreis-Jukebox: Machbarkeitstest (Phase 0)'),
-    h(
-        'p',
-        {},
-        'Diese Seite prüft, ob YouTube-Einbettung, Sitzung und Datenspeicher innerhalb von ChurchTools funktionieren. ',
-        'Am Ende „Bericht kopieren“ und den Text weitergeben.',
-    ),
-    h('div', { class: 'row' }, copyBtn, copyStatus),
-    reportBox,
-);
-
-const root = h('main', { class: 'spike' }, header);
-app.replaceChildren(root);
-root.append(youtubePanel(), contextPanel());
-
-const { el: sessionEl, session } = await sessionPanel(apiBase);
-root.append(sessionEl, kvPanel(KEY, session.label), navPanel());

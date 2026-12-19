@@ -10,19 +10,20 @@ function fakeApi(): CtApi & { calls: Array<[string, unknown]> } {
             calls.push([uri, params]);
             if (uri === '/services') return [{ id: 7, name: 'Musik' }, { id: 3, name: 'Technik' }] as T;
             if (uri === '/events/2064/agenda') return agenda as T;
-            if (uri === '/events/2070/agenda') throw Object.assign(new Error('Not found'), { response: { status: 404 } });
-            throw new Error(`unexpected ${uri}`);
-        },
-        async getAllPages<T>(uri: string, params?: Record<string, unknown>) {
-            calls.push([uri, params]);
             if (uri === '/events') {
+                if (params?.from !== '2026-11-01') return [] as T;
                 return [
                     event,
                     { ...event, id: 2070, startDate: '2026-11-22T09:00:00Z', eventServices: [] },
                     { ...event, id: 2071, calendar: { domainIdentifier: '5' } },
                     { ...event, id: 2072, isCanceled: true },
-                ] as T[];
+                ] as T;
             }
+            if (uri === '/events/2070/agenda') throw Object.assign(new Error('Not found'), { response: { status: 404 } });
+            throw new Error(`unexpected ${uri}`);
+        },
+        async getAllPages<T>(uri: string, params?: Record<string, unknown>) {
+            calls.push([uri, params]);
             if (uri === '/songs') return songs as T[];
             throw new Error(`unexpected ${uri}`);
         },
@@ -34,16 +35,19 @@ describe('buildCatalog', () => {
         const api = fakeApi();
         const result = await buildCatalog(
             api,
-            { from: '2026-01-01', until: '2026-12-31', calendarIds: ['2'] },
-            (eventId) => (eventId === 2064 ? 'testVideo01' : null),
+            { from: '2026-11-01', until: '2026-12-31', calendarIds: ['2'] },
+            (eventId) =>
+                eventId === 2064
+                    ? { version: 1, eventId, youtubeVideoId: 'testVideo01', timings: {}, updatedAt: '' }
+                    : null,
         );
         expect(result.services.map((service) => service.eventId)).toEqual([2064]);
         expect(result.services[0].youtubeVideoId).toBe('testVideo01');
         expect(result.services[0].team.map((person) => person.firstName)).toEqual(['Anna', 'Miriam']);
         expect(result.withoutAgenda.map((entry) => entry.id)).toEqual([2070]);
-        expect(api.calls).toContainEqual([
-            '/events',
-            { from: '2026-01-01', to: '2027-01-01', include: ['eventServices'] },
+        expect(api.calls.filter(([uri]) => uri === '/events')).toEqual([
+            ['/events', { from: '2026-11-01', to: '2026-12-31', include: 'eventServices', limit: 100 }],
+            ['/events', { from: '2026-12-31', to: '2027-01-01', include: 'eventServices', limit: 100 }],
         ]);
         expect(api.calls).toContainEqual(['/songs', { ids: [47, 65] }]);
     });
