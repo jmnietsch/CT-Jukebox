@@ -153,3 +153,19 @@ From then on the Verwaltung looks for recordings whenever it opens and a service
 each suggestion shows the video title, why it matched and how sure it is, with
 „Übernehmen“; „Alle sicheren Vorschläge übernehmen“ takes every "sicher" one at once.
 Publish as before (or save the service in the editor).
+
+**Quota and cost.** The YouTube Data API is free; Google gives each project 10,000 units a
+day, and no billing account is needed. A lookup reads the channel (1 unit), its uploads list
+(1 unit per 50 videos) and the video details (1 unit per 50 videos). It never uses the
+expensive search (`search.list`, 100 units). It reads back only to the oldest service that
+still has no recording, so one lookup costs about 3–5 units, and it runs only when the
+Verwaltung opens and a service lacks a recording, or on "Aufnahmen suchen". Even hundreds of
+page opens a day stay far below the limit. If the quota ever runs out, the page says so and
+the search works again the next day (Pacific time); pasting links by hand always works.
+
+**Who can see the key.** It is stored in the category „Einstellungen“, which only jukebox
+admins can read, and the browser sends it to Google with each lookup, so an admin could see
+it in the developer tools. The website restriction stops other web pages from using it. A
+script outside a browser could fake the website, but the worst it can do is use up the day's
+quota; it can't cost money or touch the channel. If that ever happens, create a new key in
+the Cloud Console and enter it in the Verwaltung.
