@@ -1,0 +1,128 @@
+/*
+ * Design tokens. Every colour, radius and font in the app comes from here.
+ * Light is the default; dark applies via the system setting or an explicit
+ * data-theme="dark" on <html> (set by the theme toggle).
+ */
+:root {
+  color-scheme: light;
+
+  --font-body: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-heading: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-subtle: #f9faff;
+  --text: #17243a;
+  --text-strong: #0f1b2d;
+  --text-muted: #647087;
+  --line: #e2e7ef;
+  --line-strong: #d3dae6;
+
+  --accent: #2b50d8;
+  --accent-hover: #2143bf;
+  --on-accent: #ffffff;
+  --accent-soft: #edf0ff;
+  --accent-soft-line: #c9d3fb;
+  --accent-text: #233fb0;
+  --focus: #7891ff;
+
+  --header-bg: #0f1b2d;
+  --header-text: #ffffff;
+  --header-muted: #b7c1d1;
+  --header-field-bg: #1a2940;
+  --header-field-line: #41506a;
+
+  --track: #e9edf4;
+  --segment: #94a6ed;
+  --player-bg: #111827;
+
+  --danger: #a33232;
+  --danger-bg: #fff2f2;
+  --danger-line: #e8b6b6;
+  --success: #29543c;
+  --warning: #805c1f;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 8px 24px rgb(15 27 45 / 4%);
+
+  --content-width: 1440px;
+  --sidebar-width: 380px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #0b1220;
+    --surface: #131d2f;
+    --surface-subtle: #172338;
+    --text: #dfe5f1;
+    --text-strong: #f2f5fb;
+    --text-muted: #9aa7bf;
+    --line: #243148;
+    --line-strong: #33425e;
+
+    --accent: #7c94ff;
+    --accent-hover: #96a9ff;
+    --on-accent: #0b1220;
+    --accent-soft: #1c2848;
+    --accent-soft-line: #34457a;
+    --accent-text: #b3c0ff;
+    --focus: #9db0ff;
+
+    --header-bg: #08101d;
+    --header-field-bg: #131d2f;
+    --header-field-line: #33425e;
+
+    --track: #243148;
+    --segment: #4a5c96;
+    --player-bg: #05090f;
+
+    --danger: #ff9a9a;
+    --danger-bg: #2c1618;
+    --danger-line: #6b2f33;
+    --success: #7fd3a1;
+    --warning: #e0b565;
+
+    --shadow-card: 0 8px 24px rgb(0 0 0 / 25%);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0b1220;
+  --surface: #131d2f;
+  --surface-subtle: #172338;
+  --text: #dfe5f1;
+  --text-strong: #f2f5fb;
+  --text-muted: #9aa7bf;
+  --line: #243148;
+  --line-strong: #33425e;
+
+  --accent: #7c94ff;
+  --accent-hover: #96a9ff;
+  --on-accent: #0b1220;
+  --accent-soft: #1c2848;
+  --accent-soft-line: #34457a;
+  --accent-text: #b3c0ff;
+  --focus: #9db0ff;
+
+  --header-bg: #08101d;
+  --header-field-bg: #131d2f;
+  --header-field-line: #33425e;
+
+  --track: #243148;
+  --segment: #4a5c96;
+  --player-bg: #05090f;
+
+  --danger: #ff9a9a;
+  --danger-bg: #2c1618;
+  --danger-line: #6b2f33;
+  --success: #7fd3a1;
+  --warning: #e0b565;
+
+  --shadow-card: 0 8px 24px rgb(0 0 0 / 25%);
+}

@@ -1,0 +1,77 @@
+import type { Song, SongFilters } from "../data/types";
+import { $, textElement } from "./dom";
+import { formatDate } from "./format";
+
+export interface FilterHandlers {
+  onChange<Key extends keyof SongFilters>(key: Key, value: SongFilters[Key]): void;
+  onReset(): void;
+}
+
+interface Option {
+  value: string;
+  text: string;
+}
+
+/**
+ * Builds the filter bar once and updates it in place, so a focused dropdown
+ * keeps focus while the rest of the page re-renders.
+ */
+export function createFilters(root: HTMLElement, handlers: FilterHandlers) {
+  root.innerHTML = `
+    <label class="filter-field">
+      <span class="filter-label">Datum</span>
+      <select id="date-filter" class="field-control"></select>
+    </label>
+    <label class="filter-field">
+      <span class="filter-label">Team (Vornamen)</span>
+      <select id="team-filter" class="field-control"></select>
+    </label>
+    <div id="active-filters" class="active-filters"></div>
+  `;
+  const dateSelect = $("#date-filter", root) as HTMLSelectElement;
+  const teamSelect = $("#team-filter", root) as HTMLSelectElement;
+  const active = $("#active-filters", root);
+
+  dateSelect.addEventListener("change", () => handlers.onChange("date", dateSelect.value || null));
+  teamSelect.addEventListener("change", () => handlers.onChange("team", teamSelect.value || null));
+
+  function setOptions(select: HTMLSelectElement, allLabel: string, options: Option[], selected: string | null): void {
+    const key = options.map((option) => option.value).join("\n");
+    if (select.dataset.options !== key) {
+      select.dataset.options = key;
+      select.replaceChildren(
+        ...[{ value: "", text: allLabel }, ...options].map((option) => {
+          const element = document.createElement("option");
+          element.value = option.value;
+          element.textContent = option.text;
+          return element;
+        }),
+      );
+    }
+    select.value = selected ?? "";
+  }
+
+  return {
+    update(songs: Song[], filters: SongFilters): void {
+      const dates = [...new Set(songs.map((song) => song.date))].sort((a, b) => b.localeCompare(a));
+      const teams = [...new Set(songs.flatMap((song) => song.team))].sort((a, b) => a.localeCompare(b, "de"));
+      setOptions(dateSelect, "Alle Daten", dates.map((date) => ({ value: date, text: formatDate(date) })), filters.date);
+      setOptions(teamSelect, "Alle Teams", teams.map((team) => ({ value: team, text: team })), filters.team);
+
+      active.replaceChildren();
+      if (filters.title) {
+        const clear = textElement("button", `Lied: ${filters.title} ×`, "filter-chip");
+        clear.type = "button";
+        clear.setAttribute("aria-label", `Lied-Filter ${filters.title} entfernen`);
+        clear.addEventListener("click", () => handlers.onChange("title", null));
+        active.append(clear);
+      }
+      if (filters.date || filters.team || filters.title || filters.query) {
+        const reset = textElement("button", "Filter zurücksetzen", "filter-reset");
+        reset.type = "button";
+        reset.addEventListener("click", handlers.onReset);
+        active.append(reset);
+      }
+    },
+  };
+}

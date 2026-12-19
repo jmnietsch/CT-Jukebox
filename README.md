@@ -5,7 +5,7 @@ YouTube service recordings, using the official embedded YouTube player. Nothing 
 or re-hosted. It runs at `/ccm/lobpreis-jukebox/` on our ChurchTools instance, with the
 visitor's own ChurchTools session.
 
-**Current state: Phase 0 spike.** The page is a diagnostics page, not the jukebox yet.
+**Current state: Phase 0 spike.** Roadmap and open questions: [PLAN.md](PLAN.md). The page is a diagnostics page, not the jukebox yet.
 Results go into [SPIKE_RESULTS.md](SPIKE_RESULTS.md), install steps are in [INSTALL.md](INSTALL.md).
 
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
@@ -25,7 +25,15 @@ npm test               # Vitest
 npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
 npm run deploy:folder  # same, but files inside a dist/ folder in the zip
+npm run seed:test -- --songs-backup <dir>   # fill the TEST instance (see the script's header)
 ```
+
+## Layout
+
+- `src/spike/`, `src/panels/`: the Phase-0 diagnostics page (what `main.ts` shows today).
+- `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox`.
+- `src/catalog/`: builds the published catalog from ChurchTools data (PLAN.md, D1).
+- `data/import/`: prototype data for seeding and the one-off timing import.
 
 ## Configuration
 

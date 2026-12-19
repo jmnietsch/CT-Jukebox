@@ -1,0 +1,165 @@
+import { looksLikeSongTitle, parseSongName, stripSongLabel } from './songName';
+import { CATALOG_VERSION, type CatalogPerson, type CatalogService, type CatalogSong } from './types';
+
+/*
+ * Minimal structural views of the ChurchTools responses we read (full types in
+ * src/utils/ct-types.d.ts). Kept loose on purpose: the generated AgendaItemSong type even
+ * says `type: 'header'`, and fields differ slightly between ChurchTools versions.
+ */
+export interface CtPersonLike {
+    domainIdentifier: string;
+    frontendUrl?: string | null;
+    domainAttributes?: { firstName?: string } | null;
+}
+
+export interface CtEventLike {
+    id?: number;
+    name?: string;
+    startDate?: string;
+    isCanceled?: boolean;
+    calendar?: { domainIdentifier: string } | null;
+    eventServices?: Array<{
+        serviceId?: number;
+        isAccepted?: boolean;
+        person?: CtPersonLike | null;
+    }>;
+}
+
+export interface CtAgendaItemLike {
+    id: number;
+    type: string;
+    position: number;
+    title: string;
+    song?: { songId?: number; arrangementId?: number; title?: string } | null;
+    responsible?: {
+        text?: string;
+        persons?: Array<{ service: string; accepted: boolean; person: CtPersonLike | null }>;
+    } | null;
+}
+
+export interface CtAgendaLike {
+    items: CtAgendaItemLike[];
+}
+
+export interface CtSongLike {
+    id?: number;
+    name?: string;
+    ccli?: string | null;
+}
+
+export interface CatalogSettings {
+    /** Dienst names that count as "who played" (D3: only "Musik"). */
+    musicServiceNames: string[];
+    /** Service ids of those Dienste, for the eventServices fallback. */
+    musicServiceIds: number[];
+    timeZone: string;
+}
+
+export const DEFAULT_SETTINGS: CatalogSettings = {
+    musicServiceNames: ['Musik'],
+    musicServiceIds: [],
+    timeZone: 'Europe/Berlin',
+};
+
+export function localDate(iso: string, timeZone: string): string {
+    // en-CA formats as YYYY-MM-DD.
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+        new Date(iso),
+    );
+}
+
+function toPerson(person: CtPersonLike | null | undefined): CatalogPerson | null {
+    const personId = Number(person?.domainIdentifier);
+    const firstName = person?.domainAttributes?.firstName?.trim();
+    if (!Number.isSafeInteger(personId) || personId <= 0 || !firstName) return null;
+    return { personId, firstName };
+}
+
+/**
+ * Who played: accepted persons of the music Dienst, taken from the song items'
+ * `responsible` ("[Musik]"), else from the event's eventServices. First names only (D4).
+ */
+export function musicTeam(event: CtEventLike, agenda: CtAgendaLike, settings: CatalogSettings): CatalogPerson[] {
+    const names = new Set(settings.musicServiceNames);
+    const found = new Map<number, CatalogPerson>();
+    const add = (person: CatalogPerson | null) => {
+        if (person && !found.has(person.personId)) found.set(person.personId, person);
+    };
+
+    for (const item of agenda.items) {
+        for (const entry of item.responsible?.persons ?? []) {
+            if (entry.accepted && names.has(entry.service)) add(toPerson(entry.person));
+        }
+    }
+    if (found.size === 0) {
+        const ids = new Set(settings.musicServiceIds);
+        for (const service of event.eventServices ?? []) {
+            if (service.isAccepted && service.serviceId !== undefined && ids.has(service.serviceId)) {
+                add(toPerson(service.person));
+            }
+        }
+    }
+    return [...found.values()].sort((a, b) => a.firstName.localeCompare(b.firstName, 'de'));
+}
+
+export function catalogSongs(agenda: CtAgendaLike, songsById: ReadonlyMap<number, CtSongLike>): CatalogSong[] {
+    const items = [...agenda.items].sort((a, b) => a.position - b.position);
+    const result: CatalogSong[] = [];
+    for (const item of items) {
+        const linked = item.type === 'song' && item.song?.songId !== undefined;
+        if (!linked && !(item.type === 'text' || item.type === 'normal')) continue;
+        if (!linked && !looksLikeSongTitle(item.title)) continue;
+
+        const song = linked ? songsById.get(item.song!.songId!) : undefined;
+        // The item title is in flux (variants A/B/C, may be "Lied:" or empty): prefer the song name.
+        const rawTitle = song?.name || item.song?.title || stripSongLabel(item.title);
+        if (!rawTitle) continue;
+        const parsed = parseSongName(rawTitle);
+        result.push({
+            agendaItemId: item.id,
+            position: result.length + 1,
+            title: rawTitle.normalize('NFC'),
+            songId: linked ? item.song!.songId! : null,
+            arrangementId: linked ? (item.song!.arrangementId ?? null) : null,
+            ccli: song?.ccli || null,
+            book: parsed.book,
+            number: parsed.number,
+            fromTextItem: !linked,
+        });
+    }
+    return result;
+}
+
+export interface BuildInput {
+    event: CtEventLike;
+    agenda: CtAgendaLike;
+    songsById: ReadonlyMap<number, CtSongLike>;
+    youtubeVideoId: string | null;
+    settings?: CatalogSettings;
+    now?: Date;
+}
+
+export function buildCatalogService(input: BuildInput): CatalogService {
+    const settings = input.settings ?? DEFAULT_SETTINGS;
+    const { event } = input;
+    if (event.id === undefined || !event.startDate) throw new Error('Event ohne id oder startDate');
+    return {
+        version: CATALOG_VERSION,
+        eventId: event.id,
+        date: localDate(event.startDate, settings.timeZone),
+        startDate: event.startDate,
+        name: event.name ?? '',
+        youtubeVideoId: input.youtubeVideoId,
+        team: musicTeam(event, input.agenda, settings),
+        songs: catalogSongs(input.agenda, input.songsById),
+        publishedAt: (input.now ?? new Date()).toISOString(),
+    };
+}
+
+/** Song ids an agenda links to, to fetch them in one go. */
+export function linkedSongIds(agenda: CtAgendaLike): number[] {
+    const ids = agenda.items
+        .filter((item) => item.type === 'song' && item.song?.songId !== undefined)
+        .map((item) => item.song!.songId!);
+    return [...new Set(ids)];
+}
