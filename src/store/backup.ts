@@ -1,4 +1,11 @@
-import { isSegmentKind, type RecordingEntry, type SegmentOverride, type SegmentTiming } from '../catalog/types';
+import {
+    isSegmentKind,
+    MANUAL_KEY,
+    type ManualSegment,
+    type RecordingEntry,
+    type SegmentOverride,
+    type SegmentTiming,
+} from '../catalog/types';
 import { normalizeGainDb } from '../jukebox/lib/gain';
 import type { JukeboxSettings } from './settings';
 
@@ -83,6 +90,24 @@ function parseOverride(value: unknown, path: string): SegmentOverride {
     return override;
 }
 
+function parseManual(value: unknown, path: string): ManualSegment {
+    if (!isRecord(value)) fail(`${path} ist kein Objekt`);
+    if (typeof value.title !== 'string') fail(`${path}: Titel fehlt`);
+    if (!isSegmentKind(value.kind)) fail(`${path}: unbekannte Art „${String(value.kind)}“`);
+    const manual: ManualSegment = { title: value.title, kind: value.kind };
+    for (const field of ['songId', 'parentAgendaItemId'] as const) {
+        const id = value[field];
+        if (id === undefined) continue;
+        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) fail(`${path}: ${field} ungültig`);
+        manual[field] = id;
+    }
+    if (value.tags !== undefined) {
+        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(`${path}: Tags ungültig`);
+        manual.tags = value.tags as string[];
+    }
+    return manual;
+}
+
 function parseRecording(value: unknown, index: number): RecordingEntry {
     const path = `recordings[${index}]`;
     if (!isRecord(value)) fail(`${path} ist kein Objekt`);
@@ -95,7 +120,7 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
     if (!isRecord(value.timings)) fail(`${path}: timings fehlen`);
     const timings: Record<string, SegmentTiming> = {};
     for (const [key, timing] of Object.entries(value.timings)) {
-        if (!/^\d+$/.test(key)) fail(`${path}: Schlüssel „${key}“ ist keine Ablaufpunkt-ID`);
+        if (!/^\d+$/.test(key) && !MANUAL_KEY.test(key)) fail(`${path}: Schlüssel „${key}“ ist keine Abschnitts-ID`);
         timings[key] = parseTiming(timing, `${path}.timings.${key}`);
     }
     const entry: RecordingEntry = {
@@ -111,6 +136,14 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
         for (const [key, override] of Object.entries(value.segments)) {
             if (!/^\d+$/.test(key)) fail(`${path}: Schlüssel „${key}“ ist keine Ablaufpunkt-ID`);
             entry.segments[key] = parseOverride(override, `${path}.segments.${key}`);
+        }
+    }
+    if (value.manual !== undefined) {
+        if (!isRecord(value.manual)) fail(`${path}: manual ist kein Objekt`);
+        entry.manual = {};
+        for (const [key, manual] of Object.entries(value.manual)) {
+            if (!MANUAL_KEY.test(key)) fail(`${path}: Schlüssel „${key}“ ist kein eigener Abschnitt`);
+            entry.manual[key] = parseManual(manual, `${path}.manual.${key}`);
         }
     }
     const by = value.updatedBy;

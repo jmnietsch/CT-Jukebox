@@ -98,7 +98,14 @@ rights: the editor uses the jukebox admin's rights above.
    Abschnitt“ to leave it out), **Tags** (comma-separated, e.g. „ostern“) and the
    **Pegel-Ausgleich**. Any agenda item except headings can be timed; marking an item the
    Ablaufplan doesn't recognise makes it a „Lied“, which can be changed.
-5. **„Speichern und veröffentlichen“** saves the service and updates its catalog entry, so
+5. **Segments that aren't in the Ablauf:** „Abschnitt hinzufügen“ (above the list) adds one,
+   e.g. a spontaneous song. Give it a title or pick a song from the database („Lied
+   verknüpfen“, so songbook and CCLI come along), set the type and mark it as usual. It is
+   placed by its start time.
+   **Several pieces in one agenda item** (medley, song + prayer): select the item and click
+   „Teilen: weiteren Teil anlegen“. The new part starts where the previous one ends; set its
+   end, title or song. The agenda item itself stays the first part.
+6. **„Speichern und veröffentlichen“** saves the service and updates its catalog entry, so
    members see it after reloading the jukebox. If someone else saved the same service in the
    meantime, the editor says who and when and offers „Trotzdem speichern“.
 

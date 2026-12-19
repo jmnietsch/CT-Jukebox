@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { TimingDraft } from '../jukebox/editor/timings';
 import {
+    compareKeys,
     draftProblems,
     draftsFromEntry,
     editorShortcut,
     entryFromDrafts,
     formatClock,
     makeOverride,
+    nextManualKey,
     orphanIds,
     parseTags,
 } from './editorModel';
@@ -29,15 +31,18 @@ describe('formatClock', () => {
 describe('drafts and entries', () => {
     it('round-trips, keeps per-segment videos and drops empty drafts', () => {
         const drafts = new Map([
-            [11, draft(10.04, 200.26, 'aaaaaaaaaaa', -3)],
-            [12, draft(300, 400, 'bbbbbbbbbbb')],
-            [13, draft(null, null)],
+            ['m2', draft(500, 600)],
+            ['m9', draft(700, 800)],
+            ['11', draft(10.04, 200.26, 'aaaaaaaaaaa', -3)],
+            ['12', draft(300, 400, 'bbbbbbbbbbb')],
+            ['13', draft(null, null)],
         ]);
         const entry = entryFromDrafts({
             eventId: 5,
             youtubeVideoId: 'aaaaaaaaaaa',
             drafts,
             overrides: new Map([[12, { kind: 'presentation' as const }]]),
+            manual: new Map([['m2', { title: ' Teil 2 ', kind: 'song' as const, parentAgendaItemId: 11, tags: [] }]]),
             now: new Date('2026-12-19T10:00:00Z'),
             by: { personId: 1, name: 'Admin' },
         });
@@ -48,24 +53,27 @@ describe('drafts and entries', () => {
             timings: {
                 '11': { startSec: 10, endSec: 200.3, gainDb: -3 },
                 '12': { startSec: 300, endSec: 400, gainDb: 0, youtubeVideoId: 'bbbbbbbbbbb' },
+                m2: { startSec: 500, endSec: 600, gainDb: 0 },
             },
             segments: { '12': { kind: 'presentation' } },
+            manual: { m2: { title: 'Teil 2', kind: 'song', parentAgendaItemId: 11 } },
             updatedAt: '2026-12-19T10:00:00.000Z',
             updatedBy: { personId: 1, name: 'Admin' },
         });
         const back = draftsFromEntry(entry);
-        expect(back.get(11)).toEqual(draft(10, 200.3, 'aaaaaaaaaaa', -3));
-        expect(back.get(12)?.youtubeVideoId).toBe('bbbbbbbbbbb');
+        expect(Object.keys(entry.timings)).toEqual(['11', '12', 'm2']);
+        expect(back.get('11')).toEqual(draft(10, 200.3, 'aaaaaaaaaaa', -3));
+        expect(back.get('12')?.youtubeVideoId).toBe('bbbbbbbbbbb');
     });
 
     it('reports incomplete or reversed marks', () => {
         const problems = draftProblems(
             new Map([
-                [1, draft(10, null)],
-                [2, draft(50, 40)],
-                [3, draft(1, 2, '')],
-                [4, draft(1, 2)],
-                [5, draft(null, null)],
+                ['1', draft(10, null)],
+                ['2', draft(50, 40)],
+                ['3', draft(1, 2, '')],
+                ['4', draft(1, 2)],
+                ['5', draft(null, null)],
             ]),
             (id) => `Lied ${id}`,
         );
@@ -78,8 +86,20 @@ describe('drafts and entries', () => {
 
     it('finds timings and overrides of agenda items that are gone', () => {
         expect(
-            orphanIds(new Map([[1, draft(1, 2)], [7, draft(1, 2)]]), new Map([[9, { tags: ['x'] }]]), new Set([1, 2])),
+            orphanIds(
+                new Map([['1', draft(1, 2)], ['7', draft(1, 2)], ['m1', draft(1, 2)]]),
+                new Map([[9, { tags: ['x'] }]]),
+                new Set([1, 2]),
+            ),
         ).toEqual([7, 9]);
+    });
+});
+
+describe('keys of hand-added segments', () => {
+    it('sorts agenda ids before hand-added keys and finds the next free key', () => {
+        expect(['m10', '20', 'm2', '3'].sort(compareKeys)).toEqual(['3', '20', 'm2', 'm10']);
+        expect(nextManualKey(['12', 'm1', 'm7'])).toBe('m8');
+        expect(nextManualKey([])).toBe('m1');
     });
 });
 

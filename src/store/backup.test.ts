@@ -6,8 +6,9 @@ const entry = (eventId: number, startSec = 10): RecordingEntry => ({
     version: 1,
     eventId,
     youtubeVideoId: 'aaaaaaaaaaa',
-    timings: { '100': { startSec, endSec: 200, gainDb: -2 } },
+    timings: { '100': { startSec, endSec: 200, gainDb: -2 }, m1: { startSec: 300, endSec: 400, gainDb: 0 } },
     segments: { '100': { kind: 'presentation', tags: ['ostern'] } },
+    manual: { m1: { title: 'Teil 2', kind: 'song', songId: 47, parentAgendaItemId: 100, tags: ['medley'] } },
     updatedAt: '2026-12-19T10:00:00.000Z',
     updatedBy: { personId: 17, name: 'Bot' },
 });
@@ -33,6 +34,9 @@ describe('backup', () => {
         badKind.recordings[0].segments['100'].kind = 'karaoke';
         expect(() => parseBackup(badKind)).toThrow(/unbekannte Art/);
         expect(() => parseBackup({ ...base, recordings: [entry(1), entry(1)] })).toThrow(/doppelt/);
+        const badManual = JSON.parse(JSON.stringify(base));
+        badManual.recordings[0].manual.x1 = { title: 'a', kind: 'song' };
+        expect(() => parseBackup(badManual)).toThrow(/kein eigener Abschnitt/);
     });
 
     it('plans imports: keep fills gaps, replace overwrites, identical entries are skipped', () => {

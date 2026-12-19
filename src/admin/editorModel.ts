@@ -1,4 +1,4 @@
-import type { RecordingEntry, SegmentKind, SegmentOverride, SegmentTiming } from '../catalog/types';
+import { MANUAL_KEY, type ManualSegment, type RecordingEntry, type SegmentKind, type SegmentOverride, type SegmentTiming } from '../catalog/types';
 import { normalizeGainDb } from '../jukebox/lib/gain';
 import type { TimingDraft } from '../jukebox/editor/timings';
 
@@ -25,11 +25,34 @@ export function formatClock(seconds: number | null | undefined, tenths = false):
     return `${hours > 0 ? `${hours}:` : ''}${mmss}${fraction}`;
 }
 
-/** Drafts for all items that have a timing; the video is the item's own or the service's. */
-export function draftsFromEntry(entry: RecordingEntry | undefined): Map<number, TimingDraft> {
-    const drafts = new Map<number, TimingDraft>();
+/**
+ * Segment keys as stored: the agenda item id ("123") or a hand-added segment ("m1").
+ * Sorted agenda ids first (numerically), then hand-added ones by number.
+ */
+export function compareKeys(a: string, b: string): number {
+    const manualA = MANUAL_KEY.exec(a);
+    const manualB = MANUAL_KEY.exec(b);
+    if (manualA && manualB) return Number(manualA[1]) - Number(manualB[1]);
+    if (manualA || manualB) return manualA ? 1 : -1;
+    return Number(a) - Number(b);
+}
+
+/** The next free key for a hand-added segment. */
+export function nextManualKey(keys: Iterable<string>): string {
+    let max = 0;
+    for (const key of keys) {
+        const match = MANUAL_KEY.exec(key);
+        if (match) max = Math.max(max, Number(match[1]));
+    }
+    if (max >= 999) throw new Error('Höchstens 999 eigene Abschnitte pro Gottesdienst.');
+    return `m${max + 1}`;
+}
+
+/** Drafts for all segments that have a timing; the video is the segment's own or the service's. */
+export function draftsFromEntry(entry: RecordingEntry | undefined): Map<string, TimingDraft> {
+    const drafts = new Map<string, TimingDraft>();
     for (const [key, timing] of Object.entries(entry?.timings ?? {})) {
-        drafts.set(Number(key), {
+        drafts.set(key, {
             youtubeVideoId: timing.youtubeVideoId ?? entry?.youtubeVideoId ?? '',
             startSec: timing.startSec,
             endSec: timing.endSec,
@@ -66,14 +89,15 @@ export function makeOverride(
 export interface EntryInput {
     eventId: number;
     youtubeVideoId: string | null;
-    drafts: ReadonlyMap<number, TimingDraft>;
+    drafts: ReadonlyMap<string, TimingDraft>;
     overrides: ReadonlyMap<number, SegmentOverride>;
+    manual: ReadonlyMap<string, ManualSegment>;
     now: Date;
     by?: { personId: number; name: string };
 }
 
 /** Problems that keep the editor from saving, one per item, in German. */
-export function draftProblems(drafts: ReadonlyMap<number, TimingDraft>, titleOf: (id: number) => string): string[] {
+export function draftProblems(drafts: ReadonlyMap<string, TimingDraft>, titleOf: (key: string) => string): string[] {
     const problems: string[] = [];
     for (const [id, draft] of drafts) {
         if (draft.startSec === null && draft.endSec === null) continue;
@@ -94,9 +118,11 @@ export function draftProblems(drafts: ReadonlyMap<number, TimingDraft>, titleOf:
  */
 export function entryFromDrafts(input: EntryInput): RecordingEntry {
     const timings: Record<string, SegmentTiming> = {};
-    const ids = [...input.drafts.keys()].sort((a, b) => a - b);
-    for (const id of ids) {
-        const draft = input.drafts.get(id)!;
+    const keys = [...input.drafts.keys()].sort(compareKeys);
+    for (const key of keys) {
+        // A hand-added segment that was deleted takes its timing with it.
+        if (MANUAL_KEY.test(key) && !input.manual.has(key)) continue;
+        const draft = input.drafts.get(key)!;
         if (draft.startSec === null || draft.endSec === null) continue;
         const timing: SegmentTiming = {
             startSec: roundTenth(draft.startSec),
@@ -106,7 +132,7 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
         if (draft.youtubeVideoId && draft.youtubeVideoId !== input.youtubeVideoId) {
             timing.youtubeVideoId = draft.youtubeVideoId;
         }
-        timings[String(id)] = timing;
+        timings[key] = timing;
     }
     const entry: RecordingEntry = {
         version: 1,
@@ -119,17 +145,27 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
     if (overrideIds.length > 0) {
         entry.segments = Object.fromEntries(overrideIds.map((id) => [String(id), input.overrides.get(id)!]));
     }
+    const manualKeys = [...input.manual.keys()].sort(compareKeys);
+    if (manualKeys.length > 0) {
+        entry.manual = Object.fromEntries(
+            manualKeys.map((key) => {
+                const { tags, ...rest } = input.manual.get(key)!;
+                return [key, { ...rest, title: rest.title.trim(), ...(tags && tags.length > 0 ? { tags } : {}) }];
+            }),
+        );
+    }
     if (input.by) entry.updatedBy = input.by;
     return entry;
 }
 
 /** Timings or overrides whose agenda item is gone (Ablaufplan edited, risk R4). */
 export function orphanIds(
-    drafts: ReadonlyMap<number, TimingDraft>,
+    drafts: ReadonlyMap<string, TimingDraft>,
     overrides: ReadonlyMap<number, SegmentOverride>,
     agendaItemIds: ReadonlySet<number>,
 ): number[] {
-    const ids = new Set([...drafts.keys(), ...overrides.keys()]);
+    const fromDrafts = [...drafts.keys()].filter((key) => /^\d+$/.test(key)).map(Number);
+    const ids = new Set([...fromDrafts, ...overrides.keys()]);
     return [...ids].filter((id) => !agendaItemIds.has(id)).sort((a, b) => a - b);
 }
 

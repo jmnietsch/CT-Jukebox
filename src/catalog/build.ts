@@ -5,6 +5,9 @@ import {
     type CatalogSegment,
     type CatalogService,
     isSegmentKind,
+    MANUAL_KEY,
+    manualSegmentId,
+    type ManualSegment,
     type RecordingEntry,
     type SegmentKind,
     type SegmentOverride,
@@ -162,20 +165,39 @@ export function itemTitle(item: CtAgendaItemLike, songsById: ReadonlyMap<number,
 
 const MUSIC_KINDS: ReadonlySet<SegmentKind> = new Set(['song', 'instrumental', 'presentation']);
 
+/** What catalogSegments takes from the admin's recording entry. */
+export interface SegmentData {
+    timings?: Readonly<Record<string, SegmentTiming>>;
+    segments?: Readonly<Record<string, SegmentOverride>>;
+    manual?: Readonly<Record<string, ManualSegment>>;
+    /** Needed for the ids of hand-added segments. */
+    eventId?: number;
+}
+
+function musicFields(kind: SegmentKind, title: string): { book: string | null; number: string | null } {
+    const parsed = MUSIC_KINDS.has(kind) ? parseSongName(title) : { book: null, number: null };
+    return { book: parsed.book, number: parsed.number };
+}
+
 /**
- * The segments of a service in agenda order: what the Ablaufplan suggests (linked songs,
- * song-like text items of older agendas, sermons), changed by the admin's overrides.
- * Timings come from the admin's recording entry, if any.
+ * The segments of a service: what the Ablaufplan suggests (linked songs, song-like text items
+ * of older agendas, sermons), changed by the admin's overrides, plus segments added by hand.
+ *
+ * Order: agenda order. A further part of an agenda item follows that item (parts by start
+ * time); a free hand-added segment follows the last agenda segment that starts before it,
+ * or goes to the end while it has no timing.
  */
 export function catalogSegments(
     agenda: CtAgendaLike,
     songsById: ReadonlyMap<number, CtSongLike>,
-    timings: Readonly<Record<string, SegmentTiming>> = {},
-    overrides: Readonly<Record<string, SegmentOverride>> = {},
+    data: SegmentData = {},
 ): CatalogSegment[] {
+    const timings = data.timings ?? {};
+    const overrides = data.segments ?? {};
     const items = [...agenda.items].sort((a, b) => a.position - b.position);
-    const result: CatalogSegment[] = [];
-    const counts = new Map<SegmentKind, number>();
+    const order = new Map(items.map((item, index) => [item.id, index + 1]));
+    const placed: Array<{ segment: CatalogSegment; anchor: number; rank: number }> = [];
+
     for (const item of items) {
         const override = overrides[String(item.id)];
         const kind = effectiveSegmentKind(item, override);
@@ -184,25 +206,74 @@ export function catalogSegments(
         if (!title) continue;
         const linked = isLinkedSong(item);
         const song = linked ? songsById.get(item.song!.songId!) : undefined;
-        const parsed = MUSIC_KINDS.has(kind) ? parseSongName(title) : { book: null, number: null };
-        const position = (counts.get(kind) ?? 0) + 1;
-        counts.set(kind, position);
-        result.push({
-            agendaItemId: item.id,
-            kind,
-            position,
-            title,
-            songId: linked ? item.song!.songId! : null,
-            arrangementId: linked ? (item.song!.arrangementId ?? null) : null,
-            ccli: song?.ccli || null,
-            book: parsed.book,
-            number: parsed.number,
-            fromTextItem: kind === 'song' && !linked,
-            tags: [...(override?.tags ?? [])],
-            timing: timings[String(item.id)] ?? null,
+        placed.push({
+            anchor: order.get(item.id)!,
+            rank: 0,
+            segment: {
+                agendaItemId: item.id,
+                kind,
+                position: 0,
+                title,
+                songId: linked ? item.song!.songId! : null,
+                arrangementId: linked ? (item.song!.arrangementId ?? null) : null,
+                ccli: song?.ccli || null,
+                ...musicFields(kind, title),
+                fromTextItem: kind === 'song' && !linked,
+                tags: [...(override?.tags ?? [])],
+                timing: timings[String(item.id)] ?? null,
+            },
         });
     }
-    return result;
+
+    const agendaPlaced = [...placed];
+    for (const [key, manual] of Object.entries(data.manual ?? {})) {
+        if (!MANUAL_KEY.test(key) || !isSegmentKind(manual.kind)) continue;
+        const song = manual.songId !== undefined ? songsById.get(manual.songId) : undefined;
+        const title = (manual.title.trim() || song?.name || '').normalize('NFC');
+        if (!title) continue;
+        const timing = timings[key] ?? null;
+        let anchor: number;
+        if (manual.parentAgendaItemId !== undefined && order.has(manual.parentAgendaItemId)) {
+            anchor = order.get(manual.parentAgendaItemId)!;
+        } else if (timing) {
+            const before = agendaPlaced.filter((entry) => entry.segment.timing && entry.segment.timing.startSec <= timing.startSec);
+            anchor = before.length ? Math.max(...before.map((entry) => entry.anchor)) : 0;
+        } else {
+            anchor = Number.MAX_SAFE_INTEGER;
+        }
+        placed.push({
+            anchor,
+            rank: 1,
+            segment: {
+                agendaItemId: manualSegmentId(data.eventId ?? 0, key),
+                manualKey: key,
+                ...(manual.parentAgendaItemId !== undefined ? { parentAgendaItemId: manual.parentAgendaItemId } : {}),
+                kind: manual.kind,
+                position: 0,
+                title,
+                songId: song ? manual.songId! : null,
+                arrangementId: null,
+                ccli: song?.ccli || null,
+                ...musicFields(manual.kind, song?.name || title),
+                fromTextItem: false,
+                tags: [...(manual.tags ?? [])],
+                timing,
+            },
+        });
+    }
+
+    placed.sort(
+        (a, b) =>
+            a.anchor - b.anchor ||
+            a.rank - b.rank ||
+            (a.segment.timing?.startSec ?? Number.POSITIVE_INFINITY) - (b.segment.timing?.startSec ?? Number.POSITIVE_INFINITY),
+    );
+    const counts = new Map<SegmentKind, number>();
+    return placed.map(({ segment }) => {
+        const position = (counts.get(segment.kind) ?? 0) + 1;
+        counts.set(segment.kind, position);
+        return { ...segment, position };
+    });
 }
 
 export interface BuildInput {
@@ -227,20 +298,18 @@ export function buildCatalogService(input: BuildInput): CatalogService {
         name: event.name ?? '',
         youtubeVideoId: input.recording?.youtubeVideoId ?? null,
         team: musicTeam(event, input.agenda, settings),
-        segments: catalogSegments(
-            input.agenda,
-            input.songsById,
-            input.recording?.timings,
-            input.recording?.segments,
-        ),
+        segments: catalogSegments(input.agenda, input.songsById, { ...input.recording, eventId: event.id }),
         publishedAt: (input.now ?? new Date()).toISOString(),
     };
 }
 
-/** Song ids an agenda links to, to fetch them in one go. */
-export function linkedSongIds(agenda: CtAgendaLike): number[] {
+/** Song ids an agenda (and the admin's hand-added segments) link to, to fetch them in one go. */
+export function linkedSongIds(agenda: CtAgendaLike, recording?: RecordingEntry | null): number[] {
     const ids = agenda.items
         .filter((item) => item.type === 'song' && item.song?.songId !== undefined)
         .map((item) => item.song!.songId!);
+    for (const manual of Object.values(recording?.manual ?? {})) {
+        if (manual.songId !== undefined) ids.push(manual.songId);
+    }
     return [...new Set(ids)];
 }

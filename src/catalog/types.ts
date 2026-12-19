@@ -57,8 +57,15 @@ export interface SegmentTiming {
 }
 
 export interface CatalogSegment {
-    /** Key for timings, as in the prototype. Unique per segment per service. */
+    /**
+     * Key for timings, as in the prototype; unique across the catalog. For segments the admin
+     * added by hand it is negative (see manualSegmentId), as they have no agenda item.
+     */
     agendaItemId: number;
+    /** Set for hand-added segments: their key in RecordingEntry.manual ("m1"). */
+    manualKey?: string;
+    /** Set for further parts of an agenda item (a medley, song + prayer in one item). */
+    parentAgendaItemId?: number;
     kind: SegmentKind;
     /** Order within the service among segments of the same kind (1-based). */
     position: number;
@@ -94,8 +101,35 @@ export interface CatalogService {
 }
 
 /**
+ * A segment the admin added by hand: one that isn't in the Ablaufplan, or a further part of
+ * an agenda item ("Teilen"). Keyed "m1", "m2", … in RecordingEntry.manual and .timings.
+ */
+export interface ManualSegment {
+    title: string;
+    kind: SegmentKind;
+    /** Song from the song database, for name, songbook and CCLI. */
+    songId?: number;
+    /** Set when this is a further part of that agenda item. */
+    parentAgendaItemId?: number;
+    tags?: string[];
+}
+
+export const MANUAL_KEY = /^m([1-9]\d{0,2})$/;
+
+/**
+ * Catalog id of a hand-added segment: negative, so it never collides with agenda item ids,
+ * and unique across services (at most 999 per service).
+ */
+export function manualSegmentId(eventId: number, key: string): number {
+    const match = MANUAL_KEY.exec(key);
+    if (!match) throw new Error(`Ungültiger Abschnittsschlüssel ${key}`);
+    return -(eventId * 1000 + Number(match[1]));
+}
+
+/**
  * What the admin owns per service (KV category "recordings"): the recording and the
- * timings of its segments, keyed by agenda item id. Merged into the catalog on publish.
+ * timings of its segments, keyed by agenda item id (or "m1" for hand-added segments).
+ * Merged into the catalog on publish.
  * `segments` and `updatedBy` came with the editor (Phase 2) and are optional, so older
  * entries stay valid.
  */
@@ -106,6 +140,8 @@ export interface RecordingEntry {
     timings: Record<string, SegmentTiming>;
     /** Kind and tags set by hand, by agenda item id. */
     segments?: Record<string, SegmentOverride>;
+    /** Segments added by hand, by key "m1", "m2", …; their timings are in `timings` too. */
+    manual?: Record<string, ManualSegment>;
     updatedAt: string;
     /** Who saved last, for the "changed by someone else" warning. */
     updatedBy?: { personId: number; name: string };

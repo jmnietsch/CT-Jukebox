@@ -13,8 +13,10 @@ import {
 } from '../catalog/build';
 import { getAgenda, getSongs, musicServiceIds, type CtApi } from '../catalog/ctSource';
 import {
+    MANUAL_KEY,
     SEGMENT_KIND_LABELS,
     SEGMENT_KINDS,
+    type ManualSegment,
     type RecordingEntry,
     type SegmentKind,
     type SegmentOverride,
@@ -34,12 +36,14 @@ import {
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import { button, el, errorText } from './dom';
 import {
+    compareKeys,
     draftProblems,
     draftsFromEntry,
     editorShortcut,
     entryFromDrafts,
     formatClock,
     makeOverride,
+    nextManualKey,
     orphanIds,
     parseTags,
     roundTenth,
@@ -119,7 +123,7 @@ async function load(main: HTMLElement, options: EditorOptions): Promise<void> {
         );
         return;
     }
-    const songsById = await getSongs(api, linkedSongIds(agenda));
+    const songsById = await getSongs(api, linkedSongIds(agenda, recordings.get(eventId)?.data));
     const by = { personId: me.id, name: [me.firstName, me.lastName].filter(Boolean).join(' ') || `Person ${me.id}` };
     new Editor(main, options, store, {
         event,
@@ -149,9 +153,11 @@ class Editor {
 
     private loaded: StoredValue<RecordingEntry> | undefined;
     private videoId: string | null;
-    private drafts: Map<number, TimingDraft>;
+    /** By segment key: agenda item id ("123") or hand-added segment ("m1"). */
+    private drafts: Map<string, TimingDraft>;
     private overrides: Map<number, SegmentOverride>;
-    private selectedId: number | null = null;
+    private manual: Map<string, ManualSegment>;
+    private selectedKey: string | null = null;
     private dirty = false;
     private busy = false;
     private timelineMode: 'song' | 'full' = 'song';
@@ -198,6 +204,29 @@ class Editor {
         id: 'editor-tags',
         placeholder: 'z. B. ostern, taufe',
     });
+    private readonly titleInput = el('input', { type: 'text', class: 'field-control', id: 'editor-title' });
+    private readonly titleField = el('label', { for: 'editor-title', class: 'editor-wide' }, 'Titel', this.titleInput);
+    private readonly songSearch = el('input', {
+        type: 'search',
+        class: 'field-control',
+        id: 'editor-song-search',
+        placeholder: 'Lied aus der Datenbank suchen',
+        autocomplete: 'off',
+    });
+    private readonly songLinked = el('span', { class: 'admin-muted' });
+    private readonly songUnlink = button('Verknüpfung lösen', 'secondary', 'editor-small');
+    private readonly songResults = el('ul', { class: 'editor-song-results' });
+    private readonly songBlock = el(
+        'div',
+        { class: 'editor-song' },
+        el('label', { for: 'editor-song-search' }, 'Lied verknüpfen (Liederbuch, CCLI)', this.songSearch),
+        el('div', { class: 'editor-song-linked' }, this.songLinked, this.songUnlink),
+        this.songResults,
+    );
+    private searchTimer: number | undefined;
+    private readonly splitButton = button('Teilen: weiteren Teil anlegen', 'secondary', 'editor-small');
+    private readonly deleteManualButton = button('Abschnitt entfernen', 'secondary', 'editor-small');
+    private readonly addButton = button('Abschnitt hinzufügen');
     private readonly startValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly endValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly markStart = button('Start setzen (S)', 'primary');
@@ -235,7 +264,8 @@ class Editor {
         this.videoId = data.loaded?.data.youtubeVideoId ?? null;
         this.drafts = draftsFromEntry(data.loaded?.data);
         this.overrides = this.overridesFrom(data.loaded?.data);
-        this.selectedId = this.firstSegmentId();
+        this.manual = this.manualFrom(data.loaded?.data);
+        this.selectedKey = this.firstSegmentKey();
         this.build(main);
         this.bind();
         this.renderAll();
@@ -256,10 +286,13 @@ class Editor {
         return new Map(Object.entries(entry?.segments ?? {}).map(([key, value]) => [Number(key), { ...value }]));
     }
 
-    private firstSegmentId(): number | null {
-        const segments = this.items.filter((item) => this.kindOf(item));
-        const untimed = segments.find((item) => !this.drafts.has(item.id));
-        return (untimed ?? segments[0] ?? this.items.find(isTimeableItem))?.id ?? null;
+    private manualFrom(entry: RecordingEntry | undefined): Map<string, ManualSegment> {
+        return new Map(Object.entries(entry?.manual ?? {}).map(([key, value]) => [key, { ...value }]));
+    }
+
+    private firstSegmentKey(): string | null {
+        const keys = this.segmentKeys();
+        return keys.find((key) => !this.drafts.has(key)) ?? keys[0] ?? null;
     }
 
     // ---------- Layout ----------
@@ -334,9 +367,11 @@ class Editor {
                     el(
                         'div',
                         { class: 'editor-fields' },
+                        this.titleField,
                         el('label', { for: 'editor-kind' }, 'Art', this.kindSelect),
                         el('label', { for: 'editor-tags' }, 'Tags (Komma-getrennt)', this.tagsInput),
                     ),
+                    this.songBlock,
                     el(
                         'div',
                         { class: 'editor-mark' },
@@ -363,10 +398,20 @@ class Editor {
                         { class: 'admin-muted editor-hint' },
                         'Macht diesen Abschnitt leiser, damit Aufnahmen ähnlich laut klingen. Der Player hier spielt zur Kontrolle mit diesem Pegel.',
                     ),
-                    this.clearButton,
+                    el('div', { class: 'admin-actions' }, this.clearButton, this.splitButton, this.deleteManualButton),
                 ),
             ),
-            el('section', { class: 'card' }, el('h2', {}, 'Ablaufplan'), this.itemList),
+            el(
+                'section',
+                { class: 'card' },
+                el('div', { class: 'editor-list-head' }, el('h2', {}, 'Ablaufplan'), this.addButton),
+                el(
+                    'p',
+                    { class: 'admin-muted editor-hint' },
+                    'Abschnitte, die nicht im Ablauf stehen, mit „Abschnitt hinzufügen“ anlegen; einen Ablaufpunkt mit mehreren Liedern (Medley, Lied + Gebet) mit „Teilen“ aufteilen.',
+                ),
+                this.itemList,
+            ),
             this.orphanCard,
             el(
                 'section',
@@ -391,6 +436,12 @@ class Editor {
         this.gainSlider.addEventListener('input', () => this.setGain(Number(this.gainSlider.value)));
         this.gainReset.addEventListener('click', () => this.setGain(0));
         this.clearButton.addEventListener('click', () => this.clearTiming());
+        this.titleInput.addEventListener('input', () => this.updateTitle());
+        this.songSearch.addEventListener('input', () => this.searchSongs());
+        this.songUnlink.addEventListener('click', () => this.linkSong(null));
+        this.splitButton.addEventListener('click', () => this.splitSelected());
+        this.deleteManualButton.addEventListener('click', () => this.deleteManual());
+        this.addButton.addEventListener('click', () => this.addManual());
         this.saveButton.addEventListener('click', () => void this.save(false));
         this.forceButton.addEventListener('click', () => void this.save(true));
         this.discardButton.addEventListener('click', () => void this.reload());
@@ -449,26 +500,69 @@ class Editor {
 
     // ---------- State helpers ----------
 
-    private item(id: number | null): CtAgendaItemLike | undefined {
-        return id === null ? undefined : this.items.find((item) => item.id === id);
+    private item(key: string | null): CtAgendaItemLike | undefined {
+        if (key === null || MANUAL_KEY.test(key)) return undefined;
+        return this.items.find((item) => String(item.id) === key);
     }
 
-    private kindOf(item: CtAgendaItemLike): SegmentKind | null {
-        return effectiveSegmentKind(item, this.overrides.get(item.id));
+    private isManual(key: string | null): key is string {
+        return key !== null && this.manual.has(key);
     }
 
-    private titleOf = (id: number): string => {
-        const item = this.item(id);
-        return item ? itemTitle(item, this.data.songsById) || '(ohne Titel)' : `Ablaufpunkt ${id}`;
+    private kindOf(key: string): SegmentKind | null {
+        const manual = this.manual.get(key);
+        if (manual) return manual.kind;
+        const item = this.item(key);
+        return item ? effectiveSegmentKind(item, this.overrides.get(item.id)) : null;
+    }
+
+    private titleOf = (key: string): string => {
+        const manual = this.manual.get(key);
+        if (manual) {
+            const song = manual.songId !== undefined ? this.data.songsById.get(manual.songId) : undefined;
+            return manual.title.trim() || song?.name || '(ohne Titel)';
+        }
+        const item = this.item(key);
+        return item ? itemTitle(item, this.data.songsById) || '(ohne Titel)' : `Ablaufpunkt ${key}`;
     };
 
-    /** The draft of the selected item, created on first use with the service's video. */
+    private startOf(key: string): number {
+        return this.drafts.get(key)?.startSec ?? Number.POSITIVE_INFINITY;
+    }
+
+    /** Further parts of an agenda item, by start time. */
+    private partsOf(itemId: number): string[] {
+        return [...this.manual]
+            .filter(([, manual]) => manual.parentAgendaItemId === itemId)
+            .map(([key]) => key)
+            .sort((a, b) => this.startOf(a) - this.startOf(b) || compareKeys(a, b));
+    }
+
+    /** Hand-added segments that belong to no (existing) agenda item, by start time. */
+    private freeManualKeys(): string[] {
+        return [...this.manual]
+            .filter(([, manual]) => manual.parentAgendaItemId === undefined || !this.itemIds.has(manual.parentAgendaItemId))
+            .map(([key]) => key)
+            .sort((a, b) => this.startOf(a) - this.startOf(b) || compareKeys(a, b));
+    }
+
+    /** All segments in list order, for ↑/↓. */
+    private segmentKeys(): string[] {
+        const keys: string[] = [];
+        for (const item of this.items) {
+            if (this.kindOf(String(item.id))) keys.push(String(item.id));
+            keys.push(...this.partsOf(item.id));
+        }
+        return [...keys, ...this.freeManualKeys()];
+    }
+
+    /** The draft of the selected segment, created on first use with the service's video. */
     private draft(create = false): TimingDraft | null {
-        if (this.selectedId === null) return null;
-        let draft = this.drafts.get(this.selectedId);
+        if (this.selectedKey === null) return null;
+        let draft = this.drafts.get(this.selectedKey);
         if (!draft && create) {
             draft = { youtubeVideoId: this.videoId ?? '', startSec: null, endSec: null, gainDb: 0 };
-            this.drafts.set(this.selectedId, draft);
+            this.drafts.set(this.selectedKey, draft);
         }
         return draft ?? null;
     }
@@ -525,11 +619,13 @@ class Editor {
         this.player.setGain(normalizeGainDb(this.draft()?.gainDb));
     }
 
-    private select(id: number): void {
-        if (id === this.selectedId) return;
+    private select(key: string): void {
+        if (key === this.selectedKey) return;
         const before = this.selectedVideo();
-        this.selectedId = id;
+        this.selectedKey = key;
         this.timelineMode = 'song';
+        this.songResults.replaceChildren();
+        this.songSearch.value = '';
         const draft = this.draft();
         if (this.selectedVideo() !== before) this.loadSelectedVideo();
         else {
@@ -541,10 +637,10 @@ class Editor {
     }
 
     private step(direction: 1 | -1): void {
-        const segments = this.items.filter((item) => this.kindOf(item));
-        const index = segments.findIndex((item) => item.id === this.selectedId);
-        const next = segments[index + direction] ?? (index === -1 ? segments[0] : undefined);
-        if (next) this.select(next.id);
+        const keys = this.segmentKeys();
+        const index = this.selectedKey === null ? -1 : keys.indexOf(this.selectedKey);
+        const next = keys[index + direction] ?? (index === -1 ? keys[0] : undefined);
+        if (next) this.select(next);
     }
 
     private togglePlay(): void {
@@ -554,9 +650,9 @@ class Editor {
     }
 
     private mark(which: 'startSec' | 'endSec'): void {
-        const item = this.item(this.selectedId);
+        const key = this.selectedKey;
         const time = this.player?.currentTime();
-        if (!item || !this.playerReady || time === null || time === undefined || !this.selectedVideo()) {
+        if (key === null || !this.playerReady || time === null || time === undefined || !this.selectedVideo()) {
             this.setStatus('Player noch nicht bereit oder keine Aufnahme eingetragen.', true);
             return;
         }
@@ -569,8 +665,9 @@ class Editor {
         draft.youtubeVideoId ||= this.selectedVideo();
         draft[which] = value;
         if (which === 'startSec' && draft.endSec !== null && draft.endSec <= value) draft.endSec = null;
-        // Marking an item that the Ablaufplan doesn't suggest makes it a segment.
-        if (!this.kindOf(item)) {
+        // Marking an agenda item that the Ablaufplan doesn't suggest makes it a segment.
+        const item = this.item(key);
+        if (item && !this.kindOf(key)) {
             this.overrides.set(item.id, { ...this.overrides.get(item.id), kind: 'song' });
         }
         if (isCompleteDraft(draft)) this.timelineMode = 'song';
@@ -612,45 +709,183 @@ class Editor {
     }
 
     private clearTiming(): void {
-        if (this.selectedId === null || !this.drafts.has(this.selectedId)) return;
-        this.drafts.delete(this.selectedId);
+        if (this.selectedKey === null || !this.drafts.has(this.selectedKey)) return;
+        this.drafts.delete(this.selectedKey);
         this.markDirty();
         this.setStatus('Zeitmarke entfernt (wird beim Speichern gelöscht).');
         this.renderAll();
     }
 
     private updateOverride(): void {
-        const item = this.item(this.selectedId);
+        const key = this.selectedKey;
+        if (key === null) return;
+        const tags = parseTags(this.tagsInput.value);
+        const manual = this.manual.get(key);
+        if (manual) {
+            const kind = this.kindSelect.value;
+            this.manual.set(key, {
+                ...manual,
+                kind: (SEGMENT_KINDS as readonly string[]).includes(kind) ? (kind as SegmentKind) : manual.kind,
+                tags,
+            });
+        } else {
+            const item = this.item(key);
+            if (!item) return;
+            const override = makeOverride(autoSegmentKind(item), this.kindSelect.value as KindChoice, tags);
+            if (override) this.overrides.set(item.id, override);
+            else this.overrides.delete(item.id);
+        }
+        this.markDirty();
+        this.renderAll();
+    }
+
+    private updateTitle(): void {
+        const manual = this.isManual(this.selectedKey) ? this.manual.get(this.selectedKey) : undefined;
+        if (!manual || this.selectedKey === null) return;
+        this.manual.set(this.selectedKey, { ...manual, title: this.titleInput.value });
+        this.markDirty();
+        this.renderItems();
+        this.selectedTitle.textContent = this.titleOf(this.selectedKey);
+    }
+
+    private newManualKey(): string {
+        return nextManualKey([...this.manual.keys(), ...this.drafts.keys()]);
+    }
+
+    /** A segment that isn't in the Ablaufplan (spontaneous song, extra prayer, …). */
+    private addManual(): void {
+        let key: string;
+        try {
+            key = this.newManualKey();
+        } catch (error) {
+            this.setStatus(errorText(error), true);
+            return;
+        }
+        this.manual.set(key, { title: 'Neuer Abschnitt', kind: 'song' });
+        this.markDirty();
+        this.select(key);
+        this.setStatus('Abschnitt hinzugefügt. Titel eingeben oder ein Lied suchen, dann Start und Ende setzen.');
+        this.titleInput.focus();
+        this.titleInput.select();
+    }
+
+    /** A further part of the selected agenda item (medley, song + prayer in one item). */
+    private splitSelected(): void {
+        const item = this.item(this.selectedKey);
         if (!item) return;
-        const override = makeOverride(
-            autoSegmentKind(item),
-            this.kindSelect.value as KindChoice,
-            parseTags(this.tagsInput.value),
+        let key: string;
+        try {
+            key = this.newManualKey();
+        } catch (error) {
+            this.setStatus(errorText(error), true);
+            return;
+        }
+        const parentKey = String(item.id);
+        const parts = this.partsOf(item.id);
+        this.manual.set(key, {
+            title: `${this.titleOf(parentKey)} (Teil ${parts.length + 2})`,
+            kind: this.kindOf(parentKey) ?? 'song',
+            parentAgendaItemId: item.id,
+        });
+        // The new part usually starts where the previous one ends.
+        const previous = this.drafts.get(parts.at(-1) ?? parentKey);
+        if (previous?.endSec !== null && previous?.endSec !== undefined) {
+            this.drafts.set(key, {
+                youtubeVideoId: previous.youtubeVideoId || this.videoId || '',
+                startSec: previous.endSec,
+                endSec: null,
+                gainDb: normalizeGainDb(previous.gainDb),
+            });
+        }
+        if (!this.kindOf(parentKey)) {
+            this.overrides.set(item.id, { ...this.overrides.get(item.id), kind: 'song' });
+        }
+        this.markDirty();
+        this.select(key);
+        this.setStatus(
+            previous?.endSec !== null && previous?.endSec !== undefined
+                ? 'Weiterer Teil angelegt, Start = Ende des vorigen Teils. Ende setzen und Titel oder Lied anpassen.'
+                : 'Weiterer Teil angelegt. Start und Ende setzen und Titel oder Lied anpassen.',
         );
-        if (override) this.overrides.set(item.id, override);
-        else this.overrides.delete(item.id);
+    }
+
+    private deleteManual(): void {
+        const key = this.selectedKey;
+        if (!this.isManual(key)) return;
+        const keys = this.segmentKeys();
+        const index = keys.indexOf(key);
+        this.manual.delete(key);
+        this.drafts.delete(key);
+        this.markDirty();
+        this.selectedKey = null;
+        const next = keys[index + 1] ?? keys[index - 1];
+        if (next && next !== key) this.select(next);
+        else this.renderAll();
+        this.setStatus('Abschnitt entfernt (wird beim Speichern gelöscht).');
+    }
+
+    private searchSongs(): void {
+        window.clearTimeout(this.searchTimer);
+        const query = this.songSearch.value.trim();
+        if (query.length < 2) {
+            this.songResults.replaceChildren();
+            return;
+        }
+        this.searchTimer = window.setTimeout(() => {
+            void this.options.api
+                .get<CtSongLike[]>('/songs', { query, limit: 15 })
+                .then((songs) => {
+                    if (this.songSearch.value.trim() !== query) return;
+                    this.songResults.replaceChildren(
+                        ...songs.map((song) => {
+                            if (song.id !== undefined) this.data.songsById.set(song.id, song);
+                            const pick = button(song.name ?? `Lied ${song.id}`, 'secondary', 'editor-small editor-song-pick');
+                            pick.addEventListener('click', () => this.linkSong(song));
+                            return el('li', {}, pick);
+                        }),
+                    );
+                    if (songs.length === 0) this.songResults.append(el('li', { class: 'admin-muted' }, 'Kein Lied gefunden.'));
+                })
+                .catch((error: unknown) => this.setStatus(`Liedsuche fehlgeschlagen: ${errorText(error)}`, true));
+        }, 300);
+    }
+
+    private linkSong(song: CtSongLike | null): void {
+        const key = this.selectedKey;
+        const manual = this.isManual(key) ? this.manual.get(key) : undefined;
+        if (!manual || key === null) return;
+        const { songId: _old, ...rest } = manual;
+        const previousName = manual.songId !== undefined ? this.data.songsById.get(manual.songId)?.name : undefined;
+        const keepTitle = manual.title.trim() && manual.title !== previousName && manual.title !== 'Neuer Abschnitt';
+        this.manual.set(key, {
+            ...rest,
+            ...(song?.id !== undefined ? { songId: song.id } : {}),
+            title: keepTitle || !song ? manual.title : (song.name ?? manual.title),
+        });
+        this.songResults.replaceChildren();
+        this.songSearch.value = '';
         this.markDirty();
         this.renderAll();
     }
 
     private reassignOrphan(orphanId: number, targetId: number): void {
-        const draft = this.drafts.get(orphanId);
+        const draft = this.drafts.get(String(orphanId));
         const override = this.overrides.get(orphanId);
         if (draft) {
-            this.drafts.delete(orphanId);
-            this.drafts.set(targetId, draft);
+            this.drafts.delete(String(orphanId));
+            this.drafts.set(String(targetId), draft);
         }
         if (override) {
             this.overrides.delete(orphanId);
             this.overrides.set(targetId, override);
         }
         this.markDirty();
-        this.selectedId = targetId;
+        this.selectedKey = String(targetId);
         this.renderAll();
     }
 
     private removeOrphan(orphanId: number): void {
-        this.drafts.delete(orphanId);
+        this.drafts.delete(String(orphanId));
         this.overrides.delete(orphanId);
         this.markDirty();
         this.renderAll();
@@ -672,6 +907,7 @@ class Editor {
                 youtubeVideoId: this.videoId,
                 drafts: this.drafts,
                 overrides: this.overrides,
+                manual: this.manual,
                 now: new Date(),
                 by: this.data.by,
             });
@@ -713,6 +949,10 @@ class Editor {
             this.videoId = this.loaded?.data.youtubeVideoId ?? null;
             this.drafts = draftsFromEntry(this.loaded?.data);
             this.overrides = this.overridesFrom(this.loaded?.data);
+            this.manual = this.manualFrom(this.loaded?.data);
+            if (this.selectedKey !== null && !this.item(this.selectedKey) && !this.manual.has(this.selectedKey)) {
+                this.selectedKey = this.firstSegmentKey();
+            }
             this.dirty = false;
             this.dirtyMark.textContent = '';
             this.forceButton.hidden = true;
@@ -746,14 +986,36 @@ class Editor {
     }
 
     private renderMarks(): void {
-        const item = this.item(this.selectedId);
+        const key = this.selectedKey;
+        const item = this.item(key);
+        const manual = key !== null ? this.manual.get(key) : undefined;
         const draft = this.draft();
-        if (!item) {
-            this.selectedTitle.textContent = 'Kein Ablaufpunkt ausgewählt';
+        this.titleField.hidden = !manual;
+        this.songBlock.hidden = !manual;
+        this.splitButton.hidden = !item;
+        this.deleteManualButton.hidden = !manual;
+        for (const option of this.kindSelect.options) {
+            if (option.value === 'auto' || option.value === 'none') option.hidden = Boolean(manual);
+        }
+        if (key === null || (!item && !manual)) {
+            this.selectedTitle.textContent = 'Nichts ausgewählt';
             this.selectedMeta.textContent = '';
-        } else {
-            const kind = this.kindOf(item);
-            this.selectedTitle.textContent = this.titleOf(item.id);
+        } else if (manual) {
+            this.selectedTitle.textContent = this.titleOf(key);
+            const parent = manual.parentAgendaItemId !== undefined ? this.item(String(manual.parentAgendaItemId)) : undefined;
+            this.selectedMeta.textContent =
+                (parent ? `Weiterer Teil von „${this.titleOf(String(parent.id))}“` : 'Eigener Abschnitt (nicht im Ablauf)') +
+                (draft?.youtubeVideoId && draft.youtubeVideoId !== this.videoId ? ` · eigenes Video ${draft.youtubeVideoId}` : '');
+            this.kindSelect.value = manual.kind;
+            if (document.activeElement !== this.titleInput) this.titleInput.value = manual.title;
+            if (document.activeElement !== this.tagsInput) this.tagsInput.value = (manual.tags ?? []).join(', ');
+            const song = manual.songId !== undefined ? this.data.songsById.get(manual.songId) : undefined;
+            this.songLinked.textContent =
+                manual.songId === undefined ? 'Kein Lied verknüpft.' : `Verknüpft: ${song?.name ?? `Lied ${manual.songId}`}`;
+            this.songUnlink.hidden = manual.songId === undefined;
+        } else if (item) {
+            const kind = this.kindOf(key);
+            this.selectedTitle.textContent = this.titleOf(key);
             const auto = autoSegmentKind(item);
             this.selectedMeta.textContent =
                 `Ablaufpunkt ${item.position}` +
@@ -779,12 +1041,12 @@ class Editor {
     }
 
     private renderControls(): void {
-        const item = this.item(this.selectedId);
+        const selected = this.selectedKey !== null && (Boolean(this.item(this.selectedKey)) || this.manual.has(this.selectedKey));
         const draft = this.draft();
         const ready = this.playerReady && Boolean(this.selectedVideo());
         for (const control of [this.playButton, this.backButton, this.forwardButton]) control.disabled = !ready;
-        this.markStart.disabled = !ready || !item;
-        this.markEnd.disabled = !ready || !item;
+        this.markStart.disabled = !ready || !selected;
+        this.markEnd.disabled = !ready || !selected;
         this.playFromStart.disabled = !ready || draft?.startSec === null || !draft;
         this.playBeforeEnd.disabled = !ready || draft?.endSec === null || !draft;
         const complete = isCompleteDraft(draft);
@@ -792,46 +1054,57 @@ class Editor {
         this.gainSlider.disabled = !complete;
         this.gainReset.disabled = !complete || normalizeGainDb(draft?.gainDb) === 0;
         this.clearButton.disabled = !draft;
-        this.kindSelect.disabled = !item;
-        this.tagsInput.disabled = !item;
+        this.kindSelect.disabled = !selected;
+        this.tagsInput.disabled = !selected;
         this.timeline.disabled = !ready || (this.player?.duration() ?? 0) <= 0;
     }
 
-    private renderItems(): void {
-        this.itemList.replaceChildren(
-            ...this.items.map((item) => {
-                if (!isTimeableItem(item)) {
-                    return el('li', { class: 'editor-item-header' }, item.title);
-                }
-                const kind = this.kindOf(item);
-                const draft = this.drafts.get(item.id);
-                const tags = this.overrides.get(item.id)?.tags ?? [];
-                const timing =
-                    draft && (draft.startSec !== null || draft.endSec !== null)
-                        ? `${formatClock(draft.startSec)}–${formatClock(draft.endSec)}`
-                        : kind
-                          ? 'fehlt'
-                          : '';
-                const entry = el(
-                    'button',
-                    {
-                        type: 'button',
-                        class: 'editor-item-button',
-                        ...(item.id === this.selectedId ? { 'aria-current': 'true' } : {}),
-                    },
-                    el('span', { class: 'editor-item-title' }, this.titleOf(item.id)),
-                    el('span', { class: `editor-kind${kind ? '' : ' is-none'}` }, kind ? SEGMENT_KIND_LABELS[kind] : '–'),
-                    el('span', { class: 'editor-item-tags' }, tags.join(', ')),
-                    el(
-                        'span',
-                        { class: `editor-item-timing${draft && isCompleteDraft(draft) ? ' is-done' : kind ? ' is-missing' : ''}` },
-                        timing,
-                    ),
-                );
-                entry.addEventListener('click', () => this.select(item.id));
-                return el('li', { class: kind ? 'editor-item' : 'editor-item is-other' }, entry);
-            }),
+    private itemRow(key: string, className: string): HTMLLIElement {
+        const kind = this.kindOf(key);
+        const draft = this.drafts.get(key);
+        const tags = this.manual.get(key)?.tags ?? this.overrides.get(Number(key))?.tags ?? [];
+        const timing =
+            draft && (draft.startSec !== null || draft.endSec !== null)
+                ? `${formatClock(draft.startSec)}–${formatClock(draft.endSec)}`
+                : kind
+                  ? 'fehlt'
+                  : '';
+        const entry = el(
+            'button',
+            {
+                type: 'button',
+                class: 'editor-item-button',
+                ...(key === this.selectedKey ? { 'aria-current': 'true' } : {}),
+            },
+            el('span', { class: 'editor-item-title' }, this.titleOf(key)),
+            el('span', { class: `editor-kind${kind ? '' : ' is-none'}` }, kind ? SEGMENT_KIND_LABELS[kind] : '–'),
+            el('span', { class: 'editor-item-tags' }, tags.join(', ')),
+            el(
+                'span',
+                { class: `editor-item-timing${draft && isCompleteDraft(draft) ? ' is-done' : kind ? ' is-missing' : ''}` },
+                timing,
+            ),
         );
+        entry.addEventListener('click', () => this.select(key));
+        return el('li', { class: `${className}${kind ? '' : ' is-other'}` }, entry);
+    }
+
+    private renderItems(): void {
+        const rows: HTMLLIElement[] = [];
+        for (const item of this.items) {
+            if (!isTimeableItem(item)) {
+                rows.push(el('li', { class: 'editor-item-header' }, item.title));
+            } else {
+                rows.push(this.itemRow(String(item.id), 'editor-item'));
+            }
+            for (const part of this.partsOf(item.id)) rows.push(this.itemRow(part, 'editor-item is-part'));
+        }
+        const free = this.freeManualKeys();
+        if (free.length > 0) {
+            rows.push(el('li', { class: 'editor-item-header' }, 'Eigene Abschnitte (nicht im Ablauf)'));
+            for (const key of free) rows.push(this.itemRow(key, 'editor-item is-manual'));
+        }
+        this.itemList.replaceChildren(...rows);
     }
 
     private renderOrphans(): void {
@@ -841,7 +1114,7 @@ class Editor {
             this.orphanCard.replaceChildren();
             return;
         }
-        const targets = this.items.filter((item) => isTimeableItem(item) && !this.drafts.has(item.id));
+        const targets = this.items.filter((item) => isTimeableItem(item) && !this.drafts.has(String(item.id)));
         this.orphanCard.replaceChildren(
             el('h2', {}, 'Zeitmarken ohne Ablaufpunkt'),
             el(
@@ -853,10 +1126,12 @@ class Editor {
                 'ul',
                 { class: 'editor-orphan-list' },
                 ...orphans.map((id) => {
-                    const draft = this.drafts.get(id);
+                    const draft = this.drafts.get(String(id));
                     const select = el('select', { class: 'field-control', 'aria-label': `Zeitmarke ${id} zuordnen` });
                     select.append(el('option', { value: '' }, 'Zuordnen zu …'));
-                    for (const target of targets) select.append(el('option', { value: String(target.id) }, this.titleOf(target.id)));
+                    for (const target of targets) {
+                        select.append(el('option', { value: String(target.id) }, this.titleOf(String(target.id))));
+                    }
                     select.addEventListener('change', () => {
                         if (select.value) this.reassignOrphan(id, Number(select.value));
                     });
