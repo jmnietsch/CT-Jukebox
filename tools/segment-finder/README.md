@@ -28,7 +28,11 @@ cd tools\segment-finder
 py -3.12 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+pip install --no-deps "inaSpeechSegmenter>=0.8,<0.9"
 ```
+
+(`--no-deps`, weil inaSpeechSegmenter sonst `tensorflow[and-cuda]` verlangt, das es für
+Windows nicht gibt. Läuft auf der CPU: etwa 1 Minute pro Gottesdienst.)
 
 Für den Ablauf aus ChurchTools eine Datei `tools\segment-finder\.env` anlegen (nicht im Git):
 
@@ -70,6 +74,12 @@ In der Konsole steht eine Tabelle: ✓ sicher, ~ wahrscheinlich, ? unsicher, ✗
 (oder `--truth <Datei>` für andere): **genau** = Start ±10 s und Ende ±15 s, **ungefähr** =
 mehr als halb überlappend. Außerdem nennt es die Ziel-Lautstärke, die zu den von Hand gesetzten
 Gains passt; die gehört dann als Standard für `--target-db` ins Skript.
+
+## Testdaten ohne Audio
+
+`python export_testdata.py` packt die Erkennung aus `.cache/` (Zeitleiste + Lautstärke je
+0,5 s, kein Audio) nach `tests/data/`. Damit lässt sich die Zuordnung ohne erneuten Download
+verbessern und prüfen.
 
 ## Tests
 
