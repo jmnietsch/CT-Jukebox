@@ -105,6 +105,8 @@ rights: the editor uses the jukebox admin's rights above.
    **Several pieces in one agenda item** (medley, song + prayer): select the item and click
    „Teilen: weiteren Teil anlegen“. The new part starts where the previous one ends; set its
    end, title or song. The agenda item itself stays the first part.
+   Better where it fits: fix the Ablaufplan itself in ChurchTools, then click **„Ablauf neu
+   laden“** in the editor. It picks up the changed items and keeps unsaved marks.
 6. **„Speichern und veröffentlichen“** saves the service and updates its catalog entry, so
    members see it after reloading the jukebox. If someone else saved the same service in the
    meantime, the editor says who and when and offers „Trotzdem speichern“.

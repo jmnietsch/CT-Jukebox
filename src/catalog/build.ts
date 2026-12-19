@@ -304,7 +304,7 @@ export function buildCatalogService(input: BuildInput): CatalogService {
 }
 
 /** Song ids an agenda (and the admin's hand-added segments) link to, to fetch them in one go. */
-export function linkedSongIds(agenda: CtAgendaLike, recording?: RecordingEntry | null): number[] {
+export function linkedSongIds(agenda: CtAgendaLike, recording?: Pick<RecordingEntry, 'manual'> | null): number[] {
     const ids = agenda.items
         .filter((item) => item.type === 'song' && item.song?.songId !== undefined)
         .map((item) => item.song!.songId!);

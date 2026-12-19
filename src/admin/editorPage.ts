@@ -148,8 +148,8 @@ class Editor {
     private readonly options: EditorOptions;
     private readonly store: KvStore;
     private readonly data: EditorData;
-    private readonly items: CtAgendaItemLike[];
-    private readonly itemIds: Set<number>;
+    private items: CtAgendaItemLike[];
+    private itemIds: Set<number>;
 
     private loaded: StoredValue<RecordingEntry> | undefined;
     private videoId: string | null;
@@ -227,6 +227,7 @@ class Editor {
     private readonly splitButton = button('Teilen: weiteren Teil anlegen', 'secondary', 'editor-small');
     private readonly deleteManualButton = button('Abschnitt entfernen', 'secondary', 'editor-small');
     private readonly addButton = button('Abschnitt hinzufügen');
+    private readonly reloadAgendaButton = button('Ablauf neu laden');
     private readonly startValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly endValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly markStart = button('Start setzen (S)', 'primary');
@@ -404,7 +405,12 @@ class Editor {
             el(
                 'section',
                 { class: 'card' },
-                el('div', { class: 'editor-list-head' }, el('h2', {}, 'Ablaufplan'), this.addButton),
+                el(
+                    'div',
+                    { class: 'editor-list-head' },
+                    el('h2', {}, 'Ablaufplan'),
+                    el('div', { class: 'admin-actions' }, this.reloadAgendaButton, this.addButton),
+                ),
                 el(
                     'p',
                     { class: 'admin-muted editor-hint' },
@@ -442,6 +448,7 @@ class Editor {
         this.splitButton.addEventListener('click', () => this.splitSelected());
         this.deleteManualButton.addEventListener('click', () => this.deleteManual());
         this.addButton.addEventListener('click', () => this.addManual());
+        this.reloadAgendaButton.addEventListener('click', () => void this.reloadAgenda());
         this.saveButton.addEventListener('click', () => void this.save(false));
         this.forceButton.addEventListener('click', () => void this.save(true));
         this.discardButton.addEventListener('click', () => void this.reload());
@@ -938,6 +945,43 @@ class Editor {
         } finally {
             this.busy = false;
             this.renderSaveBar();
+        }
+    }
+
+    /**
+     * Re-reads the Ablaufplan (after editing it in ChurchTools) and its songs. Unsaved marks
+     * stay; marks of items that are gone show up as orphans.
+     */
+    private async reloadAgenda(): Promise<void> {
+        if (this.busy) return;
+        this.busy = true;
+        this.reloadAgendaButton.disabled = true;
+        this.setStatus('Lädt den Ablaufplan neu …');
+        try {
+            const agenda = await getAgenda(this.options.api, this.options.eventId);
+            if (!agenda) throw new Error('Der Gottesdienst hat keinen Ablaufplan mehr.');
+            const songIds = linkedSongIds(agenda, { manual: Object.fromEntries(this.manual) });
+            const missing = songIds.filter((id) => !this.data.songsById.has(id));
+            for (const [id, song] of await getSongs(this.options.api, missing)) this.data.songsById.set(id, song);
+            const before = this.itemIds;
+            this.data.agenda = agenda;
+            this.items = [...agenda.items].sort((a, b) => a.position - b.position);
+            this.itemIds = new Set(this.items.map((item) => item.id));
+            const added = [...this.itemIds].filter((id) => !before.has(id)).length;
+            const removed = [...before].filter((id) => !this.itemIds.has(id)).length;
+            if (this.selectedKey !== null && !this.item(this.selectedKey) && !this.manual.has(this.selectedKey)) {
+                this.selectedKey = this.firstSegmentKey();
+            }
+            this.setStatus(
+                `Ablaufplan neu geladen: ${added} Punkte neu, ${removed} entfernt.` +
+                    (orphanIds(this.drafts, this.overrides, this.itemIds).length ? ' Zeitmarken ohne Ablaufpunkt bitte unten zuordnen.' : ''),
+            );
+        } catch (error) {
+            this.setStatus(`Neu laden fehlgeschlagen: ${errorText(error)}`, true);
+        } finally {
+            this.busy = false;
+            this.reloadAgendaButton.disabled = false;
+            this.renderAll();
         }
     }
 
