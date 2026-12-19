@@ -43,9 +43,16 @@ export function buildBackup(
         version: BACKUP_VERSION,
         exportedAt: now.toISOString(),
         source,
-        settings,
+        settings: withoutApiKey(settings),
         recordings: [...recordings].sort((a, b) => a.eventId - b.eventId),
     };
+}
+
+/** The YouTube API key stays out of files that get passed around. */
+function withoutApiKey(settings: JukeboxSettings | null): JukeboxSettings | null {
+    if (!settings) return null;
+    const { youtubeApiKey: _dropped, ...rest } = settings;
+    return rest;
 }
 
 /** File name like lobpreis-jukebox-backup-2026-12-19.json. */
@@ -167,12 +174,17 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
 function parseSettings(value: unknown): JukeboxSettings | null {
     if (value === null || value === undefined) return null;
     if (!isRecord(value)) fail('settings ist kein Objekt');
-    const { calendarNames, fromDate } = value;
+    const { calendarNames, fromDate, youtubeChannel } = value;
     if (!Array.isArray(calendarNames) || !calendarNames.every((name) => typeof name === 'string')) {
         fail('settings.calendarNames ungültig');
     }
     if (typeof fromDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) fail('settings.fromDate ungültig');
-    return { version: 1, calendarNames: calendarNames as string[], fromDate };
+    return {
+        version: 1,
+        calendarNames: calendarNames as string[],
+        fromDate,
+        ...(typeof youtubeChannel === 'string' && youtubeChannel ? { youtubeChannel } : {}),
+    };
 }
 
 /** Validates a parsed backup file. Throws a German message the admin can act on. */
@@ -247,7 +259,10 @@ export function planBackupImport(
         else plan.kept += 1;
     }
     if (backup.settings && (!existingSettings || mode === 'replace')) {
-        if (JSON.stringify(backup.settings) !== JSON.stringify(existingSettings)) plan.settings = backup.settings;
+        // A key entered here survives the import (backups never carry one).
+        const key = existingSettings?.youtubeApiKey;
+        const incoming: JukeboxSettings = key ? { ...backup.settings, youtubeApiKey: key } : backup.settings;
+        if (JSON.stringify(incoming) !== JSON.stringify(existingSettings)) plan.settings = incoming;
     }
     return plan;
 }

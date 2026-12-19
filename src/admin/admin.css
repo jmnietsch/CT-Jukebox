@@ -77,3 +77,28 @@
 .admin-edit {
   white-space: nowrap;
 }
+
+.admin-suggestion {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.admin-suggestion a {
+  word-break: break-word;
+}
+
+.admin-suggestion-low a {
+  opacity: 0.75;
+}
+
+.admin-accept {
+  padding: 2px 8px;
+  font-size: 0.8rem;
+}
+
+.admin-secret {
+  -webkit-text-security: disc;
+  text-security: disc;
+  min-width: 28ch;
+}

@@ -43,6 +43,9 @@ export interface CtAgendaItemLike {
     type: string;
     position: number;
     title: string;
+    /** Planned start (ISO) and duration in seconds, as the Ablaufplan computes them. */
+    start?: string | null;
+    duration?: number | null;
     song?: { songId?: number; arrangementId?: number; title?: string } | null;
     responsible?: {
         text?: string;

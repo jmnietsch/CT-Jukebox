@@ -7,6 +7,13 @@ export interface JukeboxSettings {
     calendarNames: string[];
     /** First service date in the catalog (D2: 2026-01-01). */
     fromDate: string;
+    /** Church YouTube channel (@handle, UC… id or URL) for recording suggestions (Phase 3). */
+    youtubeChannel?: string;
+    /**
+     * YouTube Data API key, restricted to the ChurchTools domains. Settings are readable by
+     * jukebox admins only; the key is left out of backups.
+     */
+    youtubeApiKey?: string;
 }
 
 export const DEFAULT_JUKEBOX_SETTINGS: JukeboxSettings = {
