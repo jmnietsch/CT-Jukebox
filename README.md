@@ -25,7 +25,7 @@ npm test               # Vitest
 npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
 npm run deploy:folder  # same, but files inside a dist/ folder in the zip
-npm run seed:test      # fill the TEST instance with demo data (see the script's header)
+npm run seed:test -- --songs-backup <dir>   # fill the TEST instance (see the script's header)
 ```
 
 ## Layout
