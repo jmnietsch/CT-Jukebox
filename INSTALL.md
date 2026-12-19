@@ -178,3 +178,11 @@ exactly first, then click it; the others are placed relative to it. Without any 
 stream's start is used (needs the YouTube key above; 1 quota unit). Each suggestion shows as
 „Vorschlag“ and must be checked before saving: listen, correct with S/E or the nudge buttons,
 or click „Vorschlag passt“. „Ungeprüfte Vorschläge verwerfen“ removes the rest.
+
+# Segment-Finder: suggestions from the audio (local script)
+
+`tools/segment-finder` (see its README) finds the songs in a recording on the PC and writes
+`out/<date>_<video>.segments.json`. In the editor, **„Vorschläge aus Datei laden“** reads that
+file (it must belong to the recording entered for the service, and to this event when the script
+read the Ablauf from ChurchTools) and fills its marks in as suggestions to check. Nothing is
+stored until the admin saves; segments that already have a mark are not touched. No new rights.

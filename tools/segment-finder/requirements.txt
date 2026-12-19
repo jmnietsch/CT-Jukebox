@@ -1,0 +1,13 @@
+# Python 3.10-3.13 (TensorFlow has no wheels for 3.14 yet). ffmpeg must be on PATH.
+# inaSpeechSegmenter itself is installed separately with --no-deps (see README): its own
+# requirements ask for tensorflow[and-cuda], which can't be installed on Windows.
+tensorflow>=2.16
+numpy>=1.26
+scikit-image
+pandas
+pyannote.core
+pytextgrid
+Pyro4
+soundfile
+yt-dlp>=2025.1.1
+pytest>=8,<10

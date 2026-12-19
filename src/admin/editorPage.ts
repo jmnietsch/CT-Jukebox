@@ -53,8 +53,9 @@ import {
     roundTenth,
 } from './editorModel';
 import { parseYouTubeId } from './youtubeId';
-import { parseChapters, prefillMarks, type PrefillAnchor, type PrefillItem, type PrefillSource } from './prefill';
+import { parseChapters, prefillMarks, type PrefillAnchor, type PrefillItem, type PrefillMark, type PrefillSource } from './prefill';
 import { readSettings } from '../store/settings';
+import { audioMarksFor, parseSegmentsFile, type AudioSuggestions } from './segmentsFile';
 import { fetchVideo, type ChannelVideo } from '../youtube/dataApi';
 import '../jukebox/styles/base.css';
 import './admin.css';
@@ -267,14 +268,28 @@ class Editor {
         el('p', { class: 'admin-muted editor-hint' }, 'Wer bei diesem Abschnitt nicht gespielt hat, abwählen. Die Jukebox filtert danach.'),
     );
     private readonly reloadAgendaButton = button('Ablauf neu laden');
-    private readonly prefillButton = button('Fehlende Marken grob vorschlagen');
+    private readonly prefillButton = button('Fehlende Marken vorschlagen');
     private readonly dropSuggestionsButton = button('Ungeprüfte Vorschläge verwerfen', 'secondary', 'editor-small');
     private readonly acceptSuggestionButton = button('Vorschlag passt', 'primary', 'editor-small');
+    private readonly suggestionSource = el('span', {}, '');
     private readonly suggestionNote = el(
         'p',
         { class: 'editor-suggestion-note' },
-        'Grober Vorschlag aus dem Ablaufplan. Anhören, mit S/E oder den Pfeil-Knöpfen korrigieren, oder bestätigen: ',
+        this.suggestionSource,
+        ' Anhören, mit S/E oder den Pfeil-Knöpfen korrigieren, oder bestätigen: ',
         this.acceptSuggestionButton,
+    );
+    /** Suggested keys that came from the audio analysis (the rest are planned-time guesses). */
+    private readonly fromAudio = new Set<string>();
+    /** Loaded segment finder file, if any. */
+    private audio: AudioSuggestions | null = null;
+    private readonly segmentsInput = el('input', { type: 'file', accept: 'application/json,.json', hidden: '' });
+    private readonly segmentsButton = button('Vorschläge aus Datei laden');
+    /** The local script itself, served with the extension (scripts/bundle-segment-finder.mjs). */
+    private readonly scriptLink = el(
+        'a',
+        { href: `${import.meta.env.BASE_URL}segment-finder.zip`, download: 'segment-finder.zip' },
+        'Skript herunterladen',
     );
     private readonly startValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly endValue = el('strong', { class: 'editor-mark-value' }, '–');
@@ -330,6 +345,24 @@ class Editor {
         );
         this.loadSelectedVideo();
         window.setInterval(() => this.tick(), 250);
+    }
+
+    private audioConfidence(key: string): string {
+        const confidence = this.audio?.items[key]?.confidence;
+        return confidence === 'high' ? 'sicher' : confidence === 'medium' ? 'wahrscheinlich' : 'unsicher';
+    }
+
+    /** Reads a segment finder result file and fills its marks in as suggestions (see segmentsFile.ts). */
+    private async loadSegmentsFile(file: File): Promise<void> {
+        try {
+            this.audio = parseSegmentsFile(JSON.parse(await file.text()), this.options.eventId, this.videoId);
+        } catch (error) {
+            this.setStatus(error instanceof SyntaxError ? 'Datei nicht verwendbar: kein gültiges JSON.' : errorText(error), true);
+            return;
+        } finally {
+            this.segmentsInput.value = '';
+        }
+        await this.prefill();
     }
 
     private overridesFrom(entry: RecordingEntry | undefined): Map<number, SegmentOverride> {
@@ -495,13 +528,16 @@ class Editor {
                     'div',
                     { class: 'editor-list-head' },
                     el('h2', {}, 'Ablaufplan'),
-                    el('div', { class: 'admin-actions' }, this.prefillButton, this.dropSuggestionsButton, this.reloadAgendaButton, this.addButton),
+                    el('div', { class: 'admin-actions' }, this.prefillButton, this.segmentsButton, this.segmentsInput, this.dropSuggestionsButton, this.reloadAgendaButton, this.addButton),
                 ),
                 el(
                     'p',
                     { class: 'admin-muted editor-hint' },
-                    '„Grob vorschlagen“ setzt Start und Ende aller Abschnitte ohne Zeitmarke nach den geplanten Zeiten im Ablaufplan ',
-                    '(bzw. nach Kapitelmarken in der Videobeschreibung). Am genauesten, wenn das erste Lied schon markiert ist.',
+                    '„Fehlende Marken vorschlagen“ setzt Start und Ende aller Abschnitte ohne Zeitmarke nach Kapitelmarken oder den ',
+                    'geplanten Zeiten im Ablaufplan; am genauesten, wenn das erste Lied schon markiert ist. ',
+                    '„Vorschläge aus Datei laden“ nimmt stattdessen die Audio-Analyse des Segment-Finders (…segments.json vom PC; ',
+                    this.scriptLink,
+                    ', entpacken, setup.bat starten, Anleitung in README.md).',
                 ),
                 el(
                     'p',
@@ -543,6 +579,11 @@ class Editor {
         this.addButton.addEventListener('click', () => this.addManual());
         this.reloadAgendaButton.addEventListener('click', () => void this.reloadAgenda());
         this.prefillButton.addEventListener('click', () => void this.prefill());
+        this.segmentsButton.addEventListener('click', () => this.segmentsInput.click());
+        this.segmentsInput.addEventListener('change', () => {
+            const file = this.segmentsInput.files?.[0];
+            if (file) void this.loadSegmentsFile(file);
+        });
         this.dropSuggestionsButton.addEventListener('click', () => this.dropSuggestions());
         this.acceptSuggestionButton.addEventListener('click', () => this.checkSuggestion(true));
         this.saveButton.addEventListener('click', () => void this.save(false));
@@ -817,6 +858,7 @@ class Editor {
         if (this.selectedKey === null || !this.drafts.has(this.selectedKey)) return;
         this.drafts.delete(this.selectedKey);
         this.suggested.delete(this.selectedKey);
+        this.fromAudio.delete(this.selectedKey);
         this.markDirty();
         this.setStatus('Zeitmarke entfernt (wird beim Speichern gelöscht).');
         this.renderAll();
@@ -1007,6 +1049,7 @@ class Editor {
     private checkSuggestion(confirm: boolean): void {
         const key = this.selectedKey;
         if (key === null || !this.suggested.delete(key)) return;
+        this.fromAudio.delete(key);
         if (confirm) {
             this.markDirty();
             const next = this.segmentKeys().find((other) => this.suggested.has(other));
@@ -1023,6 +1066,7 @@ class Editor {
         for (const key of this.suggested) this.drafts.delete(key);
         const count = this.suggested.size;
         this.suggested.clear();
+        this.fromAudio.clear();
         this.setStatus(`${count} ungeprüfte Vorschläge verworfen.`);
         this.renderAll();
     }
@@ -1076,13 +1120,34 @@ class Editor {
                 this.setStatus('Alle Abschnitte haben schon Zeitmarken.');
                 return;
             }
-            const marks = prefillMarks({
-                items,
-                anchors,
-                liveStart: info?.actualStartTime ?? null,
-                chapters: parseChapters(info?.description ?? ''),
-                videoDuration: info?.durationSec || this.player?.duration() || undefined,
-            });
+            // Best source: what the segment finder heard in this recording. Those marks then
+            // also serve as anchors for the planned-time guesses of the rest.
+            const audio = audioMarksFor(
+                this.audio,
+                items.map((entry) => entry.key),
+            );
+            for (const [key, mark] of audio) {
+                this.drafts.set(key, {
+                    youtubeVideoId: this.videoId,
+                    startSec: mark.startSec,
+                    endSec: mark.endSec,
+                    gainDb: mark.gainDb,
+                });
+                this.suggested.add(key);
+                this.fromAudio.add(key);
+                const planned = this.item(key)?.start;
+                if (planned) anchors.push({ plannedStart: planned, videoSec: mark.startSec });
+            }
+            const rest = items.filter((entry) => !audio.has(entry.key));
+            const marks = rest.length
+                ? prefillMarks({
+                      items: rest,
+                      anchors,
+                      liveStart: info?.actualStartTime ?? null,
+                      chapters: parseChapters(info?.description ?? ''),
+                      videoDuration: info?.durationSec || this.player?.duration() || undefined,
+                  })
+                : new Map<string, PrefillMark>();
             const sources = new Map<PrefillSource, number>();
             for (const [key, mark] of marks) {
                 this.drafts.set(key, {
@@ -1094,8 +1159,9 @@ class Editor {
                 this.suggested.add(key);
                 sources.set(mark.source, (sources.get(mark.source) ?? 0) + 1);
             }
-            const missing = items.length - marks.size;
-            if (marks.size === 0) {
+            const total = audio.size + marks.size;
+            const missing = items.length - total;
+            if (total === 0) {
                 this.setStatus(
                     'Kein Vorschlag möglich: zuerst das erste Lied von Hand markieren (oder in der Verwaltung den YouTube-Schlüssel eintragen, ' +
                         'dann zählt der Livestream-Start). ' + note,
@@ -1104,6 +1170,7 @@ class Editor {
                 return;
             }
             const how = [
+                audio.size ? `${audio.size} aus der Audio-Analyse` : '',
                 sources.get('chapter') ? `${sources.get('chapter')} aus Kapitelmarken` : '',
                 sources.get('anchor') ? `${sources.get('anchor')} nach den geplanten Zeiten ab den markierten Abschnitten` : '',
                 sources.get('liveStart') ? `${sources.get('liveStart')} nach den geplanten Zeiten ab Livestream-Start` : '',
@@ -1112,7 +1179,7 @@ class Editor {
             const first = this.segmentKeys().find((key) => this.suggested.has(key));
             if (first) this.select(first);
             this.setStatus(
-                `${marks.size} Vorschläge eingetragen (${how.join(', ')})` +
+                `${total} Vorschläge eingetragen (${how.join(', ')})` +
                     (missing ? `, ${missing} ohne Vorschlag (eigene Abschnitte ohne geplante Zeit)` : '') +
                     '. Jeden kurz anhören und korrigieren oder „Vorschlag passt“. ' +
                     (sources.get('liveStart') ? 'Tipp: erst das erste Lied genau markieren und erneut vorschlagen, dann passen die übrigen besser. ' : '') +
@@ -1231,6 +1298,8 @@ class Editor {
             this.videoId = this.loaded?.data.youtubeVideoId ?? null;
             this.drafts = draftsFromEntry(this.loaded?.data);
             this.suggested.clear();
+            this.fromAudio.clear();
+        this.fromAudio.clear();
             this.overrides = this.overridesFrom(this.loaded?.data);
             this.manual = this.manualFrom(this.loaded?.data);
             if (this.selectedKey !== null && !this.item(this.selectedKey) && !this.manual.has(this.selectedKey)) {
@@ -1322,6 +1391,10 @@ class Editor {
             this.durationText.textContent = 'Noch keine Zeitmarke. Video abspielen und am Anfang „Start setzen“.';
         }
         this.suggestionNote.hidden = key === null || !this.suggested.has(key);
+        this.suggestionSource.textContent =
+            key !== null && this.fromAudio.has(key)
+                ? `Vorschlag aus der Audio-Analyse (${this.audioConfidence(key)}).`
+                : 'Grober Vorschlag aus dem Ablaufplan.';
         const gainDb = normalizeGainDb(draft?.gainDb);
         if (document.activeElement !== this.gainSlider) this.gainSlider.value = String(gainDb);
         this.gainValue.textContent = formatGainDb(gainDb);
@@ -1361,6 +1434,7 @@ class Editor {
         this.tagsInput.disabled = !selected;
         this.timeline.disabled = !ready || (this.player?.duration() ?? 0) <= 0;
         this.prefillButton.disabled = this.busy || !this.videoId;
+        this.segmentsButton.disabled = this.busy || !this.videoId;
         this.dropSuggestionsButton.hidden = this.suggested.size === 0;
     }
 
