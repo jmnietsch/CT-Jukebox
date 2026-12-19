@@ -86,6 +86,16 @@ describe('catalogSegments', () => {
         expect(result.find((segment) => segment.manualKey === 'm2')?.tags).toEqual(['x']);
     });
 
+    it('leaves hidden segments out of the catalog', () => {
+        const result = catalogSegments(agenda, songsById, {
+            eventId: 1,
+            segments: { '901': { hidden: true } },
+            manual: { m1: { title: 'Extra', kind: 'song', hidden: true }, m2: { title: 'Bleibt', kind: 'song' } },
+        });
+        expect(result.map((segment) => segment.agendaItemId)).toEqual([902, 903, 904, -1002]);
+        expect(result.find((segment) => segment.agendaItemId === 903)?.position).toBe(1);
+    });
+
     it('gives a segment its own team when the admin deselected people', () => {
         const team = [
             { personId: 11, firstName: 'Anna' },

@@ -80,11 +80,13 @@ export function makeOverride(
     chosen: SegmentKind | 'none' | 'auto',
     tags: string[],
     without: number[] = [],
+    hidden = false,
 ): SegmentOverride | undefined {
     const override: SegmentOverride = {};
     if (chosen !== 'auto' && chosen !== (autoKind ?? 'none')) override.kind = chosen;
     if (tags.length > 0) override.tags = tags;
     if (without.length > 0) override.without = [...new Set(without)].sort((a, b) => a - b);
+    if (hidden) override.hidden = true;
     return Object.keys(override).length > 0 ? override : undefined;
 }
 
@@ -151,7 +153,7 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
     if (manualKeys.length > 0) {
         entry.manual = Object.fromEntries(
             manualKeys.map((key) => {
-                const { tags, without, ...rest } = input.manual.get(key)!;
+                const { tags, without, hidden, ...rest } = input.manual.get(key)!;
                 return [
                     key,
                     {
@@ -159,6 +161,7 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
                         title: rest.title.trim(),
                         ...(tags && tags.length > 0 ? { tags } : {}),
                         ...(without && without.length > 0 ? { without: [...new Set(without)].sort((a, b) => a - b) } : {}),
+                        ...(hidden ? { hidden: true } : {}),
                     },
                 ];
             }),

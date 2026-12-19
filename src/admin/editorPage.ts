@@ -245,6 +245,13 @@ class Editor {
     private readonly deleteManualButton = button('Abschnitt entfernen', 'secondary', 'editor-small');
     private readonly addButton = button('Abschnitt hinzufügen');
     private team: CatalogPerson[] = [];
+    private readonly hiddenBox = el('input', { type: 'checkbox', id: 'editor-hidden' });
+    private readonly hiddenField = el(
+        'label',
+        { for: 'editor-hidden', class: 'editor-hidden-field' },
+        this.hiddenBox,
+        'In der Jukebox ausblenden (z. B. Tonproblem). Zeitmarken und Angaben bleiben gespeichert.',
+    );
     private readonly teamBox = el('div', { class: 'editor-team-list' });
     private readonly teamBlock = el(
         'fieldset',
@@ -316,6 +323,11 @@ class Editor {
 
     private computeTeam(): CatalogPerson[] {
         return musicTeam(this.data.event, this.data.agenda, { ...DEFAULT_SETTINGS, musicServiceIds: this.data.musicIds });
+    }
+
+    private isHidden(key: string | null): boolean {
+        if (key === null) return false;
+        return Boolean(this.manual.get(key)?.hidden ?? this.overrides.get(Number(key))?.hidden);
     }
 
     /** Person ids deselected for the selected segment. */
@@ -430,6 +442,7 @@ class Editor {
                     ),
                     this.songBlock,
                     this.teamBlock,
+                    this.hiddenField,
                     el(
                         'div',
                         { class: 'editor-mark' },
@@ -496,6 +509,7 @@ class Editor {
         this.playBeforeEnd.addEventListener('click', () => this.playFrom('endSec'));
         this.kindSelect.addEventListener('change', () => this.updateOverride());
         this.tagsInput.addEventListener('change', () => this.updateOverride());
+        this.hiddenBox.addEventListener('change', () => this.updateOverride());
         this.gainSlider.addEventListener('input', () => this.setGain(Number(this.gainSlider.value)));
         this.gainReset.addEventListener('click', () => this.setGain(0));
         this.clearButton.addEventListener('click', () => this.clearTiming());
@@ -787,6 +801,7 @@ class Editor {
         const without = [...this.teamBox.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
             .filter((box) => !box.checked)
             .map((box) => Number(box.value));
+        const hidden = this.hiddenBox.checked;
         const manual = this.manual.get(key);
         if (manual) {
             const kind = this.kindSelect.value;
@@ -795,11 +810,12 @@ class Editor {
                 kind: (SEGMENT_KINDS as readonly string[]).includes(kind) ? (kind as SegmentKind) : manual.kind,
                 tags,
                 without,
+                hidden,
             });
         } else {
             const item = this.item(key);
             if (!item) return;
-            const override = makeOverride(autoSegmentKind(item), this.kindSelect.value as KindChoice, tags, without);
+            const override = makeOverride(autoSegmentKind(item), this.kindSelect.value as KindChoice, tags, without, hidden);
             if (override) this.overrides.set(item.id, override);
             else this.overrides.delete(item.id);
         }
@@ -1133,6 +1149,8 @@ class Editor {
             if (document.activeElement !== this.tagsInput) this.tagsInput.value = (override?.tags ?? []).join(', ');
         }
         this.renderTeam();
+        this.hiddenField.hidden = key === null || !this.kindOf(key);
+        this.hiddenBox.checked = this.isHidden(key);
         this.startValue.textContent = formatClock(draft?.startSec, true);
         this.endValue.textContent = formatClock(draft?.endSec, true);
         if (draft && isCompleteDraft(draft)) {
@@ -1187,6 +1205,7 @@ class Editor {
         const draft = this.drafts.get(key);
         const without = new Set(this.withoutOf(key));
         const tags = [
+            ...(this.isHidden(key) ? ['ausgeblendet'] : []),
             ...(this.manual.get(key)?.tags ?? this.overrides.get(Number(key))?.tags ?? []),
             ...(without.size > 0 ? [`ohne ${this.team.filter((p) => without.has(p.personId)).map((p) => p.firstName).join(', ') || '?'}`] : []),
         ];
@@ -1213,7 +1232,7 @@ class Editor {
             ),
         );
         entry.addEventListener('click', () => this.select(key));
-        return el('li', { class: `${className}${kind ? '' : ' is-other'}` }, entry);
+        return el('li', { class: `${className}${kind ? '' : ' is-other'}${this.isHidden(key) ? ' is-hidden' : ''}` }, entry);
     }
 
     private renderItems(): void {

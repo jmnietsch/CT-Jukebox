@@ -351,3 +351,16 @@
   gap: 6px;
   cursor: pointer;
 }
+
+.editor-hidden-field {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.editor-item.is-hidden .editor-item-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}

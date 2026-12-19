@@ -209,7 +209,7 @@ export function catalogSegments(
     for (const item of items) {
         const override = overrides[String(item.id)];
         const kind = effectiveSegmentKind(item, override);
-        if (!kind) continue;
+        if (!kind || override?.hidden) continue;
         const title = itemTitle(item, songsById);
         if (!title) continue;
         const linked = isLinkedSong(item);
@@ -236,7 +236,7 @@ export function catalogSegments(
 
     const agendaPlaced = [...placed];
     for (const [key, manual] of Object.entries(data.manual ?? {})) {
-        if (!MANUAL_KEY.test(key) || !isSegmentKind(manual.kind)) continue;
+        if (!MANUAL_KEY.test(key) || !isSegmentKind(manual.kind) || manual.hidden) continue;
         const song = manual.songId !== undefined ? songsById.get(manual.songId) : undefined;
         const title = (manual.title.trim() || song?.name || '').normalize('NFC');
         if (!title) continue;

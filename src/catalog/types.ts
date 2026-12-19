@@ -41,6 +41,8 @@ export interface SegmentOverride {
     tags?: string[];
     /** Person ids of the service's team who did NOT play this segment. */
     without?: number[];
+    /** Left out of the catalog (e.g. sound problems); timing and data stay. */
+    hidden?: boolean;
 }
 
 export interface CatalogPerson {
@@ -118,6 +120,8 @@ export interface ManualSegment {
     tags?: string[];
     /** Person ids of the service's team who did NOT play this segment. */
     without?: number[];
+    /** Left out of the catalog (e.g. sound problems); timing and data stay. */
+    hidden?: boolean;
 }
 
 export const MANUAL_KEY = /^m([1-9]\d{0,2})$/;

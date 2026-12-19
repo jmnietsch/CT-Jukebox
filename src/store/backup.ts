@@ -88,6 +88,7 @@ function parseOverride(value: unknown, path: string): SegmentOverride {
         override.tags = value.tags as string[];
     }
     if (value.without !== undefined) override.without = parsePersonIds(value.without, path);
+    if (value.hidden === true) override.hidden = true;
     return override;
 }
 
@@ -114,6 +115,7 @@ function parseManual(value: unknown, path: string): ManualSegment {
         manual.tags = value.tags as string[];
     }
     if (value.without !== undefined) manual.without = parsePersonIds(value.without, path);
+    if (value.hidden === true) manual.hidden = true;
     return manual;
 }
 
