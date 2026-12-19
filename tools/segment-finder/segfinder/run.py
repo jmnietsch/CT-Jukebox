@@ -15,7 +15,7 @@ from .detect import detect, envelope, fmt, media_duration
 from .pieces import build_pieces, loudness_db, speech_runs
 from .youtube import download_audio
 
-DEFAULT_TARGET_DB = -20.0
+DEFAULT_TARGET_DB = -23.5
 
 
 @dataclass
@@ -24,8 +24,10 @@ class Options:
     out_dir: Path
     target_db: float = DEFAULT_TARGET_DB
     glue_sec: float = 3.0
-    dip_db: float = 12.0
+    dip_db: float = 10.0
     quiet: bool = False
+    # Use tests/data instead of downloading and detecting (for tuning without audio).
+    replay: bool = False
 
 
 @dataclass
@@ -50,15 +52,21 @@ def gain_for(loudness: float | None, target_db: float) -> float:
 
 
 def analyse(video_id: str, agenda: Agenda | None, options: Options, log=print) -> Result:
-    log(f"▶ {video_id}: Audio laden …")
-    audio, meta = download_audio(video_id, options.cache_dir, quiet=options.quiet)
-    meta_file = options.cache_dir / f"{video_id}.meta.json"
-    if meta:
-        meta_file.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
-    log(f"  Sprache/Musik erkennen (dauert beim ersten Mal einige Minuten) …")
-    timeline = detect(audio, options.cache_dir / f"{video_id}.ina.json", progress=log)
-    power = envelope(audio, options.cache_dir / f"{video_id}.envelope.npy")
-    duration = timeline[-1][2] if timeline else media_duration(audio)
+    if options.replay:
+        from .testdata import load
+
+        timeline, power = load(video_id)
+        duration = timeline[-1][2]
+    else:
+        log(f"▶ {video_id}: Audio laden …")
+        audio, meta = download_audio(video_id, options.cache_dir, quiet=options.quiet)
+        meta_file = options.cache_dir / f"{video_id}.meta.json"
+        if meta:
+            meta_file.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        log("  Sprache/Musik erkennen (dauert beim ersten Mal einige Minuten) …")
+        timeline = detect(audio, options.cache_dir / f"{video_id}.ina.json", progress=log)
+        power = envelope(audio, options.cache_dir / f"{video_id}.envelope.npy")
+        duration = timeline[-1][2] if timeline else media_duration(audio)
 
     pieces = build_pieces(timeline, power, glue_sec=options.glue_sec, dip_db=options.dip_db)
     songs = agenda.songs if agenda else []

@@ -45,12 +45,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cache", type=Path, default=HERE / ".cache", help="Audio und Erkennung (Standard: .cache/)")
     parser.add_argument("--target-db", type=float, default=DEFAULT_TARGET_DB, help="Ziel-Lautstärke für gainDb")
     parser.add_argument("--glue", type=float, default=3.0, help="kürzere Musikpausen werden überbrückt (s)")
-    parser.add_argument("--dip-db", type=float, default=12.0, help="Lautstärke-Einbruch, an dem Lieder getrennt werden (dB)")
+    parser.add_argument("--dip-db", type=float, default=10.0, help="Lautstärke-Einbrüche ab so viel dB gelten als mögliche Liedwechsel")
     parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--replay", action="store_true", help="mit --prototype: gespeicherte Erkennung aus tests/data statt Audio")
     args = parser.parse_args(argv)
 
     load_dotenv(HERE / ".env")
-    options = Options(args.cache, args.out, args.target_db, args.glue, args.dip_db, args.quiet)
+    options = Options(args.cache, args.out, args.target_db, args.glue, args.dip_db, args.quiet, args.replay)
 
     jobs = []
     if args.prototype:
@@ -58,6 +59,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.only and agenda.youtube_video_id != video_id(args.only):
                 continue
             jobs.append((agenda.youtube_video_id, agenda))
+        if args.replay:
+            from segfinder.testdata import available
+
+            jobs = [job for job in jobs if job[0] in available()]
         truth_file = args.truth or REPO / "data/import/timings.prototype.json"
     elif args.video:
         agenda = churchtools_from_env().agenda(args.event) if args.event else None

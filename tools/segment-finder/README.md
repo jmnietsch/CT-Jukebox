@@ -75,11 +75,17 @@ In der Konsole steht eine Tabelle: ✓ sicher, ~ wahrscheinlich, ? unsicher, ✗
 mehr als halb überlappend. Außerdem nennt es die Ziel-Lautstärke, die zu den von Hand gesetzten
 Gains passt; die gehört dann als Standard für `--target-db` ins Skript.
 
+Stand 19.12.2026 (7 Gottesdienste, 29 Lieder mit Handzeiten): **21 genau, 3 ungefähr,
+5 falsch**. Die Gains liegen im Mittel 0,2 dB neben den Hand-Gains (Ziel −23,5 dB).
+Die falschen sind Fälle, die der Ablauf nicht entscheiden kann: Lieder begannen einen ganzen
+Musikblock später als geplant, oder zwei Lieder wurden von Hand als eines markiert.
+Darum immer im Editor prüfen.
+
 ## Testdaten ohne Audio
 
 `python export_testdata.py` packt die Erkennung aus `.cache/` (Zeitleiste + Lautstärke je
 0,5 s, kein Audio) nach `tests/data/`. Damit lässt sich die Zuordnung ohne erneuten Download
-verbessern und prüfen.
+verbessern und prüfen: `python find_segments.py --prototype --replay`.
 
 ## Tests
 

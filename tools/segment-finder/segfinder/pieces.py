@@ -18,12 +18,17 @@ from .detect import ENVELOPE_HOP_SEC, Segment
 class Piece:
     start: float
     end: float
-    # True when the piece starts at a loudness dip inside continuous music, not after a pause.
-    soft_start: bool = False
+    # > 0 when the piece starts at a loudness dip inside continuous music (not after a pause):
+    # how many dB the dip lies below the music around it. Deeper dips are likelier song changes.
+    dip_db: float = 0.0
 
     @property
     def length(self) -> float:
         return self.end - self.start
+
+    @property
+    def soft_start(self) -> bool:
+        return self.dip_db > 0
 
 
 def music_runs(timeline: list[Segment], glue_sec: float = 3.0, min_sec: float = 5.0) -> list[tuple[float, float]]:
@@ -54,24 +59,24 @@ def dip_splits(
     power: np.ndarray,
     start: float,
     end: float,
-    depth_db: float = 12.0,
-    min_song_sec: float = 75.0,
-) -> list[float]:
-    """Times inside [start, end] where the music clearly drops, at least min_song_sec apart.
+    depth_db: float = 8.0,
+    min_gap_sec: float = 20.0,
+) -> list[tuple[float, float]]:
+    """Candidate song changes inside continuous music: (time, depth in dB) of loudness dips.
 
-    A dip is a 1 s window whose level is depth_db below the run's typical (median) level.
-    The deepest dips win; a run gets at most one split per min_song_sec.
+    A dip is a local minimum of the level (1 s average) at least depth_db below the run's
+    median. Candidates are kept at least min_gap_sec apart (deepest first) and away from the
+    run's ends. Which of them really are song changes is left to the alignment.
     """
     hop = ENVELOPE_HOP_SEC
     a, b = int(start / hop), int(end / hop)
-    if b - a < int(2 * min_song_sec / hop):
+    margin = int(min_gap_sec / hop)
+    if b - a < 2 * margin:
         return []
     level = smooth(db(power[a:b]), int(1.0 / hop))
     median = float(np.median(level))
-    order = np.argsort(level)
-    margin = int(min_song_sec / hop)
     chosen: list[int] = []
-    for index in order:
+    for index in np.argsort(level):
         if level[index] > median - depth_db:
             break
         if index < margin or index > len(level) - margin:
@@ -79,17 +84,19 @@ def dip_splits(
         if any(abs(index - c) < margin for c in chosen):
             continue
         chosen.append(int(index))
-    return sorted(start + c * hop for c in chosen)
+    return sorted((start + c * hop, median - float(level[c])) for c in chosen)
 
 
 def build_pieces(timeline: list[Segment], power: np.ndarray | None, **options) -> list[Piece]:
     pieces: list[Piece] = []
     glue = options.get("glue_sec", 3.0)
     for start, end in music_runs(timeline, glue_sec=glue):
-        cuts = dip_splits(power, start, end, depth_db=options.get("dip_db", 12.0)) if power is not None and len(power) else []
-        bounds = [start, *cuts, end]
+        cuts = []
+        if power is not None and len(power):
+            cuts = dip_splits(power, start, end, depth_db=options.get("dip_db", 10.0))
+        bounds = [(start, 0.0), *cuts, (end, 0.0)]
         for i in range(len(bounds) - 1):
-            pieces.append(Piece(bounds[i], bounds[i + 1], soft_start=i > 0))
+            pieces.append(Piece(bounds[i][0], bounds[i + 1][0], bounds[i][1] if i > 0 else 0.0))
     return pieces
 
 

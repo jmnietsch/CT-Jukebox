@@ -44,7 +44,7 @@ def test_dip_split_between_two_songs_played_without_pause():
     power = flat_power(600)
     power[int(300 / ENVELOPE_HOP_SEC) : int(302 / ENVELOPE_HOP_SEC)] = 10 ** (-45 / 10)
     cuts = dip_splits(power, 0, 600)
-    assert len(cuts) == 1 and 299 <= cuts[0] <= 303
+    assert len(cuts) == 1 and 299 <= cuts[0][0] <= 303 and cuts[0][1] > 20
 
 
 def test_no_dip_split_in_steady_music():
@@ -130,3 +130,42 @@ def test_alignment_leaves_out_a_song_that_was_not_played():
 def test_find_sermon_skips_song_overlaps():
     assert find_sermon([(0, 100), (1000, 2800), (3000, 3500)], []) == (1000, 2800)
     assert find_sermon([(0, 300)], []) is None
+
+
+# --- Real detection results of the 7 prototype services (tests/data, exported from .cache) ---
+
+from segfinder import testdata  # noqa: E402
+from segfinder.run import gain_for as _gain_for  # noqa: E402
+
+REAL = testdata.available()
+
+
+@pytest.mark.skipif(not REAL, reason="keine Testdaten in tests/data")
+def test_real_recordings_accuracy_floor():
+    """Regression floor, measured 2026-12-19 with the defaults: 21 exact, 3 roughly, 5 wrong of 29.
+
+    The wrong ones are cases the Ablauf's timing can't settle (three songs started one music
+    block later than planned; a song and the next one marked as one)."""
+    truth = json.loads(TRUTH.read_text(encoding="utf-8"))
+    agendas = {a.youtube_video_id: a for a in prototype_services(SONGS)}
+    counts = {"genau": 0, "ungefähr": 0, "falsch": 0, "fehlt": 0}
+    for vid in REAL:
+        timeline, power = testdata.load(vid)
+        placements, _ = align(agendas[vid].songs, build_pieces(timeline, power))
+        suggestions = [{"key": p.item.key, "kind": "song", "startSec": p.start, "endSec": p.end} for p in placements]
+        for key, value in summary(compare(truth, vid, suggestions, {})).items():
+            counts[key] += value
+    assert counts["genau"] >= 21 and counts["falsch"] <= 5, counts
+
+
+@pytest.mark.skipif(not REAL, reason="keine Testdaten in tests/data")
+def test_real_recordings_gain_matches_hand_gains():
+    truth = json.loads(TRUTH.read_text(encoding="utf-8"))
+    errors = []
+    for vid in REAL:
+        _, power = testdata.load(vid)
+        for value in truth.values():
+            if isinstance(value, dict) and value["youtubeVideoId"] == vid and "gainDb" in value:
+                suggested = _gain_for(loudness_db(power, value["startSec"], value["endSec"]), -23.5)
+                errors.append(abs(suggested - value["gainDb"]))
+    assert errors and max(errors) <= 1.0 and sum(errors) / len(errors) < 0.5
