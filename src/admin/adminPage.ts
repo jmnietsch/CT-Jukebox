@@ -20,6 +20,7 @@ import { parseYouTubeId } from './youtubeId';
 import '../jukebox/styles/base.css';
 import './admin.css';
 import { el, errorText } from './dom';
+import { setPageTitle } from '../utils/pageTitle';
 
 export interface AdminOptions {
     api: CtApi;
@@ -57,6 +58,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         ),
     );
     initThemeToggle(themeButton);
+    setPageTitle('Verwaltung');
 
     const status = el('p', { class: 'admin-log', role: 'status' }, 'Lädt …');
     const fromInput = el('input', { type: 'date', class: 'field-control' });

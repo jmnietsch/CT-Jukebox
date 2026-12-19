@@ -36,6 +36,7 @@ import {
 } from '../store/jukeboxData';
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import { button, el, errorText } from './dom';
+import { setPageTitle } from '../utils/pageTitle';
 import {
     compareKeys,
     draftProblems,
@@ -314,7 +315,8 @@ class Editor {
 
     private build(main: HTMLElement): void {
         const { event } = this.data;
-        const date = event.startDate ? formatDate(event.startDate.slice(0, 10)) : '';
+        const date = event.startDate ? formatDate(localDate(event.startDate, DEFAULT_SETTINGS.timeZone)) : '';
+        setPageTitle(`${date} bearbeiten`);
         this.playButton.innerHTML = icon('play');
         this.playButton.setAttribute('aria-label', 'Abspielen');
         this.playButton.addEventListener('click', () => this.togglePlay());

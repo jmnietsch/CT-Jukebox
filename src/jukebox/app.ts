@@ -1,3 +1,4 @@
+import { setPageTitle } from "../utils/pageTitle";
 import type { Song, SongFilters, UrlState } from "./data/types";
 import { nextSong, previousSong, filterSongs } from "./lib/songs";
 import { DEFAULT_URL_STATE, parseUrlState, serializeUrlState } from "./lib/urlState";
@@ -146,7 +147,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
     if (!currentSong) {
       currentTitle.textContent = "Kein Song ausgewählt";
       currentMeta.textContent = "";
-      document.title = "Lobpreis-Jukebox";
+      setPageTitle();
       transport.setUpNext("Danach automatisch: –");
       timeline.render(songs, null, 0);
       return;
@@ -154,7 +155,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
 
     currentTitle.textContent = currentSong.title;
     currentMeta.textContent = `Gottesdienst ${formatDate(currentSong.date)} · Team: ${formatTeam(currentSong.team)}`;
-    document.title = `${currentSong.title} · Lobpreis-Jukebox`;
+    setPageTitle(currentSong.title);
     const next = nextSong(currentSong.agendaItemId, filteredSongs(), shuffle);
     transport.setUpNext(`${autoplay ? "Danach automatisch" : "Als Nächstes"}: ${next?.title ?? "–"}`);
     renderTimeline();
