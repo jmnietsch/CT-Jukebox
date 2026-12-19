@@ -1,6 +1,7 @@
 import type { Song } from "../data/types";
 import { effectiveVolume } from "../lib/gain";
 import { clampToSegment, hasReachedEnd, isBeforeStart } from "../lib/segment";
+import { embedNamespace } from "./embedPlayer";
 
 export interface YouTubePlayer {
   cueVideoById(options: { videoId: string; startSeconds: number }): void;
@@ -72,8 +73,18 @@ const CUED = 5;
 
 let apiPromise: Promise<void> | null = null;
 
-export function loadYouTubeApi(): Promise<void> {
+/**
+ * Makes `window.YT.Player` available. Inside ChurchTools the CSP blocks YouTube's
+ * iframe_api script, so by default the postMessage stand-in from embedPlayer.ts is used,
+ * which needs no external script. `useOfficialApi` loads YouTube's script instead
+ * (outside ChurchTools, or if their CSP ever allows it).
+ */
+export function loadYouTubeApi(useOfficialApi = false): Promise<void> {
   if (youTubeGlobals().YT?.Player) return Promise.resolve();
+  if (!useOfficialApi) {
+    youTubeGlobals().YT = embedNamespace;
+    return Promise.resolve();
+  }
   if (apiPromise) return apiPromise;
 
   apiPromise = new Promise((resolve, reject) => {
