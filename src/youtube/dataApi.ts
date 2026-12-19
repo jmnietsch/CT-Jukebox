@@ -199,3 +199,13 @@ export async function fetchChannelVideos(options: FetchVideosOptions): Promise<C
     }
     return videos;
 }
+
+/** Details of one video (live start, description for chapters, length). 1 quota unit. */
+export async function fetchVideo(apiKey: string, videoId: string, fetchFn?: FetchLike): Promise<ChannelVideo | null> {
+    const result = await call(fetchFn ?? ((url) => fetch(url)), apiKey.trim(), 'videos', {
+        part: 'snippet,contentDetails,liveStreamingDetails,status',
+        id: videoId,
+    });
+    const item = (result.items as Item[] | undefined)?.[0];
+    return item ? toVideo(item) : null;
+}

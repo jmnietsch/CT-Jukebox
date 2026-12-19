@@ -169,3 +169,12 @@ it in the developer tools. The website restriction stops other web pages from us
 script outside a browser could fake the website, but the worst it can do is use up the day's
 quota; it can't cost money or touch the channel. If that ever happens, create a new key in
 the Cloud Console and enter it in the Verwaltung.
+
+## Rough timing suggestions in the editor
+
+In „Details bearbeiten“, **„Fehlende Marken grob vorschlagen“** fills start and end of every
+segment without a timing from the Ablaufplan's planned times. Best: mark the first song
+exactly first, then click it; the others are placed relative to it. Without any mark, the live
+stream's start is used (needs the YouTube key above; 1 quota unit). Each suggestion shows as
+„Vorschlag“ and must be checked before saving: listen, correct with S/E or the nudge buttons,
+or click „Vorschlag passt“. „Ungeprüfte Vorschläge verwerfen“ removes the rest.
