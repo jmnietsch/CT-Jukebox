@@ -68,7 +68,7 @@ python find_segments.py --prototype --only testVideo04
 
 ### Vorschläge in den Editor übernehmen
 
-Im Editor der Erweiterung (Gottesdienst → „Details bearbeiten“) **„Vorschläge aus Datei
+Im Editor der Erweiterung (Gottesdienst → „Bearbeiten“, dort unter „Mehr“) **„Vorschläge aus Datei
 laden“** klicken und die `…segments.json` dieses Gottesdienstes aus `out\` wählen. Die
 Erweiterung prüft, dass Datei und eingetragene Aufnahme zusammenpassen, und trägt die Marken
 (mit Gain) für alle Abschnitte ohne Zeitmarke als Vorschläge ein; Lieder, die das Skript nicht
