@@ -128,3 +128,12 @@ describe('editorShortcut', () => {
         expect(editorShortcut({ key: 's', ctrlKey: true })).toBeNull();
     });
 });
+
+describe('serviceHref', () => {
+    it('links to the Dienstplan filtered to the event on its date', async () => {
+        const { serviceHref } = await import('./editorPage');
+        expect(serviceHref('https://x.church.tools/', 146, '2026-11-22')).toBe(
+            'https://x.church.tools/?q=churchservice&date=2026-11-22#ListView/searchEntry:%23146',
+        );
+    });
+});

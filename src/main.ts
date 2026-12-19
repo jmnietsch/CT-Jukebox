@@ -133,7 +133,15 @@ async function start(): Promise<void> {
             return;
         }
         const { mountEditor } = await import('./admin/editorPage');
-        mountEditor(app, { api, kv, extensionKey: KEY, eventId, adminHref: viewHref('admin'), jukeboxHref: viewHref(null) });
+        mountEditor(app, {
+            api,
+            kv,
+            extensionKey: KEY,
+            eventId,
+            adminHref: viewHref('admin'),
+            jukeboxHref: viewHref(null),
+            ctBase: apiBase,
+        });
         return;
     }
     await startJukebox();

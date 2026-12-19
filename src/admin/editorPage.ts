@@ -6,6 +6,7 @@ import {
     isTimeableItem,
     itemTitle,
     linkedSongIds,
+    localDate,
     type CtAgendaItemLike,
     type CtAgendaLike,
     type CtEventLike,
@@ -60,6 +61,19 @@ export interface EditorOptions {
     eventId: number;
     adminHref: string;
     jukeboxHref: string;
+    /** ChurchTools' own address, for the link to the service planning. */
+    ctBase: string;
+}
+
+/**
+ * The service in ChurchTools' Dienstplan (churchservice), filtered to this one event, from
+ * where its Ablaufplan opens with one click. The agenda view itself has no per-event address
+ * (#AgendaView/ shows the last opened one); `date` and `searchEntry:#<id>` are read by the
+ * Dienstplan's list view (cs_listview.js).
+ */
+export function serviceHref(ctBase: string, eventId: number, date: string): string {
+    const base = ctBase.replace(/\/$/, '');
+    return `${base}/?q=churchservice&date=${encodeURIComponent(date)}#ListView/searchEntry:%23${eventId}`;
 }
 
 interface Whoami {
@@ -327,6 +341,24 @@ class Editor {
                 { class: 'card' },
                 el('p', { class: 'eyebrow' }, 'Zeitmarken bearbeiten'),
                 el('h1', {}, `${date} · ${event.name ?? 'Gottesdienst'}`),
+                el(
+                    'p',
+                    { class: 'editor-hint' },
+                    el(
+                        'a',
+                        {
+                            href: serviceHref(
+                                this.options.ctBase,
+                                this.options.eventId,
+                                event.startDate ? localDate(event.startDate, DEFAULT_SETTINGS.timeZone) : '',
+                            ),
+                            target: '_blank',
+                            rel: 'noopener',
+                        },
+                        'Ablaufplan in ChurchTools öffnen ↗',
+                    ),
+                    ' (neuer Tab; danach hier „Ablauf neu laden“)',
+                ),
                 el(
                     'div',
                     { class: 'admin-settings' },
