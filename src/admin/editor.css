@@ -325,3 +325,29 @@
   content: "↳ ";
   color: var(--text-muted);
 }
+
+.editor-team {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.9rem;
+}
+
+.editor-team legend {
+  padding: 0 4px;
+  font-size: 0.85rem;
+}
+
+.editor-team-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.editor-team-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

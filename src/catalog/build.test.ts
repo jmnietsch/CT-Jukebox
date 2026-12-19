@@ -86,6 +86,22 @@ describe('catalogSegments', () => {
         expect(result.find((segment) => segment.manualKey === 'm2')?.tags).toEqual(['x']);
     });
 
+    it('gives a segment its own team when the admin deselected people', () => {
+        const team = [
+            { personId: 11, firstName: 'Anna' },
+            { personId: 14, firstName: 'Miriam' },
+        ];
+        const result = catalogSegments(agenda, songsById, {
+            team,
+            segments: { '901': { without: [14] } },
+            manual: { m1: { title: 'Extra', kind: 'song', without: [11, 14] } },
+            eventId: 1,
+        });
+        expect(result.find((segment) => segment.agendaItemId === 901)?.team).toEqual([team[0]]);
+        expect(result.find((segment) => segment.agendaItemId === 903)?.team).toBeUndefined();
+        expect(result.find((segment) => segment.manualKey === 'm1')?.team).toEqual([]);
+    });
+
     it('takes the title from the linked song, not the item title', () => {
         const [, second, third] = songSegments();
         expect(second).toMatchObject({

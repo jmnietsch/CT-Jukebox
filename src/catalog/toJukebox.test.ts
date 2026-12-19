@@ -70,6 +70,13 @@ describe('catalogToSongs', () => {
         expect(songs[0]).toMatchObject({ youtubeVideoId: 'matched', startSec: null, endSec: null });
     });
 
+    it("uses the segment's own team where the admin deselected people", () => {
+        const only = { ...song(70, 'Nur Anna', 1), team: [{ personId: 11, firstName: 'Anna' }] };
+        const [first, second] = catalogToSongs([service(7, '2026-03-01', null, [only, song(71, 'Alle', 2)])]);
+        expect(first.team).toEqual(['Anna']);
+        expect(second.team).toEqual(['Anna', 'Miriam']);
+    });
+
     it('lists the newest service first', () => {
         const songs = catalogToSongs([service(5, '2026-01-04'), service(6, '2026-11-22')]);
         expect(songs.map((entry) => entry.eventId)).toEqual([6, 6, 5, 5]);

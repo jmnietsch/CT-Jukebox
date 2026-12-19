@@ -172,6 +172,14 @@ export interface SegmentData {
     manual?: Readonly<Record<string, ManualSegment>>;
     /** Needed for the ids of hand-added segments. */
     eventId?: number;
+    /** The service's team, for segments where the admin deselected people. */
+    team?: CatalogPerson[];
+}
+
+function segmentTeam(team: CatalogPerson[] | undefined, without: number[] | undefined): { team?: CatalogPerson[] } {
+    if (!team || !without || without.length === 0) return {};
+    const out = new Set(without);
+    return { team: team.filter((person) => !out.has(person.personId)) };
 }
 
 function musicFields(kind: SegmentKind, title: string): { book: string | null; number: string | null } {
@@ -220,6 +228,7 @@ export function catalogSegments(
                 ...musicFields(kind, title),
                 fromTextItem: kind === 'song' && !linked,
                 tags: [...(override?.tags ?? [])],
+                ...segmentTeam(data.team, override?.without),
                 timing: timings[String(item.id)] ?? null,
             },
         });
@@ -257,6 +266,7 @@ export function catalogSegments(
                 ...musicFields(manual.kind, song?.name || title),
                 fromTextItem: false,
                 tags: [...(manual.tags ?? [])],
+                ...segmentTeam(data.team, manual.without),
                 timing,
             },
         });
@@ -290,6 +300,7 @@ export function buildCatalogService(input: BuildInput): CatalogService {
     const settings = input.settings ?? DEFAULT_SETTINGS;
     const { event } = input;
     if (event.id === undefined || !event.startDate) throw new Error('Event ohne id oder startDate');
+    const team = musicTeam(event, input.agenda, settings);
     return {
         version: CATALOG_VERSION,
         eventId: event.id,
@@ -297,8 +308,8 @@ export function buildCatalogService(input: BuildInput): CatalogService {
         startDate: event.startDate,
         name: event.name ?? '',
         youtubeVideoId: input.recording?.youtubeVideoId ?? null,
-        team: musicTeam(event, input.agenda, settings),
-        segments: catalogSegments(input.agenda, input.songsById, { ...input.recording, eventId: event.id }),
+        team,
+        segments: catalogSegments(input.agenda, input.songsById, { ...input.recording, eventId: event.id, team }),
         publishedAt: (input.now ?? new Date()).toISOString(),
     };
 }

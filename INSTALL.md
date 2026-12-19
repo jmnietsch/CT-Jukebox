@@ -96,7 +96,8 @@ rights: the editor uses the jukebox admin's rights above.
    Space plays/pauses, ←/→ jumps 5 s (with Shift 1 s).
 4. Optional per item: **Art** (Lied, Instrumental, Vortragslied, Predigt, Lesung, or „Kein
    Abschnitt“ to leave it out), **Tags** (comma-separated, e.g. „ostern“) and the
-   **Pegel-Ausgleich**. Any agenda item except headings can be timed; marking an item the
+   **Pegel-Ausgleich**. Under **„Mitwirkende“** untick whoever of the Dienst „Musik“ didn't play
+   this song; the jukebox's person filter then leaves it out for them. Any agenda item except headings can be timed; marking an item the
    Ablaufplan doesn't recognise makes it a „Lied“, which can be changed.
 5. **Segments that aren't in the Ablauf:** „Abschnitt hinzufügen“ (above the list) adds one,
    e.g. a spontaneous song. Give it a title or pick a song from the database („Lied

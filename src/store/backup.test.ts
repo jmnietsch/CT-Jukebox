@@ -7,7 +7,7 @@ const entry = (eventId: number, startSec = 10): RecordingEntry => ({
     eventId,
     youtubeVideoId: 'aaaaaaaaaaa',
     timings: { '100': { startSec, endSec: 200, gainDb: -2 }, m1: { startSec: 300, endSec: 400, gainDb: 0 } },
-    segments: { '100': { kind: 'presentation', tags: ['ostern'] } },
+    segments: { '100': { kind: 'presentation', tags: ['ostern'], without: [21] } },
     manual: { m1: { title: 'Teil 2', kind: 'song', songId: 47, parentAgendaItemId: 100, tags: ['medley'] } },
     updatedAt: '2026-12-19T10:00:00.000Z',
     updatedBy: { personId: 17, name: 'Bot' },

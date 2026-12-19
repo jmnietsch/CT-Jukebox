@@ -87,7 +87,15 @@ function parseOverride(value: unknown, path: string): SegmentOverride {
         if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(`${path}: Tags ungültig`);
         override.tags = value.tags as string[];
     }
+    if (value.without !== undefined) override.without = parsePersonIds(value.without, path);
     return override;
+}
+
+function parsePersonIds(value: unknown, path: string): number[] {
+    if (!Array.isArray(value) || !value.every((id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0)) {
+        fail(`${path}: Personen-IDs ungültig`);
+    }
+    return value as number[];
 }
 
 function parseManual(value: unknown, path: string): ManualSegment {
@@ -105,6 +113,7 @@ function parseManual(value: unknown, path: string): ManualSegment {
         if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(`${path}: Tags ungültig`);
         manual.tags = value.tags as string[];
     }
+    if (value.without !== undefined) manual.without = parsePersonIds(value.without, path);
     return manual;
 }
 

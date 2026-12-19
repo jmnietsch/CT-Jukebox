@@ -110,6 +110,7 @@ describe('overrides and tags', () => {
         expect(makeOverride(null, 'none', [])).toBeUndefined();
         expect(makeOverride('song', 'none', [])).toEqual({ kind: 'none' });
         expect(makeOverride(null, 'reading', ['ostern'])).toEqual({ kind: 'reading', tags: ['ostern'] });
+        expect(makeOverride('song', 'auto', [], [14, 3, 14])).toEqual({ without: [3, 14] });
     });
 
     it('normalises tags', () => {

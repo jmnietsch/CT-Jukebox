@@ -7,6 +7,7 @@ import {
     itemTitle,
     linkedSongIds,
     localDate,
+    musicTeam,
     type CtAgendaItemLike,
     type CtAgendaLike,
     type CtEventLike,
@@ -17,6 +18,7 @@ import {
     MANUAL_KEY,
     SEGMENT_KIND_LABELS,
     SEGMENT_KINDS,
+    type CatalogPerson,
     type ManualSegment,
     type RecordingEntry,
     type SegmentKind,
@@ -242,6 +244,15 @@ class Editor {
     private readonly splitButton = button('Teilen: weiteren Teil anlegen', 'secondary', 'editor-small');
     private readonly deleteManualButton = button('Abschnitt entfernen', 'secondary', 'editor-small');
     private readonly addButton = button('Abschnitt hinzufügen');
+    private team: CatalogPerson[] = [];
+    private readonly teamBox = el('div', { class: 'editor-team-list' });
+    private readonly teamBlock = el(
+        'fieldset',
+        { class: 'editor-team' },
+        el('legend', {}, 'Mitwirkende (Dienst „Musik“)'),
+        this.teamBox,
+        el('p', { class: 'admin-muted editor-hint' }, 'Wer bei diesem Abschnitt nicht gespielt hat, abwählen. Die Jukebox filtert danach.'),
+    );
     private readonly reloadAgendaButton = button('Ablauf neu laden');
     private readonly startValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly endValue = el('strong', { class: 'editor-mark-value' }, '–');
@@ -282,6 +293,7 @@ class Editor {
         this.overrides = this.overridesFrom(data.loaded?.data);
         this.manual = this.manualFrom(data.loaded?.data);
         this.selectedKey = this.firstSegmentKey();
+        this.team = this.computeTeam();
         this.build(main);
         this.bind();
         this.renderAll();
@@ -300,6 +312,16 @@ class Editor {
 
     private overridesFrom(entry: RecordingEntry | undefined): Map<number, SegmentOverride> {
         return new Map(Object.entries(entry?.segments ?? {}).map(([key, value]) => [Number(key), { ...value }]));
+    }
+
+    private computeTeam(): CatalogPerson[] {
+        return musicTeam(this.data.event, this.data.agenda, { ...DEFAULT_SETTINGS, musicServiceIds: this.data.musicIds });
+    }
+
+    /** Person ids deselected for the selected segment. */
+    private withoutOf(key: string | null): number[] {
+        if (key === null) return [];
+        return this.manual.get(key)?.without ?? this.overrides.get(Number(key))?.without ?? [];
     }
 
     private manualFrom(entry: RecordingEntry | undefined): Map<string, ManualSegment> {
@@ -407,6 +429,7 @@ class Editor {
                         el('label', { for: 'editor-tags' }, 'Tags (Komma-getrennt)', this.tagsInput),
                     ),
                     this.songBlock,
+                    this.teamBlock,
                     el(
                         'div',
                         { class: 'editor-mark' },
@@ -761,6 +784,9 @@ class Editor {
         const key = this.selectedKey;
         if (key === null) return;
         const tags = parseTags(this.tagsInput.value);
+        const without = [...this.teamBox.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+            .filter((box) => !box.checked)
+            .map((box) => Number(box.value));
         const manual = this.manual.get(key);
         if (manual) {
             const kind = this.kindSelect.value;
@@ -768,11 +794,12 @@ class Editor {
                 ...manual,
                 kind: (SEGMENT_KINDS as readonly string[]).includes(kind) ? (kind as SegmentKind) : manual.kind,
                 tags,
+                without,
             });
         } else {
             const item = this.item(key);
             if (!item) return;
-            const override = makeOverride(autoSegmentKind(item), this.kindSelect.value as KindChoice, tags);
+            const override = makeOverride(autoSegmentKind(item), this.kindSelect.value as KindChoice, tags, without);
             if (override) this.overrides.set(item.id, override);
             else this.overrides.delete(item.id);
         }
@@ -1001,6 +1028,7 @@ class Editor {
             this.data.agenda = agenda;
             this.items = [...agenda.items].sort((a, b) => a.position - b.position);
             this.itemIds = new Set(this.items.map((item) => item.id));
+            this.team = this.computeTeam();
             const added = [...this.itemIds].filter((id) => !before.has(id)).length;
             const removed = [...before].filter((id) => !this.itemIds.has(id)).length;
             if (this.selectedKey !== null && !this.item(this.selectedKey) && !this.manual.has(this.selectedKey)) {
@@ -1104,6 +1132,7 @@ class Editor {
             this.kindSelect.value = override?.kind ?? 'auto';
             if (document.activeElement !== this.tagsInput) this.tagsInput.value = (override?.tags ?? []).join(', ');
         }
+        this.renderTeam();
         this.startValue.textContent = formatClock(draft?.startSec, true);
         this.endValue.textContent = formatClock(draft?.endSec, true);
         if (draft && isCompleteDraft(draft)) {
@@ -1116,6 +1145,22 @@ class Editor {
         const gainDb = normalizeGainDb(draft?.gainDb);
         if (document.activeElement !== this.gainSlider) this.gainSlider.value = String(gainDb);
         this.gainValue.textContent = formatGainDb(gainDb);
+    }
+
+    private renderTeam(): void {
+        const key = this.selectedKey;
+        const show = key !== null && this.team.length > 0 && Boolean(this.kindOf(key));
+        this.teamBlock.hidden = !show;
+        if (!show) return;
+        const without = new Set(this.withoutOf(key));
+        this.teamBox.replaceChildren(
+            ...this.team.map((person) => {
+                const box = el('input', { type: 'checkbox', value: String(person.personId) });
+                box.checked = !without.has(person.personId);
+                box.addEventListener('change', () => this.updateOverride());
+                return el('label', { class: 'editor-team-person' }, box, person.firstName);
+            }),
+        );
     }
 
     private renderControls(): void {
@@ -1140,7 +1185,11 @@ class Editor {
     private itemRow(key: string, className: string): HTMLLIElement {
         const kind = this.kindOf(key);
         const draft = this.drafts.get(key);
-        const tags = this.manual.get(key)?.tags ?? this.overrides.get(Number(key))?.tags ?? [];
+        const without = new Set(this.withoutOf(key));
+        const tags = [
+            ...(this.manual.get(key)?.tags ?? this.overrides.get(Number(key))?.tags ?? []),
+            ...(without.size > 0 ? [`ohne ${this.team.filter((p) => without.has(p.personId)).map((p) => p.firstName).join(', ') || '?'}`] : []),
+        ];
         const timing =
             draft && (draft.startSec !== null || draft.endSec !== null)
                 ? `${formatClock(draft.startSec)}–${formatClock(draft.endSec)}`

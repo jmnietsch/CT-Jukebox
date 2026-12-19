@@ -23,7 +23,7 @@ export function catalogToSongs(services: CatalogService[], kinds: readonly Segme
                     ccli: segment.ccli,
                     date: service.date,
                     eventId: service.eventId,
-                    team: service.team.map((person) => person.firstName),
+                    team: (segment.team ?? service.team).map((person) => person.firstName),
                     position: segment.position,
                     youtubeVideoId: timing?.youtubeVideoId ?? service.youtubeVideoId ?? null,
                     startSec: timing?.startSec ?? null,

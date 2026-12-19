@@ -39,6 +39,8 @@ export function isSegmentKind(value: unknown): value is SegmentKind {
 export interface SegmentOverride {
     kind?: SegmentKind | 'none';
     tags?: string[];
+    /** Person ids of the service's team who did NOT play this segment. */
+    without?: number[];
 }
 
 export interface CatalogPerson {
@@ -79,8 +81,10 @@ export interface CatalogSegment {
     number: string | null;
     /** True for older agendas, where the song is only a text item without a link. */
     fromTextItem: boolean;
-    /** Free labels across kinds, e.g. "ostern". Empty for now; set by the admin later. */
+    /** Free labels across kinds, e.g. "ostern"; set by the admin in the editor. */
     tags: string[];
+    /** Who played this segment, when the admin deselected someone; else the service's team. */
+    team?: CatalogPerson[];
     /** Null until the admin has marked it in the recording. */
     timing: SegmentTiming | null;
 }
@@ -112,6 +116,8 @@ export interface ManualSegment {
     /** Set when this is a further part of that agenda item. */
     parentAgendaItemId?: number;
     tags?: string[];
+    /** Person ids of the service's team who did NOT play this segment. */
+    without?: number[];
 }
 
 export const MANUAL_KEY = /^m([1-9]\d{0,2})$/;
