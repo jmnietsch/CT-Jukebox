@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import type { RecordingEntry } from '../catalog/types';
+import { backupFileName, buildBackup, parseBackup, planBackupImport } from './backup';
+
+const entry = (eventId: number, startSec = 10): RecordingEntry => ({
+    version: 1,
+    eventId,
+    youtubeVideoId: 'aaaaaaaaaaa',
+    timings: { '100': { startSec, endSec: 200, gainDb: -2 } },
+    segments: { '100': { kind: 'presentation', tags: ['ostern'] } },
+    updatedAt: '2026-12-19T10:00:00.000Z',
+    updatedBy: { personId: 17, name: 'Bot' },
+});
+
+const settings = { version: 1 as const, calendarNames: ['Gottesdienst'], fromDate: '2026-01-01' };
+
+describe('backup', () => {
+    it('round-trips through JSON', () => {
+        const backup = buildBackup(settings, [entry(2), entry(1)], { host: 'x.church.tools', extensionKey: 'jbox' }, new Date('2026-12-19T12:00:00Z'));
+        expect(backup.recordings.map((value) => value.eventId)).toEqual([1, 2]);
+        expect(backupFileName(backup)).toBe('lobpreis-jukebox-backup-2026-12-19.json');
+        expect(parseBackup(JSON.parse(JSON.stringify(backup)))).toEqual(backup);
+    });
+
+    it('rejects foreign and broken files with a message', () => {
+        expect(() => parseBackup({ foo: 1 })).toThrow(/keine Sicherung/);
+        const base = buildBackup(null, [entry(1)], { host: '', extensionKey: '' });
+        expect(() => parseBackup({ ...base, version: 2 })).toThrow(/Version 2/);
+        const broken = JSON.parse(JSON.stringify(base));
+        broken.recordings[0].timings['100'].endSec = 5;
+        expect(() => parseBackup(broken)).toThrow(/Ende liegt nicht nach dem Start/);
+        const badKind = JSON.parse(JSON.stringify(base));
+        badKind.recordings[0].segments['100'].kind = 'karaoke';
+        expect(() => parseBackup(badKind)).toThrow(/unbekannte Art/);
+        expect(() => parseBackup({ ...base, recordings: [entry(1), entry(1)] })).toThrow(/doppelt/);
+    });
+
+    it('plans imports: keep fills gaps, replace overwrites, identical entries are skipped', () => {
+        const backup = buildBackup(settings, [entry(1), entry(2, 20), entry(3)], { host: '', extensionKey: '' });
+        // Same content as entry(3) but with keys in another order, as read from the store.
+        const { updatedBy, ...rest } = entry(3);
+        const existing = new Map<number, RecordingEntry>([
+            [2, entry(2)],
+            [3, { updatedBy, ...rest }],
+        ]);
+        const keep = planBackupImport(backup, existing, settings, 'keep');
+        expect(keep.writes.map((write) => [write.entry.eventId, write.replaces])).toEqual([[1, false]]);
+        expect([keep.kept, keep.unchanged, keep.settings]).toEqual([1, 1, null]);
+        const replace = planBackupImport(backup, existing, null, 'replace');
+        expect(replace.writes.map((write) => [write.entry.eventId, write.replaces])).toEqual([
+            [1, false],
+            [2, true],
+        ]);
+        expect(replace.settings).toEqual(settings);
+    });
+});

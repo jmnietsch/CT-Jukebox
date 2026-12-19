@@ -12,10 +12,34 @@
 export const CATALOG_VERSION = 2;
 
 /**
- * Exactly one kind per segment. Planned views (not built yet): instrumental, Vortragslied
- * (presented song), reading. Themes that cut across kinds ("ostern") go into `tags`.
+ * Exactly one kind per segment. `song` and `sermon` are recognised from the Ablaufplan; the
+ * others are set by the admin in the editor. The music jukebox shows only `song`; views for
+ * the other kinds are ideas, not built yet. Themes that cut across kinds ("ostern") go into
+ * `tags`. Adding a kind needs no catalog migration: older readers just don't show it.
  */
-export type SegmentKind = 'song' | 'sermon';
+export const SEGMENT_KINDS = ['song', 'instrumental', 'presentation', 'sermon', 'reading'] as const;
+export type SegmentKind = (typeof SEGMENT_KINDS)[number];
+
+export const SEGMENT_KIND_LABELS: Record<SegmentKind, string> = {
+    song: 'Lied',
+    instrumental: 'Instrumental',
+    presentation: 'Vortragslied',
+    sermon: 'Predigt',
+    reading: 'Lesung',
+};
+
+export function isSegmentKind(value: unknown): value is SegmentKind {
+    return typeof value === 'string' && (SEGMENT_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * The admin's choice for one agenda item, overriding what the Ablaufplan suggests:
+ * another kind, `none` to leave a recognised item out, and tags.
+ */
+export interface SegmentOverride {
+    kind?: SegmentKind | 'none';
+    tags?: string[];
+}
 
 export interface CatalogPerson {
     personId: number;
@@ -72,11 +96,17 @@ export interface CatalogService {
 /**
  * What the admin owns per service (KV category "recordings"): the recording and the
  * timings of its segments, keyed by agenda item id. Merged into the catalog on publish.
+ * `segments` and `updatedBy` came with the editor (Phase 2) and are optional, so older
+ * entries stay valid.
  */
 export interface RecordingEntry {
     version: 1;
     eventId: number;
     youtubeVideoId: string | null;
     timings: Record<string, SegmentTiming>;
+    /** Kind and tags set by hand, by agenda item id. */
+    segments?: Record<string, SegmentOverride>;
     updatedAt: string;
+    /** Who saved last, for the "changed by someone else" warning. */
+    updatedBy?: { personId: number; name: string };
 }

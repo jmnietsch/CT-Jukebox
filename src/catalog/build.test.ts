@@ -33,6 +33,23 @@ describe('catalogSegments', () => {
         expect(result.find((segment) => segment.agendaItemId === 901)?.timing).toBeNull();
     });
 
+    it('applies the admin\'s kinds, exclusions and tags', () => {
+        const withExtra = { items: [...agenda.items, { id: 905, type: 'normal', position: 6, title: 'Nachspiel' }] };
+        const result = catalogSegments(withExtra, songsById, {}, {
+            '901': { kind: 'presentation', tags: ['taufe'] },
+            '904': { kind: 'none' },
+            '905': { kind: 'instrumental' },
+            '900': { kind: 'song' },
+        });
+        expect(result.map((segment) => [segment.agendaItemId, segment.kind, segment.position, segment.tags])).toEqual([
+            [901, 'presentation', 1, ['taufe']],
+            [902, 'sermon', 1, []],
+            [903, 'song', 1, []],
+            [905, 'instrumental', 1, []],
+        ]);
+        expect(result[0]).toMatchObject({ title: 'FJ5, 126 - Ich folge dir', book: 'FJ5', number: '126', songId: 47 });
+    });
+
     it('takes the title from the linked song, not the item title', () => {
         const [, second, third] = songSegments();
         expect(second).toMatchObject({

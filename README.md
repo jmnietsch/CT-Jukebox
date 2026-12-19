@@ -5,7 +5,7 @@ YouTube service recordings, using the official embedded YouTube player. Nothing 
 or re-hosted. It runs at `/ccm/lobpreis-jukebox/` on our ChurchTools instance, with the
 visitor's own ChurchTools session.
 
-**Current state: Phase 1, read-only jukebox.** Roadmap and open questions: [PLAN.md](PLAN.md).
+**Current state: Phase 2, timing editor and backup in the Verwaltung.** Roadmap and open questions: [PLAN.md](PLAN.md).
 Pages: the jukebox (default), `?view=admin` to build and publish the catalog, and
 `?view=diagnose` for the Phase-0 diagnostics, whose results go into
 [SPIKE_RESULTS.md](SPIKE_RESULTS.md). Install steps are in [INSTALL.md](INSTALL.md).

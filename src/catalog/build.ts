@@ -4,8 +4,10 @@ import {
     type CatalogPerson,
     type CatalogSegment,
     type CatalogService,
+    isSegmentKind,
     type RecordingEntry,
     type SegmentKind,
+    type SegmentOverride,
     type SegmentTiming,
 } from './types';
 
@@ -116,48 +118,87 @@ export function isSermonItem(item: CtAgendaItemLike): boolean {
     return /^predigt\b/iu.test(item.title.trim()) || /\[predigt\]/iu.test(item.responsible?.text ?? '');
 }
 
-function segmentKind(item: CtAgendaItemLike): SegmentKind | null {
+/** The kind the Ablaufplan suggests, before the admin's choice; null = not a segment. */
+export function autoSegmentKind(item: CtAgendaItemLike): SegmentKind | null {
     if (item.type === 'song' && item.song?.songId !== undefined) return 'song';
     if (item.type !== 'text' && item.type !== 'normal') return null;
     if (isSermonItem(item)) return 'sermon';
     return looksLikeSongTitle(item.title) ? 'song' : null;
 }
 
+/** Can the admin make this item a segment? Everything but section headers. */
+export function isTimeableItem(item: CtAgendaItemLike): boolean {
+    return item.type !== 'header';
+}
+
+/** The kind after the admin's override; null = not a segment. */
+export function effectiveSegmentKind(item: CtAgendaItemLike, override?: SegmentOverride): SegmentKind | null {
+    if (!isTimeableItem(item)) return null;
+    if (override?.kind === 'none') return null;
+    if (override?.kind && isSegmentKind(override.kind)) return override.kind;
+    return autoSegmentKind(item);
+}
+
+function isLinkedSong(item: CtAgendaItemLike): boolean {
+    return item.type === 'song' && item.song?.songId !== undefined;
+}
+
 /**
- * The segments of a service in agenda order: linked songs, song-like text items of older
- * agendas, and sermons. Timings come from the admin's recording entry, if any.
+ * Display title of an agenda item. Linked songs show the song's name (the item title is in
+ * flux: "FJ5, 38b - …", "Lied:" or empty); song-like text items lose their "Lied:" label.
+ */
+export function itemTitle(item: CtAgendaItemLike, songsById: ReadonlyMap<number, CtSongLike>): string {
+    if (isLinkedSong(item)) {
+        const song = songsById.get(item.song!.songId!);
+        const name = song?.name || item.song?.title || stripSongLabel(item.title);
+        if (name) return name.normalize('NFC');
+    }
+    if (looksLikeSongTitle(item.title)) {
+        const stripped = stripSongLabel(item.title);
+        if (stripped) return stripped.normalize('NFC');
+    }
+    return item.title.trim().normalize('NFC');
+}
+
+const MUSIC_KINDS: ReadonlySet<SegmentKind> = new Set(['song', 'instrumental', 'presentation']);
+
+/**
+ * The segments of a service in agenda order: what the Ablaufplan suggests (linked songs,
+ * song-like text items of older agendas, sermons), changed by the admin's overrides.
+ * Timings come from the admin's recording entry, if any.
  */
 export function catalogSegments(
     agenda: CtAgendaLike,
     songsById: ReadonlyMap<number, CtSongLike>,
     timings: Readonly<Record<string, SegmentTiming>> = {},
+    overrides: Readonly<Record<string, SegmentOverride>> = {},
 ): CatalogSegment[] {
     const items = [...agenda.items].sort((a, b) => a.position - b.position);
     const result: CatalogSegment[] = [];
-    const counts: Record<SegmentKind, number> = { song: 0, sermon: 0 };
+    const counts = new Map<SegmentKind, number>();
     for (const item of items) {
-        const kind = segmentKind(item);
+        const override = overrides[String(item.id)];
+        const kind = effectiveSegmentKind(item, override);
         if (!kind) continue;
-        const linked = kind === 'song' && item.type === 'song';
+        const title = itemTitle(item, songsById);
+        if (!title) continue;
+        const linked = isLinkedSong(item);
         const song = linked ? songsById.get(item.song!.songId!) : undefined;
-        // The item title is in flux (variants A/B/C, may be "Lied:" or empty): prefer the song name.
-        const rawTitle =
-            kind === 'sermon' ? item.title.trim() : song?.name || item.song?.title || stripSongLabel(item.title);
-        if (!rawTitle) continue;
-        const parsed = kind === 'song' ? parseSongName(rawTitle) : { book: null, number: null };
-        counts[kind] += 1;
+        const parsed = MUSIC_KINDS.has(kind) ? parseSongName(title) : { book: null, number: null };
+        const position = (counts.get(kind) ?? 0) + 1;
+        counts.set(kind, position);
         result.push({
             agendaItemId: item.id,
             kind,
-            position: counts[kind],
-            title: rawTitle.normalize('NFC'),
+            position,
+            title,
             songId: linked ? item.song!.songId! : null,
             arrangementId: linked ? (item.song!.arrangementId ?? null) : null,
             ccli: song?.ccli || null,
             book: parsed.book,
             number: parsed.number,
             fromTextItem: kind === 'song' && !linked,
-            tags: [],
+            tags: [...(override?.tags ?? [])],
             timing: timings[String(item.id)] ?? null,
         });
     }
@@ -186,7 +227,12 @@ export function buildCatalogService(input: BuildInput): CatalogService {
         name: event.name ?? '',
         youtubeVideoId: input.recording?.youtubeVideoId ?? null,
         team: musicTeam(event, input.agenda, settings),
-        segments: catalogSegments(input.agenda, input.songsById, input.recording?.timings),
+        segments: catalogSegments(
+            input.agenda,
+            input.songsById,
+            input.recording?.timings,
+            input.recording?.segments,
+        ),
         publishedAt: (input.now ?? new Date()).toISOString(),
     };
 }

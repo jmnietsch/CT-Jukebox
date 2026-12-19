@@ -14,7 +14,8 @@ import { DEFAULT_THEME, isThemeChoice } from './jukebox/ui/theme';
  *
  * Views, chosen by the query string so the jukebox keeps the hash for its own state:
  * - (default) the jukebox for listeners, reading only the published catalog (D1);
- * - ?view=admin the admin view that builds and publishes the catalog;
+ * - ?view=admin the admin view that builds and publishes the catalog, with backup export/import;
+ * - ?view=editor&event=<id> the timing editor for one service (Phase 2);
  * - ?view=diagnose the Phase-0 diagnostics page.
  */
 
@@ -115,7 +116,24 @@ async function start(): Promise<void> {
 
     if (view === 'admin') {
         const { mountAdmin } = await import('./admin/adminPage');
-        mountAdmin(app, { api, kv, extensionKey: KEY, jukeboxHref: viewHref(null), diagnoseHref: viewHref('diagnose') });
+        mountAdmin(app, {
+            api,
+            kv,
+            extensionKey: KEY,
+            jukeboxHref: viewHref(null),
+            diagnoseHref: viewHref('diagnose'),
+            editorHref: (eventId) => `${viewHref('editor')}&event=${eventId}`,
+        });
+        return;
+    }
+    if (view === 'editor') {
+        const eventId = Number(new URLSearchParams(window.location.search).get('event'));
+        if (!Number.isSafeInteger(eventId) || eventId <= 0) {
+            message('Kein Gottesdienst gewählt. Bitte aus der Verwaltung heraus öffnen.');
+            return;
+        }
+        const { mountEditor } = await import('./admin/editorPage');
+        mountEditor(app, { api, kv, extensionKey: KEY, eventId, adminHref: viewHref('admin'), jukeboxHref: viewHref(null) });
         return;
     }
     await startJukebox();

@@ -73,3 +73,7 @@
 .admin-muted {
   opacity: 0.7;
 }
+
+.admin-edit {
+  white-space: nowrap;
+}

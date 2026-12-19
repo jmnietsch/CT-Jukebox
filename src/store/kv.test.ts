@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogService } from '../catalog/types';
-import { publishCatalog, readCatalog } from './jukeboxData';
+import { publishCatalog, publishService, readCatalog, readRecordings, RecordingConflictError, saveRecordingChecked } from './jukeboxData';
+import type { RecordingEntry } from '../catalog/types';
 import { KvStore, ModuleNotFoundError, type KvClient } from './kv';
 
 /** In-memory stand-in for the /custommodules API. */
@@ -102,5 +103,47 @@ describe('KvStore', () => {
     it('refuses values over the API limit', async () => {
         const store = await KvStore.open(fakeClient().client, 'lobpreis-jukebox');
         await expect(store.save('catalog', { blob: 'x'.repeat(10001) })).rejects.toThrow(/zu groß/);
+    });
+});
+
+describe('saveRecordingChecked', () => {
+    const recording = (updatedAt: string, startSec = 1): RecordingEntry => ({
+        version: 1,
+        eventId: 7,
+        youtubeVideoId: 'aaaaaaaaaaa',
+        timings: { '1': { startSec, endSec: 9, gainDb: 0 } },
+        updatedAt,
+        updatedBy: { personId: 2, name: 'Anna' },
+    });
+
+    it('saves when nothing changed in between and refuses when someone else saved', async () => {
+        const store = await KvStore.open(fakeClient().client, 'lobpreis-jukebox');
+        const first = await saveRecordingChecked(store, recording('t1'), undefined);
+        const second = await saveRecordingChecked(store, recording('t2', 2), first);
+        expect(second.valueId).toBe(first.valueId);
+        // A second editor still holds `first`:
+        await expect(saveRecordingChecked(store, recording('t3', 3), first)).rejects.toBeInstanceOf(RecordingConflictError);
+        await expect(saveRecordingChecked(store, recording('t3', 3), first)).rejects.toThrow(/von Anna/);
+        await saveRecordingChecked(store, recording('t3', 3), first, true);
+        const stored = await readRecordings(store);
+        expect(stored.size).toBe(1);
+        expect(stored.get(7)?.data.timings['1'].startSec).toBe(3);
+    });
+
+    it('refuses to create a second entry when another editor created one first', async () => {
+        const store = await KvStore.open(fakeClient().client, 'lobpreis-jukebox');
+        await saveRecordingChecked(store, recording('t1'), undefined);
+        await expect(saveRecordingChecked(store, recording('t2'), undefined)).rejects.toBeInstanceOf(RecordingConflictError);
+    });
+});
+
+describe('publishService', () => {
+    it('creates the service value once and then replaces it', async () => {
+        const fake = fakeClient();
+        const store = await KvStore.open(fake.client, 'lobpreis-jukebox');
+        await publishService(store, service(3, 'A'));
+        await publishService(store, service(3, 'B'));
+        const catalog = await readCatalog(store);
+        expect(catalog.map((entry) => entry.name)).toEqual(['B']);
     });
 });

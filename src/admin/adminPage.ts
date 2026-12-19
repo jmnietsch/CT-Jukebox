@@ -1,6 +1,15 @@
 import { buildCatalog, findCalendarIds, type CtApi } from '../catalog/ctSource';
 import type { CatalogService, RecordingEntry } from '../catalog/types';
 import { publishCatalog, readRecordings, saveRecording } from '../store/jukeboxData';
+import {
+    backupFileName,
+    buildBackup,
+    parseBackup,
+    planBackupImport,
+    type BackupImportPlan,
+    type ImportMode,
+    type JukeboxBackup,
+} from '../store/backup';
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import { DEFAULT_JUKEBOX_SETTINGS, readSettings, saveSettings, type JukeboxSettings } from '../store/settings';
 import { formatDate } from '../jukebox/ui/format';
@@ -10,6 +19,7 @@ import { planPrototypeImport, type SeedMap } from './importPrototype';
 import { parseYouTubeId } from './youtubeId';
 import '../jukebox/styles/base.css';
 import './admin.css';
+import { el, errorText } from './dom';
 
 export interface AdminOptions {
     api: CtApi;
@@ -17,23 +27,7 @@ export interface AdminOptions {
     extensionKey: string;
     jukeboxHref: string;
     diagnoseHref: string;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    props: Partial<Record<string, string>> = {},
-    ...children: Array<Node | string>
-): HTMLElementTagNameMap[K] {
-    const element = document.createElement(tag);
-    for (const [key, value] of Object.entries(props)) if (value !== undefined) element.setAttribute(key, value);
-    element.append(...children);
-    return element;
-}
-
-function errorText(error: unknown): string {
-    const response = (error as { response?: { status?: number; data?: { message?: string } } })?.response;
-    if (response?.status) return `HTTP ${response.status}${response.data?.message ? `: ${response.data.message}` : ''}`;
-    return error instanceof Error ? error.message : String(error);
+    editorHref: (eventId: number) => string;
 }
 
 function today(): string {
@@ -75,6 +69,17 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         'Zeitmarken aus dem Prototyp importieren',
     );
     const publishButton = el('button', { type: 'button', class: 'button button-primary' }, 'Katalog veröffentlichen');
+    const exportButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Sicherung herunterladen');
+    const importFile = el('input', { type: 'file', accept: 'application/json,.json', class: 'field-control', id: 'backup-file' });
+    const importMode = el(
+        'select',
+        { class: 'field-control', id: 'backup-mode' },
+        el('option', { value: 'keep' }, 'Nur fehlende Gottesdienste ergänzen'),
+        el('option', { value: 'replace' }, 'Gottesdienste aus der Datei überschreiben'),
+    );
+    const importApply = el('button', { type: 'button', class: 'button button-primary' }, 'Import ausführen');
+    importApply.hidden = true;
+    const backupStatus = el('p', { class: 'admin-log', role: 'status' });
     const tableBody = el('tbody');
     const summary = el('p', { class: 'admin-muted' });
 
@@ -91,7 +96,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     'p',
                     {},
                     'Hier wird aus den Gottesdiensten, Abläufen und dem Dienst „Musik“ der Katalog gebaut, den alle Hörer sehen. ',
-                    'Pro Gottesdienst die YouTube-Aufnahme eintragen, dann „Katalog veröffentlichen“. ',
+                    'Pro Gottesdienst die YouTube-Aufnahme eintragen und unter „Zeitmarken“ die Lieder markieren; dort gespeichert ist es sofort veröffentlicht. ',
+                    '„Katalog veröffentlichen“ übernimmt Änderungen aus ChurchTools (Abläufe, Lieder, Dienste) für alle Gottesdienste. ',
                     'Hörer sehen nur Vornamen und nur, was veröffentlicht ist.',
                 ),
                 el(
@@ -128,10 +134,31 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                             el('th', { class: 'num' }, 'Predigt'),
                             el('th', {}, 'YouTube-Aufnahme (Link oder ID)'),
                             el('th', {}, ''),
+                            el('th', {}, ''),
                         ),
                     ),
                     tableBody,
                 ),
+            ),
+            el(
+                'section',
+                { class: 'card' },
+                el('h2', {}, 'Sicherung'),
+                el(
+                    'p',
+                    {},
+                    'Alles, was nur die Jukebox kennt (Aufnahmen, Zeitmarken, Arten, Tags, Einstellungen), als eine JSON-Datei. ',
+                    'Nach einer Neuinstallation der Erweiterung die Datei hier importieren und dann „Katalog veröffentlichen“.',
+                ),
+                el(
+                    'div',
+                    { class: 'admin-settings' },
+                    exportButton,
+                    el('label', { for: 'backup-file' }, 'Sicherung importieren', importFile),
+                    el('label', { for: 'backup-mode' }, 'Vorhandene Daten', importMode),
+                    importApply,
+                ),
+                backupStatus,
             ),
             el('p', { class: 'admin-muted' }, el('a', { href: options.diagnoseHref }, 'Diagnoseseite (Phase 0)')),
         ),
@@ -141,7 +168,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     let settings: StoredValue<JukeboxSettings> | null = null;
     let recordings = new Map<number, StoredValue<RecordingEntry>>();
     let preview: CatalogService[] = [];
-    const buttons = [saveSettingsButton, reloadButton, importButton, publishButton];
+    const buttons = [saveSettingsButton, reloadButton, importButton, publishButton, exportButton, importApply];
+    let pendingBackup: JukeboxBackup | null = null;
 
     function requireStore(): KvStore {
         if (!store) throw new Error('Datenspeicher nicht geladen, bitte „Neu laden“.');
@@ -198,6 +226,11 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     el('td', { class: 'num' }, sermon ? 'ja' : '–'),
                     el('td', {}, input),
                     el('td', {}, state),
+                    el(
+                        'td',
+                        {},
+                        el('a', { class: 'button button-secondary admin-edit', href: options.editorHref(service.eventId) }, 'Zeitmarken'),
+                    ),
                 );
             }),
         );
@@ -314,6 +347,98 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 `Katalog veröffentlicht: ${result.created} neu, ${result.updated} geändert, ` +
                 `${result.unchanged} unverändert, ${result.removed} entfernt.`
             );
+        }),
+    );
+
+    function describePlan(plan: BackupImportPlan): string {
+        const created = plan.writes.filter((write) => !write.replaces).length;
+        const replaced = plan.writes.length - created;
+        return (
+            `${created} Gottesdienste neu, ${replaced} überschrieben, ${plan.kept} behalten, ${plan.unchanged} gleich` +
+            (plan.settings ? ', Einstellungen werden übernommen' : '')
+        );
+    }
+
+    function currentPlan(): BackupImportPlan | null {
+        if (!pendingBackup) return null;
+        return planBackupImport(
+            pendingBackup,
+            new Map([...recordings].map(([eventId, value]) => [eventId, value.data])),
+            settings?.data ?? null,
+            importMode.value as ImportMode,
+        );
+    }
+
+    function showPlan(): void {
+        const plan = currentPlan();
+        importApply.hidden = !plan || (plan.writes.length === 0 && !plan.settings);
+        if (!plan || !pendingBackup) return;
+        const source = pendingBackup.source;
+        backupStatus.textContent =
+            `Sicherung vom ${pendingBackup.exportedAt ? new Date(pendingBackup.exportedAt).toLocaleString('de-DE') : '?'}` +
+            (source.host ? ` (${source.host}, ${source.extensionKey})` : '') +
+            `, ${pendingBackup.recordings.length} Gottesdienste. Import würde: ${describePlan(plan)}.` +
+            (importApply.hidden ? ' Nichts zu tun.' : '');
+    }
+
+    exportButton.addEventListener('click', () =>
+        void run('Sicherung', async () => {
+            const current = await readRecordings(requireStore());
+            recordings = current;
+            const backup = buildBackup(
+                settings?.data ?? null,
+                [...current.values()].map((value) => value.data),
+                { host: window.location.host, extensionKey: options.extensionKey },
+            );
+            const blob = new Blob([`${JSON.stringify(backup, null, 2)}\n`], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = el('a', { href: url, download: backupFileName(backup) });
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            return `Sicherung heruntergeladen: ${backup.recordings.length} Gottesdienste.`;
+        }),
+    );
+
+    importFile.addEventListener('change', () => {
+        pendingBackup = null;
+        importApply.hidden = true;
+        const file = importFile.files?.[0];
+        if (!file) {
+            backupStatus.textContent = '';
+            return;
+        }
+        void file
+            .text()
+            .then((text) => {
+                pendingBackup = parseBackup(JSON.parse(text));
+                showPlan();
+            })
+            .catch((error: unknown) => {
+                backupStatus.textContent =
+                    error instanceof SyntaxError ? 'Die Datei ist kein gültiges JSON.' : errorText(error);
+            });
+    });
+
+    importMode.addEventListener('change', showPlan);
+
+    importApply.addEventListener('click', () =>
+        void run('Import', async () => {
+            const target = requireStore();
+            recordings = await readRecordings(target);
+            const plan = currentPlan();
+            if (!plan) throw new Error('Bitte zuerst eine Sicherungsdatei wählen.');
+            for (const { entry } of plan.writes) {
+                recordings.set(entry.eventId, await saveRecording(target, entry, recordings.get(entry.eventId)));
+            }
+            if (plan.settings) settings = await saveSettings(target, plan.settings, settings);
+            pendingBackup = null;
+            importFile.value = '';
+            importApply.hidden = true;
+            backupStatus.textContent = '';
+            await load();
+            return `Import fertig: ${describePlan(plan)}. Jetzt „Katalog veröffentlichen“, damit Hörer es sehen.`;
         }),
     );
 
