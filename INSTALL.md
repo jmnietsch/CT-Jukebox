@@ -62,9 +62,9 @@ with this build too.
 
 1. Open `/ccm/lobpreis-jukebox/?view=admin` (or "Verwaltung" in the jukebox header, shown to
    people with "Abläufe sehen" rights) as the jukebox admin.
-2. Check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
+2. Open the section "Einstellungen", check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
    instance use 2025-01-01, because two prototype services are from 2025.
-3. "Zeitmarken aus dem Prototyp importieren" (once). It finds the prototype's songs by
+3. Under "Erweitert": "Zeitmarken aus dem Prototyp importieren" (once). It finds the prototype's songs by
    agenda item id, on the test instance through `data/import/seed-map.json`.
 4. Enter missing YouTube recordings per service (link or id; saved at once).
 5. "Katalog veröffentlichen". Then open the jukebox as a normal member.
@@ -87,7 +87,7 @@ rights: the editor uses the jukebox admin's rights above.
 
 ## Timing a service
 
-1. In the Verwaltung, click **„Details bearbeiten“** next to a service (or open
+1. In the Verwaltung, click **„Bearbeiten“** next to a service (or open
    `/ccm/lobpreis-jukebox/?view=editor&event=<event id>`).
 2. Paste the YouTube recording at the top if it isn't there yet.
 3. Pick a song in the Ablaufplan list, play the video, press **S** (or „Start setzen“) where
@@ -145,7 +145,7 @@ rights. Needs a YouTube Data API key once:
 2. Edit the key: "Application restrictions" → "Websites", add
    `https://example-test.church.tools/*` and `https://example.church.tools/*`;
    "API restrictions" → only "YouTube Data API v3".
-3. Verwaltung → **Aufnahmen finden**: enter the channel (`@handle`, channel id or channel
+3. Verwaltung → section **YouTube-Kanal**: enter the channel (`@handle`, channel id or channel
    link) and the key, then "Speichern". The key is stored in the category „Einstellungen“
    (admins only) and is never written into a backup file.
 
