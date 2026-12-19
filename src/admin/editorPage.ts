@@ -55,7 +55,7 @@ import {
 import { parseYouTubeId } from './youtubeId';
 import { parseChapters, prefillMarks, type PrefillAnchor, type PrefillItem, type PrefillMark, type PrefillSource } from './prefill';
 import { readSettings } from '../store/settings';
-import { audioMarksFor, readSuggestion, type SuggestionEntry } from '../store/suggestions';
+import { audioMarksFor, parseSegmentsFile, type AudioSuggestions } from './segmentsFile';
 import { fetchVideo, type ChannelVideo } from '../youtube/dataApi';
 import '../jukebox/styles/base.css';
 import './admin.css';
@@ -131,14 +131,12 @@ export function mountEditor(app: HTMLElement, options: EditorOptions): void {
 async function load(main: HTMLElement, options: EditorOptions): Promise<void> {
     const { api, eventId } = options;
     const store = await KvStore.open(options.kv, options.extensionKey);
-    const [recordings, event, agenda, me, musicIds, audio] = await Promise.all([
+    const [recordings, event, agenda, me, musicIds] = await Promise.all([
         readRecordings(store),
         api.get<CtEventLike>(`/events/${eventId}`, { include: 'eventServices' }),
         getAgenda(api, eventId),
         api.get<Whoami>('/whoami'),
         musicServiceIds(api, DEFAULT_SETTINGS.musicServiceNames),
-        // Optional: suggestions of the local segment finder; missing rights just mean none.
-        readSuggestion(store, eventId).catch(() => null),
     ]);
     if (!agenda) {
         main.replaceChildren(
@@ -155,7 +153,6 @@ async function load(main: HTMLElement, options: EditorOptions): Promise<void> {
         loaded: recordings.get(eventId),
         by,
         musicIds,
-        audio,
     });
 }
 
@@ -166,8 +163,6 @@ interface EditorData {
     loaded: StoredValue<RecordingEntry> | undefined;
     by: { personId: number; name: string };
     musicIds: number[];
-    /** Marks the segment finder found in the recording (tools/segment-finder), if any. */
-    audio: SuggestionEntry | null;
 }
 
 class Editor {
@@ -286,6 +281,10 @@ class Editor {
     );
     /** Suggested keys that came from the audio analysis (the rest are planned-time guesses). */
     private readonly fromAudio = new Set<string>();
+    /** Loaded segment finder file, if any. */
+    private audio: AudioSuggestions | null = null;
+    private readonly segmentsInput = el('input', { type: 'file', accept: 'application/json,.json', hidden: '' });
+    private readonly segmentsButton = button('Vorschläge aus Datei laden');
     private readonly startValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly endValue = el('strong', { class: 'editor-mark-value' }, '–');
     private readonly markStart = button('Start setzen (S)', 'primary');
@@ -340,27 +339,24 @@ class Editor {
         );
         this.loadSelectedVideo();
         window.setInterval(() => this.tick(), 250);
-        this.announceAudioSuggestions();
     }
 
     private audioConfidence(key: string): string {
-        const confidence = this.data.audio?.items[key]?.confidence;
+        const confidence = this.audio?.items[key]?.confidence;
         return confidence === 'high' ? 'sicher' : confidence === 'medium' ? 'wahrscheinlich' : 'unsicher';
     }
 
-    /** Tells the admin that the segment finder has marks for unmarked segments of this video. */
-    private announceAudioSuggestions(): void {
-        const open = this.segmentKeys().filter((key) => {
-            const draft = this.drafts.get(key);
-            return !this.isHidden(key) && !(draft && isCompleteDraft(draft));
-        });
-        const marks = audioMarksFor(this.data.audio, open, this.videoId);
-        if (marks.size === 0) return;
-        const date = this.data.audio?.createdAt.slice(0, 10) ?? '';
-        this.setStatus(
-            `Audio-Analyse${date ? ` vom ${date}` : ''}: ${marks.size} Vorschläge für Abschnitte ohne Zeitmarke. ` +
-                '„Fehlende Marken vorschlagen“ trägt sie zum Prüfen ein.',
-        );
+    /** Reads a segment finder result file and fills its marks in as suggestions (see segmentsFile.ts). */
+    private async loadSegmentsFile(file: File): Promise<void> {
+        try {
+            this.audio = parseSegmentsFile(JSON.parse(await file.text()), this.options.eventId, this.videoId);
+        } catch (error) {
+            this.setStatus(error instanceof SyntaxError ? 'Datei nicht verwendbar: kein gültiges JSON.' : errorText(error), true);
+            return;
+        } finally {
+            this.segmentsInput.value = '';
+        }
+        await this.prefill();
     }
 
     private overridesFrom(entry: RecordingEntry | undefined): Map<number, SegmentOverride> {
@@ -526,14 +522,14 @@ class Editor {
                     'div',
                     { class: 'editor-list-head' },
                     el('h2', {}, 'Ablaufplan'),
-                    el('div', { class: 'admin-actions' }, this.prefillButton, this.dropSuggestionsButton, this.reloadAgendaButton, this.addButton),
+                    el('div', { class: 'admin-actions' }, this.prefillButton, this.segmentsButton, this.segmentsInput, this.dropSuggestionsButton, this.reloadAgendaButton, this.addButton),
                 ),
                 el(
                     'p',
                     { class: 'admin-muted editor-hint' },
-                    '„Fehlende Marken vorschlagen“ setzt Start und Ende aller Abschnitte ohne Zeitmarke: aus der Audio-Analyse des ',
-                    'Segment-Finders, falls vorhanden, sonst nach Kapitelmarken oder den geplanten Zeiten im Ablaufplan. ',
-                    'Am genauesten, wenn das erste Lied schon markiert ist.',
+                    '„Fehlende Marken vorschlagen“ setzt Start und Ende aller Abschnitte ohne Zeitmarke nach Kapitelmarken oder den ',
+                    'geplanten Zeiten im Ablaufplan; am genauesten, wenn das erste Lied schon markiert ist. ',
+                    '„Vorschläge aus Datei laden“ nimmt stattdessen die Audio-Analyse des Segment-Finders (…segments.json vom PC).',
                 ),
                 el(
                     'p',
@@ -575,6 +571,11 @@ class Editor {
         this.addButton.addEventListener('click', () => this.addManual());
         this.reloadAgendaButton.addEventListener('click', () => void this.reloadAgenda());
         this.prefillButton.addEventListener('click', () => void this.prefill());
+        this.segmentsButton.addEventListener('click', () => this.segmentsInput.click());
+        this.segmentsInput.addEventListener('change', () => {
+            const file = this.segmentsInput.files?.[0];
+            if (file) void this.loadSegmentsFile(file);
+        });
         this.dropSuggestionsButton.addEventListener('click', () => this.dropSuggestions());
         this.acceptSuggestionButton.addEventListener('click', () => this.checkSuggestion(true));
         this.saveButton.addEventListener('click', () => void this.save(false));
@@ -1114,9 +1115,8 @@ class Editor {
             // Best source: what the segment finder heard in this recording. Those marks then
             // also serve as anchors for the planned-time guesses of the rest.
             const audio = audioMarksFor(
-                this.data.audio,
+                this.audio,
                 items.map((entry) => entry.key),
-                this.videoId,
             );
             for (const [key, mark] of audio) {
                 this.drafts.set(key, {
@@ -1426,6 +1426,7 @@ class Editor {
         this.tagsInput.disabled = !selected;
         this.timeline.disabled = !ready || (this.player?.duration() ?? 0) <= 0;
         this.prefillButton.disabled = this.busy || !this.videoId;
+        this.segmentsButton.disabled = this.busy || !this.videoId;
         this.dropSuggestionsButton.hidden = this.suggested.size === 0;
     }
 

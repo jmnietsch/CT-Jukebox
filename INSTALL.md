@@ -181,18 +181,8 @@ or click „Vorschlag passt“. „Ungeprüfte Vorschläge verwerfen“ removes 
 
 # Segment-Finder: suggestions from the audio (local script)
 
-`tools/segment-finder` (see its README) finds the songs in a recording on your PC. With
-`--upload` it writes its marks into a fourth category **„Vorschläge“** (shorty `suggestions`),
-one value per service; nothing goes live from there. In the editor the status line says when
-suggestions exist, and **„Fehlende Marken vorschlagen“** fills them in as suggestions to check
-(„Vorschlag passt“) before saving. Segments that already have a mark are never touched.
-
-Rights: the script runs with the login token in `tools/segment-finder/.env` (`CT_TOKEN`). That
-user needs `view custom category` and `view custom data` on „Aufnahmen“, plus `create custom
-category` once (the script creates „Vorschläge“) and `view/create/edit custom data` on
-„Vorschläge“. The jukebox admin's account has all of these; give the admin the same rights on
-„Vorschläge“ so the editor can read it.
-
-Typical use for past services: enter each service's recording in the Verwaltung (or „Alle
-sicheren übernehmen“), then on the PC run `python find_segments.py --all --upload`. It
-processes every service with a recording and no marks yet, and skips those already done.
+`tools/segment-finder` (see its README) finds the songs in a recording on the PC and writes
+`out/<date>_<video>.segments.json`. In the editor, **„Vorschläge aus Datei laden“** reads that
+file (it must belong to the recording entered for the service, and to this event when the script
+read the Ablauf from ChurchTools) and fills its marks in as suggestions to check. Nothing is
+stored until the admin saves; segments that already have a mark are not touched. No new rights.

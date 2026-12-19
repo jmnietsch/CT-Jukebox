@@ -55,23 +55,16 @@ python find_segments.py --prototype
 python find_segments.py --prototype --only testVideo04
 ```
 
-### Vorschläge in die Erweiterung hochladen
+### Vorschläge in den Editor übernehmen
 
-```powershell
-# ein Gottesdienst
-python find_segments.py testVideo04 --event 1234 --upload
-
-# alle Gottesdienste, für die in der Verwaltung eine Aufnahme eingetragen ist und die noch
-# keine Zeitmarken (oder schon Vorschläge für dieses Video) haben
-python find_segments.py --all --upload
-```
-
-`--upload` schreibt die Vorschläge in die Kategorie „Vorschläge“ der Erweiterung (legt sie
-beim ersten Mal an). Im Editor erscheint dann ein Hinweis, und **„Fehlende Marken
-vorschlagen“** trägt sie zum Prüfen ein; erst „Speichern und veröffentlichen“ macht sie
-sichtbar. Schon markierte Abschnitte bleiben unverändert. `--force` rechnet auch Gottesdienste
-mit Zeitmarken oder vorhandenen Vorschlägen neu. Schlüssel der Erweiterung: `CT_EXTENSION_KEY`
-in `.env` (Standard `lobpreis-jukebox`). Rechte: siehe INSTALL.md.
+Im Editor der Erweiterung (Gottesdienst → „Details bearbeiten“) **„Vorschläge aus Datei
+laden“** klicken und die `…segments.json` dieses Gottesdienstes aus `out\` wählen. Die
+Erweiterung prüft, dass Datei und eingetragene Aufnahme zusammenpassen, und trägt die Marken
+(mit Gain) für alle Abschnitte ohne Zeitmarke als Vorschläge ein; Lieder, die das Skript nicht
+gefunden hat, werden nach den geplanten Zeiten geschätzt. Jeden Vorschlag anhören und „Vorschlag
+passt“ oder korrigieren; erst „Speichern und veröffentlichen“ macht sie sichtbar. Schon
+markierte Abschnitte bleiben unverändert. Die Event-ID für `--event` steht in der Adresse des
+Editors (`…&event=1234`).
 
 Die erste Erkennung dauert je nach PC einige Minuten pro Gottesdienst; danach kommt alles aus
 `.cache/`, und neue Einstellungen (`--glue`, `--dip-db`, `--target-db`) sind sofort ausprobiert.
