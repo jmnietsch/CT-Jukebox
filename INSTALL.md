@@ -69,12 +69,68 @@ with this build too.
 4. Enter missing YouTube recordings per service (link or id; saved at once).
 5. "Katalog veröffentlichen". Then open the jukebox as a normal member.
 
-Rights for the extension (names as in the permission object, see SPIKE_RESULTS.md):
+Rights for the extension (names as shown in ChurchTools' Rechtebaum; verified by Admin on
+the test instance on 2026-12-19 with a normal member account):
 
 | Who | Rights |
 |---|---|
-| Members | `view`; `view custom data` on the category "Katalog" |
+| Members | „view“ (the extension); „Kategorien sehen“ (`view custom category`) and „Daten in Kategorie sehen“ (`view custom data`), each **only on the category „Katalog“** |
 | Jukebox admin | additionally `create custom category`; `view custom category`, `view custom data`, `create custom data`, `edit custom data`, `delete custom data` on all three categories (Katalog, Aufnahmen, Einstellungen); plus ChurchTools' own rights to see the services calendar, its Abläufe, the songs and the Dienst "Musik" |
 
 The categories are created on first use by the admin view, so per-category rights can only
 be set after step 2.
+
+# Phase 2: timing editor and backup (v0.2.x)
+
+Same upload and key rules as Phase 1 (`releases/lobpreis-jukebox-v0.2.0-<hash>.zip`). No new
+rights: the editor uses the jukebox admin's rights above.
+
+## Timing a service
+
+1. In the Verwaltung, click **„Details bearbeiten“** next to a service (or open
+   `/ccm/lobpreis-jukebox/?view=editor&event=<event id>`).
+2. Paste the YouTube recording at the top if it isn't there yet.
+3. Pick a song in the Ablaufplan list, play the video, press **S** (or „Start setzen“) where
+   the song starts and **E** where it ends. Correct with the ±0.5/1/5 s buttons; „Ab Start“
+   and „Vor dem Ende“ play the edges to check them. ↑/↓ moves to the previous/next song,
+   Space plays/pauses, ←/→ jumps 5 s (with Shift 1 s).
+4. Optional per item: **Art** (Lied, Instrumental, Vortragslied, Predigt, Lesung, or „Kein
+   Abschnitt“ to leave it out), **Tags** (comma-separated, e.g. „ostern“) and the
+   **Pegel-Ausgleich**. Under **„Mitwirkende“** untick whoever of the Dienst „Musik“ didn't play
+   this song; the jukebox's person filter then leaves it out for them.
+   **„In der Jukebox ausblenden“** takes a segment out of the jukebox (e.g. sound problems)
+   while keeping its timing and details; untick it to bring it back. Any agenda item except headings can be timed; marking an item the
+   Ablaufplan doesn't recognise makes it a „Lied“, which can be changed.
+5. **Segments that aren't in the Ablauf:** „Abschnitt hinzufügen“ (above the list) adds one,
+   e.g. a spontaneous song. Give it a title or pick a song from the database („Lied
+   verknüpfen“, so songbook and CCLI come along), set the type and mark it as usual. It is
+   placed by its start time.
+   **Several pieces in one agenda item** (medley, song + prayer): select the item and click
+   „Teilen: weiteren Teil anlegen“. The new part starts where the previous one ends; set its
+   end, title or song. The agenda item itself stays the first part.
+   Better where it fits: fix the Ablaufplan itself in ChurchTools („Ablaufplan in ChurchTools
+   öffnen“ at the top opens the Dienstplan filtered to this service in a new tab, the Ablauf is
+   one click from there), then click **„Ablauf neu laden“** in the editor. It picks up the changed items and keeps unsaved marks.
+6. **„Speichern und veröffentlichen“** saves the service and updates its catalog entry, so
+   members see it after reloading the jukebox. If someone else saved the same service in the
+   meantime, the editor says who and when and offers „Trotzdem speichern“.
+
+Only „Lied“ segments appear in the jukebox for now; the other kinds and tags are stored for
+the planned views. Timings whose agenda item was deleted (Ablaufplan edited afterwards) are
+listed under „Zeitmarken ohne Ablaufpunkt“ to re-assign or remove.
+
+## Backup and restore
+
+Verwaltung → **Sicherung**:
+
+- **„Sicherung herunterladen“** saves one JSON file with everything only the jukebox knows:
+  recording, timings, kinds and tags per service, and the settings. The catalog itself is not
+  in it; „Katalog veröffentlichen“ rebuilds it.
+- **Import:** choose the file; the page shows what would change. „Nur fehlende Gottesdienste
+  ergänzen“ never touches existing services; „Gottesdienste aus der Datei überschreiben“ makes
+  the file win for the services it contains (others stay). Then „Import ausführen“ and
+  „Katalog veröffentlichen“.
+- After reinstalling the extension (new key or emptied store): open the Verwaltung once so the
+  categories exist, set the category rights, import, publish.
+
+Event ids are per ChurchTools instance, so a backup only fits the instance it came from.

@@ -1,7 +1,7 @@
 export interface Song {
   agendaItemId: number;
-  /** Segment kind from the catalog ("song", "sermon"); the prototype only had songs. */
-  kind?: "song" | "sermon";
+  /** Segment kind from the catalog (catalog/types.ts SegmentKind); the prototype only had songs. */
+  kind?: "song" | "instrumental" | "presentation" | "sermon" | "reading";
   title: string;
   ccli: string | null;
   date: string;

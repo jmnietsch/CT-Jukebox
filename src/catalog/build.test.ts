@@ -28,9 +28,88 @@ describe('catalogSegments', () => {
 
     it('attaches timings by agenda item id', () => {
         const timing = { startSec: 10, endSec: 200, gainDb: -3 };
-        const result = catalogSegments(agenda, songsById, { '903': timing });
+        const result = catalogSegments(agenda, songsById, { timings: { '903': timing } });
         expect(result.find((segment) => segment.agendaItemId === 903)?.timing).toEqual(timing);
         expect(result.find((segment) => segment.agendaItemId === 901)?.timing).toBeNull();
+    });
+
+    it('applies the admin\'s kinds, exclusions and tags', () => {
+        const withExtra = { items: [...agenda.items, { id: 905, type: 'normal', position: 6, title: 'Nachspiel' }] };
+        const result = catalogSegments(withExtra, songsById, {
+            segments: {
+                '901': { kind: 'presentation', tags: ['taufe'] },
+                '904': { kind: 'none' },
+                '905': { kind: 'instrumental' },
+                '900': { kind: 'song' },
+            },
+        });
+        expect(result.map((segment) => [segment.agendaItemId, segment.kind, segment.position, segment.tags])).toEqual([
+            [901, 'presentation', 1, ['taufe']],
+            [902, 'sermon', 1, []],
+            [903, 'song', 1, []],
+            [905, 'instrumental', 1, []],
+        ]);
+        expect(result[0]).toMatchObject({ title: 'FJ5, 126 - Ich folge dir', book: 'FJ5', number: '126', songId: 47 });
+    });
+
+    it('places hand-added segments: parts after their item, free ones by start time', () => {
+        const t = (startSec: number) => ({ startSec, endSec: startSec + 10, gainDb: 0 });
+        const result = catalogSegments(agenda, songsById, {
+            eventId: 77,
+            timings: { '901': t(100), '903': t(500), '904': t(900), m1: t(130), m2: t(600), m3: t(50) },
+            manual: {
+                m1: { title: '', kind: 'song', songId: 65, parentAgendaItemId: 901 },
+                m2: { title: 'Spontanes Lied', kind: 'song', tags: ['x'] },
+                m3: { title: 'Vorspiel', kind: 'instrumental' },
+                m4: { title: 'Ohne Zeit', kind: 'reading' },
+                bad: { title: 'ignored', kind: 'song' },
+            },
+        });
+        expect(result.map((segment) => [segment.agendaItemId, segment.kind, segment.position])).toEqual([
+            [-77003, 'instrumental', 1],
+            [901, 'song', 1],
+            [-77001, 'song', 2],
+            [902, 'sermon', 1],
+            [903, 'song', 3],
+            [-77002, 'song', 4],
+            [904, 'song', 5],
+            [-77004, 'reading', 1],
+        ]);
+        const part = result.find((segment) => segment.manualKey === 'm1');
+        expect(part).toMatchObject({
+            title: 'FJ4, 130 - Heilig, heilig das Lamm Gottes',
+            songId: 65,
+            ccli: '5561759',
+            book: 'FJ4',
+            parentAgendaItemId: 901,
+        });
+        expect(result.find((segment) => segment.manualKey === 'm2')?.tags).toEqual(['x']);
+    });
+
+    it('leaves hidden segments out of the catalog', () => {
+        const result = catalogSegments(agenda, songsById, {
+            eventId: 1,
+            segments: { '901': { hidden: true } },
+            manual: { m1: { title: 'Extra', kind: 'song', hidden: true }, m2: { title: 'Bleibt', kind: 'song' } },
+        });
+        expect(result.map((segment) => segment.agendaItemId)).toEqual([902, 903, 904, -1002]);
+        expect(result.find((segment) => segment.agendaItemId === 903)?.position).toBe(1);
+    });
+
+    it('gives a segment its own team when the admin deselected people', () => {
+        const team = [
+            { personId: 11, firstName: 'Anna' },
+            { personId: 14, firstName: 'Miriam' },
+        ];
+        const result = catalogSegments(agenda, songsById, {
+            team,
+            segments: { '901': { without: [14] } },
+            manual: { m1: { title: 'Extra', kind: 'song', without: [11, 14] } },
+            eventId: 1,
+        });
+        expect(result.find((segment) => segment.agendaItemId === 901)?.team).toEqual([team[0]]);
+        expect(result.find((segment) => segment.agendaItemId === 903)?.team).toBeUndefined();
+        expect(result.find((segment) => segment.manualKey === 'm1')?.team).toEqual([]);
     });
 
     it('takes the title from the linked song, not the item title', () => {

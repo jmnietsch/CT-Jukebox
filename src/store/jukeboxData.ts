@@ -24,6 +24,47 @@ export async function saveRecording(
     return { valueId, data: entry };
 }
 
+/** Someone else saved this service's recording since it was loaded. */
+export class RecordingConflictError extends Error {
+    readonly current: StoredValue<RecordingEntry>;
+
+    constructor(current: StoredValue<RecordingEntry>) {
+        const who = current.data.updatedBy?.name;
+        const when = current.data.updatedAt ? new Date(current.data.updatedAt).toLocaleString('de-DE') : '';
+        super(
+            `Dieser Gottesdienst wurde inzwischen${who ? ` von ${who}` : ''} geändert${when ? ` (${when})` : ''}. ` +
+                'Neu laden, um die Änderungen zu sehen, oder trotzdem speichern und sie überschreiben.',
+        );
+        this.current = current;
+    }
+}
+
+/**
+ * Optimistic concurrency (PLAN Phase 2): re-reads the entry before writing and refuses when it
+ * changed since `loaded` was read, unless `force` is set. Values have no key, so the
+ * category is listed and searched by event id.
+ */
+export async function saveRecordingChecked(
+    store: KvStore,
+    entry: RecordingEntry,
+    loaded: StoredValue<RecordingEntry> | undefined,
+    force = false,
+): Promise<StoredValue<RecordingEntry>> {
+    const current = (await readRecordings(store)).get(entry.eventId);
+    if (!force && current && current.data.updatedAt !== loaded?.data.updatedAt) {
+        throw new RecordingConflictError(current);
+    }
+    return saveRecording(store, entry, current ?? loaded);
+}
+
+/** Writes one service's catalog value (after saving in the editor), creating it if needed. */
+export async function publishService(store: KvStore, service: CatalogService): Promise<void> {
+    const existing = (await store.list<CatalogService>('catalog')).find(
+        (value) => value.data?.eventId === service.eventId,
+    );
+    await store.save('catalog', service, existing?.valueId);
+}
+
 export interface PublishResult {
     created: number;
     updated: number;

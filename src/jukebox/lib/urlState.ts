@@ -11,7 +11,8 @@ export const DEFAULT_URL_STATE: UrlState = {
 export function parseUrlState(hash: string): UrlState {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const songValue = Number(params.get("song"));
-  const song = Number.isSafeInteger(songValue) && songValue > 0 ? songValue : null;
+  // Hand-added segments have negative ids (catalog/types.ts manualSegmentId).
+  const song = Number.isSafeInteger(songValue) && songValue !== 0 ? songValue : null;
 
   return {
     song,

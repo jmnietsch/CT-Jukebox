@@ -105,7 +105,9 @@ export async function buildCatalog(
         if (agenda) agendas.set(event.id!, agenda);
         else withoutAgenda.push(event);
     });
-    const songsById = await getSongs(api, [...new Set([...agendas.values()].flatMap(linkedSongIds))]);
+    const songsById = await getSongs(api, [
+        ...new Set([...agendas].flatMap(([eventId, agenda]) => linkedSongIds(agenda, recordingFor(eventId)))),
+    ]);
 
     const services = events
         .filter((event) => agendas.has(event.id!))

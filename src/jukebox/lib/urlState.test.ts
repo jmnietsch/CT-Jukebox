@@ -16,7 +16,12 @@ describe("URL state", () => {
   });
 
   it("ignores invalid song IDs and restores default filters", () => {
-    expect(parseUrlState("#song=-2&date=&team=")).toEqual(DEFAULT_URL_STATE);
+    expect(parseUrlState("#song=1.5&date=&team=")).toEqual(DEFAULT_URL_STATE);
+    expect(parseUrlState("#song=0")).toEqual(DEFAULT_URL_STATE);
+  });
+
+  it("accepts the negative ids of hand-added segments", () => {
+    expect(parseUrlState("#song=-146002").song).toBe(-146002);
     expect(serializeUrlState(DEFAULT_URL_STATE)).toBe("");
   });
 });
