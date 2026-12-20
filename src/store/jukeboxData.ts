@@ -97,7 +97,7 @@ export class RecordingConflictError extends Error {
 }
 
 /**
- * Optimistic concurrency (PLAN Phase 2): re-reads the entry before writing and refuses when it
+ * Optimistic concurrency: re-reads the entry before writing and refuses when it
  * changed since `loaded` was read, unless `force` is set. Values have no key, so the
  * category is listed and searched by event id.
  */
