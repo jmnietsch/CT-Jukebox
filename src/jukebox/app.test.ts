@@ -138,8 +138,15 @@ const q = <T extends HTMLElement = HTMLElement>(app: HTMLElement, selector: stri
 };
 const rowTitles = (app: HTMLElement) =>
   [...app.querySelectorAll("#song-list .song-row .song-title")].map((e) => e.textContent);
-const playButton = (app: HTMLElement, rawTitle: string, index = 0) =>
-  app.querySelectorAll<HTMLButtonElement>(`button[aria-label="${rawTitle} abspielen"]`)[index];
+/** Row buttons are named by their visible text; find them by their title. */
+const rowButton = (app: HTMLElement, rawTitle: string, index = 0) =>
+  [...app.querySelectorAll<HTMLButtonElement>("#song-list button.song-main")].filter(
+    (button) => button.querySelector(".song-title")?.textContent === rawTitle,
+  )[index];
+const playButton = (app: HTMLElement, rawTitle: string, index = 0) => {
+  const button = rowButton(app, rawTitle, index);
+  return button && !button.disabled ? button : undefined!;
+};
 const currentTitle = (app: HTMLElement) => q(app, "#current-title").textContent;
 const lastSong = (player: InstanceType<typeof FakeController>) => player.songs[player.songs.length - 1];
 const key = (k: string, target: EventTarget = window) =>
@@ -173,13 +180,16 @@ describe("mountJukebox: rendering", () => {
 
   /**
    * Claim: A song without a time mark is shown but cannot be played.
-   * Checks: its row button is disabled, carries the "noch keine Zeitmarke" label and the
-   * "Keine Zeitmarke" text instead of a duration; a timed song shows its duration instead.
+   * Checks: its row button is disabled, has no aria-label (the visible text names it) and shows
+   * "Keine Zeitmarke" instead of a duration; a timed song shows its duration and a screen-reader
+   * "abspielen" instead.
    */
   it("shows untimed songs as not playable", () => {
     const { app } = mount();
-    const untimed = q<HTMLButtonElement>(app, 'button[aria-label="Ohne Zeitmarke, noch keine Zeitmarke"]');
+    const untimed = rowButton(app, "Ohne Zeitmarke");
     expect(untimed.disabled).toBe(true);
+    expect(untimed.hasAttribute("aria-label")).toBe(false);
+    expect(playButton(app, "Way Maker").querySelector(".sr-only")?.textContent).toBe(" – abspielen");
     expect(untimed.querySelector(".no-timing")?.textContent).toBe("Keine Zeitmarke");
     expect(playButton(app, "Way Maker").querySelector(".song-duration")?.textContent).toBe("04:00");
   });
