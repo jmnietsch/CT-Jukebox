@@ -52,6 +52,46 @@ describe('buildCatalog', () => {
         expect(api.calls).toContainEqual(['/songs', { ids: [47, 65] }]);
     });
 
+    it('takes over older Ablaufpläne and songs from a snapshot and reads recent ones again', async () => {
+        const first = await buildCatalog(fakeApi(), { from: '2026-11-01', until: '2026-12-31', calendarIds: ['2'] }, () => null);
+        expect(Object.keys(first.snapshot.agendas).sort()).toEqual(['2064', '2070']);
+        expect(first.snapshot.agendas['2070']).toBeNull();
+        expect(Object.keys(first.snapshot.songs).sort()).toEqual(['47', '65']);
+
+        // Everything is older than refreshFrom: nothing but the event list and Dienste is asked.
+        const api = fakeApi();
+        const reused = await buildCatalog(
+            api,
+            {
+                from: '2026-11-01',
+                until: '2026-12-31',
+                calendarIds: Promise.resolve(['2']),
+                reuse: { snapshot: first.snapshot, refreshFrom: '2026-12-01' },
+            },
+            () => null,
+        );
+        expect(api.calls.map(([uri]) => uri).filter((uri) => uri !== '/events' && uri !== '/services')).toEqual([]);
+        const stamp = (services: typeof reused.services) => services.map(({ publishedAt: _at, ...rest }) => rest);
+        expect(stamp(reused.services)).toEqual(stamp(first.services));
+        expect(reused.withoutAgenda.map((entry) => entry.id)).toEqual([2070]);
+        expect(reused.snapshot).toEqual(first.snapshot);
+
+        // Services on or after refreshFrom are read again, with their songs.
+        const recent = fakeApi();
+        await buildCatalog(
+            recent,
+            {
+                from: '2026-11-01',
+                until: '2026-12-31',
+                calendarIds: ['2'],
+                reuse: { snapshot: first.snapshot, refreshFrom: '2026-11-20' },
+            },
+            () => null,
+        );
+        const asked = recent.calls.map(([uri]) => uri).filter((uri) => uri.endsWith('/agenda'));
+        expect(asked).toEqual(['/events/2070/agenda']);
+    });
+
     it('adds days across month and year ends', () => {
         expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
         expect(addDays('2026-02-28', 1)).toBe('2026-03-01');

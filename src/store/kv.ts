@@ -56,6 +56,7 @@ export type CategoryShorty = keyof typeof CATEGORIES;
 
 export class KvStore {
     private categories: Map<string, number> | null = null;
+    private categoriesLoading: Promise<Map<string, number>> | null = null;
     private readonly client: KvClient;
     readonly moduleId: number;
 
@@ -76,11 +77,13 @@ export class KvStore {
     }
 
     private async categoryMap(): Promise<Map<string, number>> {
-        if (!this.categories) {
-            const list = await this.client.get<CategoryDto[]>(this.base());
-            this.categories = new Map(list.map((category) => [category.shorty, category.id]));
-        }
-        return this.categories;
+        if (this.categories) return this.categories;
+        // One request also when several categories are read at the same time.
+        this.categoriesLoading ??= this.client
+            .get<CategoryDto[]>(this.base())
+            .then((list) => (this.categories = new Map(list.map((category) => [category.shorty, category.id]))))
+            .finally(() => (this.categoriesLoading = null));
+        return this.categoriesLoading;
     }
 
     /** The category's id, or null if it doesn't exist (and `create` isn't set). */

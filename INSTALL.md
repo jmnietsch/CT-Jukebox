@@ -65,6 +65,9 @@ with this build too.
 2. Open the section "Einstellungen" (at the top), check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
    instance use 2025-01-01, because two prototype services are from 2025.
 3. Enter missing YouTube recordings per service (link or id; saved at once).
+   The table shows the list of the last visit at once and then refreshes it. An ordinary visit
+   reads only the Ablaufpläne of the last 30 days again; "Neu laden" and "Katalog veröffentlichen"
+   read all of them.
 4. "Katalog veröffentlichen". Then open the jukebox as a normal member.
 
 Rights for the extension (names as shown in ChurchTools' Rechtebaum; verified by Admin on

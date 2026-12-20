@@ -228,6 +228,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+    // The page keeps its last service list here; each test starts without one.
+    localStorage.clear();
     downloads.length = 0;
     lastBlob = null;
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
@@ -1122,5 +1124,91 @@ describe('admin page: YouTube recording search', () => {
         await page.settled();
         expect(fetchVideos).not.toHaveBeenCalled();
         expect(page.sectionStatus('YouTube-Kanal')).toBe('Alle Gottesdienste haben schon eine Aufnahme.');
+    });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Cached list of the last visit
+// ---------------------------------------------------------------------------------------------
+
+describe('cached service list', () => {
+    /**
+     * Claim: On the second visit the services of the last visit are shown at once, before ChurchTools has answered, and are replaced when the fresh list is there.
+     * Checks: after a first full load, a second mount shows the same rows synchronously (read-only: the table body is inert) with a "wird aktualisiert" status; after loading the body is no longer inert and the rows are still there.
+     */
+    it('shows the last list immediately and refreshes it', async () => {
+        const first = await mountPage();
+        const ids = first.rowIds();
+        expect(ids.length).toBeGreaterThan(0);
+
+        const app = document.createElement('div');
+        document.body.replaceChildren(app);
+        mountAdmin(app, {
+            api: first.api,
+            kv: first.kv.client,
+            extensionKey: 'lobpreis-jukebox',
+            jukeboxHref: 'index.html',
+            diagnoseHref: 'diagnose.html',
+            editorHref: (eventId) => `editor.html#${eventId}`,
+        });
+        const shown = [...app.querySelectorAll<HTMLAnchorElement>('tbody a[href^="editor.html#"]')].map((a) =>
+            Number(a.getAttribute('href')!.split('#')[1]),
+        );
+        expect(shown).toEqual(ids);
+        expect(app.querySelector('tbody')!.hasAttribute('inert')).toBe(true);
+        expect(text(app.querySelector('.admin-intro > .admin-log'))).toContain('wird aktualisiert');
+
+        const reload = [...app.querySelectorAll('button')].find((b) => text(b) === 'Neu laden')!;
+        await flush();
+        await vi.waitFor(() => {
+            if (reload.disabled) throw new Error('still busy');
+        });
+        expect(app.querySelector('tbody')!.hasAttribute('inert')).toBe(false);
+        expect(
+            [...app.querySelectorAll<HTMLAnchorElement>('tbody a[href^="editor.html#"]')].map((a) =>
+                Number(a.getAttribute('href')!.split('#')[1]),
+            ),
+        ).toEqual(ids);
+    });
+
+    /**
+     * Claim: Publishing and "Neu laden" read every Ablaufplan from ChurchTools again, also those an ordinary visit takes over from the last visit.
+     * Checks: the first visit (nothing cached) asks for N Ablaufpläne; after it, "Katalog veröffentlichen" asks for the same N again, and so does "Neu laden".
+     */
+    it('reads every Ablaufplan again when publishing or reloading', async () => {
+        const page = await mountPage();
+        const agendaCalls = () => page.api.calls.filter((call) => call.uri.endsWith('/agenda')).length;
+        const all = agendaCalls();
+        expect(all).toBeGreaterThan(0);
+
+        page.api.calls.length = 0;
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+        expect(agendaCalls()).toBe(all);
+
+        page.api.calls.length = 0;
+        page.button('Neu laden').click();
+        await page.settled();
+        expect(agendaCalls()).toBe(all);
+    });
+
+    /**
+     * Claim: A list cached for another extension key is not shown.
+     * Checks: after a full load under one key, a mount under another key starts with the loading state, not with rows.
+     */
+    it('does not show a list of another extension key', async () => {
+        const first = await mountPage();
+        const app = document.createElement('div');
+        document.body.replaceChildren(app);
+        mountAdmin(app, {
+            api: first.api,
+            kv: first.kv.client,
+            extensionKey: 'jbox',
+            jukeboxHref: 'index.html',
+            diagnoseHref: 'diagnose.html',
+            editorHref: (eventId) => `editor.html#${eventId}`,
+        });
+        expect(app.querySelectorAll('tbody a[href^="editor.html#"]').length).toBe(0);
+        await flush();
     });
 });

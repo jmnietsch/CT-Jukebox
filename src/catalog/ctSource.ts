@@ -25,8 +25,21 @@ export interface SourceOptions {
     /** Last day, inclusive. ChurchTools' `to` is exclusive, so one day is added. */
     until: string;
     /** Calendar ids of the services ("Gottesdienst", presumably 2; check on the instance). */
-    calendarIds: string[];
+    calendarIds: string[] | Promise<string[]>;
     settings?: CatalogSettings;
+    /**
+     * Ablaufpläne and songs read on an earlier visit. Services before `refreshFrom` that are
+     * in the snapshot are not asked for again; newer ones and unknown ones always are.
+     * Leave it out to read everything (publishing, "Neu laden").
+     */
+    reuse?: { snapshot: SourceSnapshot; refreshFrom: string };
+}
+
+/** What ChurchTools answered, by id, so a later visit need not ask again (see SourceOptions.reuse). */
+export interface SourceSnapshot {
+    /** Event id -> Ablaufplan, or null for an event without one. */
+    agendas: Record<string, CtAgendaLike | null>;
+    songs: Record<string, CtSongLike>;
 }
 
 export function addDays(date: string, days: number): string {
@@ -66,17 +79,27 @@ async function readEventWindow(api: CtApi, from: string, to: string, out: Map<nu
 }
 
 /**
- * Services in the date range and calendars. The range is read in windows of 60 days; a window
- * that comes back full is split further (see readEventWindow).
+ * Services in the date range and calendars. The range is read in windows of 60 days, all at
+ * once; a window that comes back full is split further (see readEventWindow).
  */
 export async function listServices(api: CtApi, options: SourceOptions): Promise<CtEventLike[]> {
     const end = addDays(options.until, 1);
-    const byId = new Map<number, CtEventLike>();
+    const windows: Array<{ from: string; to: string }> = [];
     for (let from = options.from; from < end; from = addDays(from, 60)) {
-        const to = addDays(from, 60) < end ? addDays(from, 60) : end;
-        await readEventWindow(api, from, to, byId);
+        windows.push({ from, to: addDays(from, 60) < end ? addDays(from, 60) : end });
     }
-    const calendars = new Set(options.calendarIds);
+    const [perWindow, calendarIds] = await Promise.all([
+        mapLimit(windows, 6, async ({ from, to }) => {
+            const found = new Map<number, CtEventLike>();
+            await readEventWindow(api, from, to, found);
+            return found;
+        }),
+        options.calendarIds,
+    ]);
+    // Merged in window order, so the result does not depend on which answer came first.
+    const byId = new Map<number, CtEventLike>();
+    for (const found of perWindow) for (const [id, event] of found) byId.set(id, event);
+    const calendars = new Set(calendarIds);
     return [...byId.values()].filter(
         (event) => !event.isCanceled && event.calendar && calendars.has(event.calendar.domainIdentifier),
     );
@@ -114,28 +137,79 @@ export interface BuildResult {
     services: CatalogService[];
     /** Events without an Ablaufplan, so the admin sees why they're missing. */
     withoutAgenda: CtEventLike[];
+    /** For the next visit, see SourceOptions.reuse. */
+    snapshot: SourceSnapshot;
 }
 
-export async function buildCatalog(
-    api: CtApi,
-    options: SourceOptions,
-    recordingFor: (eventId: number) => RecordingEntry | null,
-): Promise<BuildResult> {
-    const base = options.settings ?? DEFAULT_SETTINGS;
-    const settings = { ...base, musicServiceIds: await musicServiceIds(api, base.musicServiceNames) };
-    const events = await listServices(api, options);
+/** Ablaufpläne asked for at once. Browsers queue what the connection cannot carry. */
+const AGENDA_REQUESTS = 12;
 
+/** Events and their Ablaufpläne, before the recordings are merged in (see assembleCatalog). */
+export interface CatalogSource {
+    events: CtEventLike[];
+    agendas: Map<number, CtAgendaLike>;
+    withoutAgenda: CtEventLike[];
+    settings: CatalogSettings;
+    /** Songs taken over from an earlier visit. */
+    knownSongs: Map<number, CtSongLike>;
+    /** Events whose Ablaufplan was read from ChurchTools just now. */
+    fresh: Set<number>;
+}
+
+/**
+ * Reads the services and their Ablaufpläne. Needs no recordings, so it can run while the
+ * extension's store is still being read.
+ */
+export async function readSource(api: CtApi, options: SourceOptions): Promise<CatalogSource> {
+    const base = options.settings ?? DEFAULT_SETTINGS;
+    const [musicIds, events] = await Promise.all([
+        musicServiceIds(api, base.musicServiceNames),
+        listServices(api, options),
+    ]);
+    const reuse = options.reuse;
+    const reusable = (event: CtEventLike): boolean =>
+        reuse !== undefined &&
+        (event.startDate ?? '').slice(0, 10) !== '' &&
+        (event.startDate ?? '').slice(0, 10) < reuse.refreshFrom &&
+        Object.prototype.hasOwnProperty.call(reuse.snapshot.agendas, String(event.id));
+
+    const fresh = new Set<number>();
+    const fetched = await mapLimit(events, AGENDA_REQUESTS, (event) => {
+        if (reusable(event)) return Promise.resolve(reuse!.snapshot.agendas[String(event.id)]);
+        fresh.add(event.id!);
+        return getAgenda(api, event.id!);
+    });
     const agendas = new Map<number, CtAgendaLike>();
     const withoutAgenda: CtEventLike[] = [];
-    const fetched = await mapLimit(events, 6, (event) => getAgenda(api, event.id!));
     events.forEach((event, index) => {
         const agenda = fetched[index];
         if (agenda) agendas.set(event.id!, agenda);
         else withoutAgenda.push(event);
     });
-    const songsById = await getSongs(api, [
-        ...new Set([...agendas].flatMap(([eventId, agenda]) => linkedSongIds(agenda, recordingFor(eventId)))),
-    ]);
+    const knownSongs = new Map<number, CtSongLike>(
+        Object.entries(reuse?.snapshot.songs ?? {}).map(([id, song]) => [Number(id), song]),
+    );
+    return { events, agendas, withoutAgenda, settings: { ...base, musicServiceIds: musicIds }, knownSongs, fresh };
+}
+
+/** Merges the recordings into what readSource read, and reads the songs that are still unknown. */
+export async function assembleCatalog(
+    api: CtApi,
+    source: CatalogSource,
+    recordingFor: (eventId: number) => RecordingEntry | null,
+): Promise<BuildResult> {
+    const { events, agendas, withoutAgenda, settings } = source;
+    const linked = new Set<number>();
+    const wanted = new Set<number>();
+    for (const [eventId, agenda] of agendas) {
+        for (const id of linkedSongIds(agenda, recordingFor(eventId))) {
+            linked.add(id);
+            // Songs of freshly read Ablaufpläne are read again too; older ones only if unknown.
+            if (source.fresh.has(eventId) || !source.knownSongs.has(id)) wanted.add(id);
+        }
+    }
+    const songsById = new Map(source.knownSongs);
+    for (const [id, song] of await getSongs(api, [...wanted])) songsById.set(id, song);
 
     const services = events
         .filter((event) => agendas.has(event.id!))
@@ -148,7 +222,21 @@ export async function buildCatalog(
                 settings,
             }),
         );
-    return { services, withoutAgenda };
+    const snapshot: SourceSnapshot = { agendas: {}, songs: {} };
+    for (const event of events) snapshot.agendas[String(event.id)] = agendas.get(event.id!) ?? null;
+    for (const id of linked) {
+        const song = songsById.get(id);
+        if (song) snapshot.songs[String(id)] = song;
+    }
+    return { services, withoutAgenda, snapshot };
+}
+
+export async function buildCatalog(
+    api: CtApi,
+    options: SourceOptions,
+    recordingFor: (eventId: number) => RecordingEntry | null,
+): Promise<BuildResult> {
+    return assembleCatalog(api, await readSource(api, options), recordingFor);
 }
 
 /** Ids of the calendars with these names (D2: "Gottesdienst"). */
