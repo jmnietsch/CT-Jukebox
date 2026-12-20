@@ -652,10 +652,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             return;
         }
         input.removeAttribute('aria-invalid');
-        const existing = recordings.get(service.eventId);
-        if ((existing?.data.youtubeVideoId ?? null) === videoId) return;
+        if ((recordings.get(service.eventId)?.data.youtubeVideoId ?? null) === videoId) return;
         state.textContent = t('Speichert …');
         try {
+            // Time marks may have been saved in the editor (another tab, another admin) since
+            // this page loaded: change the video on the entry as it is stored now.
+            recordings = await readRecordings(requireStore());
+            const existing = recordings.get(service.eventId);
             const entry: RecordingEntry = {
                 version: 1,
                 eventId: service.eventId,
@@ -810,6 +813,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     acceptAllButton.addEventListener('click', () =>
         void runYouTube(t('Übernehmen'), async () => {
             let saved = 0;
+            // As in saveVideo: work on what is stored now, not on the copy from page load.
+            recordings = await readRecordings(requireStore());
             for (const suggestion of suggestions.values()) {
                 if (suggestion.confidence !== 'high') continue;
                 const existing = recordings.get(suggestion.eventId);

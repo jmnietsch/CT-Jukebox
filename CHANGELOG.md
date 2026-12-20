@@ -10,6 +10,9 @@ First production release.
 - Accessibility: song buttons are named by their visible text (voice control works), muted
   text in the light theme meets 4.5:1. axe reports no violations on desktop and phone sizes,
   light and dark.
+- Fix: entering a recording or accepting suggestions in the Verwaltung no longer overwrites
+  time marks saved in the editor after the Verwaltung was opened.
+- Vite 8.4.4 (development server advisory GHSA-p4f5-76q4-ffq7; the zip is not affected).
 
 ## 0.x (development)
 

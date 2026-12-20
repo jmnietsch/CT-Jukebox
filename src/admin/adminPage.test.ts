@@ -618,6 +618,45 @@ describe('admin page: entering a recording', () => {
         expect(text(page.row(NONE).querySelector('.state'))).toBe('Fehler: HTTP 403');
         expect(storedRecordings(kv)).toEqual(before);
     });
+
+    /**
+     * Claim: Entering a recording for a service whose entry was created elsewhere (editor in another tab) after this page loaded changes that entry instead of adding a second, empty one.
+     * Checks: after another store client saves time marks for 2075, pasting a link in the 2075 row leaves exactly one KV recording for 2075, with the pasted video id and the time marks 901 and 903 saved elsewhere.
+     */
+    it('keeps time marks saved elsewhere for a service that had no entry at load', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        const editor = await KvStore.open(kv.client, 'lobpreis-jukebox');
+        await saveRecording(editor, recording(NONE, 'ccccccccccc', { 901: timing(10), 903: timing(300) }));
+
+        change(page.row(NONE).querySelector<HTMLInputElement>('.admin-video input')!, 'https://youtu.be/dQw4w9WgXcQ');
+        await flush();
+
+        const stored = storedRecordings(kv).filter((r) => r.eventId === NONE);
+        expect(stored).toHaveLength(1);
+        expect(stored[0].youtubeVideoId).toBe('dQw4w9WgXcQ');
+        expect(stored[0].timings).toEqual({ 901: timing(10), 903: timing(300) });
+    });
+
+    /**
+     * Claim: Changing the recording of a service keeps time marks that were saved elsewhere after this page loaded.
+     * Checks: after another store client adds time mark 903 to the 2070 entry, pasting another link in the 2070 row stores the new video id together with both time marks 901 and 903.
+     */
+    it('keeps time marks saved elsewhere when the recording is changed', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        const editor = await KvStore.open(kv.client, 'lobpreis-jukebox');
+        const existing = (await readRecordings(editor)).get(OPEN)!;
+        await saveRecording(editor, { ...openRecording, timings: { ...openRecording.timings, 903: timing(300) } }, existing);
+
+        change(page.row(OPEN).querySelector<HTMLInputElement>('.admin-video input')!, 'dQw4w9WgXcQ');
+        await flush();
+
+        const stored = storedRecordings(kv).filter((r) => r.eventId === OPEN);
+        expect(stored).toHaveLength(1);
+        expect(stored[0].youtubeVideoId).toBe('dQw4w9WgXcQ');
+        expect(stored[0].timings).toEqual({ 901: timing(10), 903: timing(300) });
+    });
 });
 
 describe('admin page: filters', () => {
@@ -1104,6 +1143,36 @@ describe('admin page: YouTube recording search', () => {
         ]);
         expect(page.youtubeStatus()).toMatch(/^1 Aufnahmen übernommen\./);
         expect(page.button('Alle sicheren Vorschläge übernehmen').hidden).toBe(true);
+    });
+
+    /**
+     * Claim: "Alle sicheren Vorschläge übernehmen" works on the entries as they are stored now: time marks saved elsewhere after this page loaded stay, and a service that got a recording elsewhere keeps it.
+     * Checks: with sure suggestions for 2075 and 2070, after another store client saves time marks without a video for 2075 and a video for 2070, accepting all leaves one KV recording per service; 2075 has the suggested video and the time mark 901, 2070 keeps the video entered elsewhere.
+     */
+    it('accepting all keeps what was saved elsewhere since the page loaded', async () => {
+        const kv = fakeKv();
+        kv.seed('settings', ytSettings);
+        kv.seed('recordings', doneRecording);
+        fetchVideos.mockResolvedValue([
+            video({ videoId: 'sure1111111', actualStartTime: '2026-11-29T09:01:00Z' }),
+            video({ videoId: 'sure2222222', actualStartTime: '2026-11-22T09:01:00Z', publishedAt: '2026-11-22T08:50:00Z' }),
+        ]);
+        const page = await mountPage(kv);
+        await vi.waitFor(() => expect(page.youtubeStatus()).toContain('(2 sicher)'));
+        const editor = await KvStore.open(kv.client, 'lobpreis-jukebox');
+        await saveRecording(editor, recording(NONE, null, { 901: timing(10) }));
+        await saveRecording(editor, recording(OPEN, 'eeeeeeeeeee', {}));
+
+        page.button('Alle sicheren Vorschläge übernehmen').click();
+        await page.settled();
+
+        const stored = storedRecordings(kv);
+        expect(stored.map((r) => [r.eventId, r.youtubeVideoId])).toEqual([
+            [DONE, 'aaaaaaaaaaa'],
+            [OPEN, 'eeeeeeeeeee'],
+            [NONE, 'sure1111111'],
+        ]);
+        expect(stored.find((r) => r.eventId === NONE)?.timings).toEqual({ 901: timing(10) });
     });
 
     /**
