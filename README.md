@@ -5,9 +5,10 @@ YouTube service recordings, using the official embedded YouTube player. Nothing 
 or re-hosted. It runs at `/ccm/jukebox/` on a ChurchTools instance, with the
 visitor's own ChurchTools session.
 
-**Current state: Phase 2, timing editor and backup in the Verwaltung.**
-Pages: the jukebox (default), `?view=admin` to build and publish the catalog, and
-`?view=diagnose` for the Phase-0 diagnostics. Install steps are in [INSTALL.md](INSTALL.md).
+**Version 1.0.** Pages: the jukebox (default), `?view=admin` (Verwaltung: settings, recordings,
+publishing, backup), `?view=editor&event=<id>` (timing editor) and `?view=diagnose`
+(diagnostics). Install, rights, updates and backups: [INSTALL.md](INSTALL.md). Day-to-day work
+for editors (German): [docs/anleitung-redaktion.md](docs/anleitung-redaktion.md).
 
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
 (commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
