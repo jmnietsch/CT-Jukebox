@@ -91,7 +91,8 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
     main.dataset.focusKey = `play-${song.agendaItemId}`;
     main.disabled = !playable;
     if (isCurrent) main.setAttribute("aria-current", "true");
-    main.setAttribute("aria-label", playable ? t("{title} abspielen", { title: song.title }) : t("{title}, noch keine Zeitmarke", { title: song.title }));
+    // No aria-label: the visible text (title, date, team, duration) is the accessible name, so
+    // voice control ("click <title>") works; the action is added for screen readers only.
 
     const text = document.createElement("span");
     text.className = "song-text";
@@ -107,6 +108,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
     main.append(text);
     if (playable) {
       main.append(textElement("span", formatDuration(song.endSec - song.startSec), "song-duration"));
+      main.append(textElement("span", ` – ${t("abspielen")}`, "sr-only"));
       main.addEventListener("click", () => handlers.onPlay(song));
     } else {
       main.append(textElement("span", t("Keine Zeitmarke"), "no-timing"));
