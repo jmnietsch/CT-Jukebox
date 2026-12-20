@@ -6,7 +6,10 @@ import { CATALOG_VERSION, type CatalogService } from '../catalog/types';
  * once while ChurchTools is asked again. It is only a picture of the last visit: the page
  * always rebuilds and replaces it. With it comes the snapshot of the Ablaufpläne and songs
  * ChurchTools answered, so older services need not be asked for on every visit.
- * Only people who may read the Ablaufpläne get this page, and it stays in their browser.
+ *
+ * It holds Ablaufpläne, so it must not outlive the visit: it is kept in sessionStorage (gone
+ * when the tab or the browser is closed) under the logged-in person's id (someone else who
+ * logs in on the same tab never gets it).
  */
 export interface PreviewCache {
     /** ISO time of the build. */
@@ -24,22 +27,39 @@ const CACHE_VERSION = 2;
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-function cacheKey(extensionKey: string): string {
-    return `${extensionKey}:admin-preview`;
+/** Whose cache: the extension (several can run on one instance) and the logged-in person. */
+export function previewCacheScope(extensionKey: string, personId: number | undefined): string {
+    return `${extensionKey}:u${personId ?? 0}`;
+}
+
+function cacheKey(scope: string): string {
+    return `${scope}:admin-preview`;
+}
+
+/**
+ * Versions before 1.0 kept the list in localStorage, where it stayed after logout. Removes
+ * that copy.
+ */
+export function dropLegacyPreviewCache(extensionKey: string): void {
+    try {
+        globalThis.localStorage?.removeItem(`${extensionKey}:admin-preview`);
+    } catch {
+        // Storage blocked: then there is no old copy either.
+    }
 }
 
 function browserStorage(): Storage | null {
     try {
-        return globalThis.localStorage ?? null;
+        return globalThis.sessionStorage ?? null;
     } catch {
         // Storage can be blocked (private mode, embedded page).
         return null;
     }
 }
 
-export function readPreviewCache(extensionKey: string, storage: Storage | null = browserStorage()): PreviewCache | null {
+export function readPreviewCache(scope: string, storage: Storage | null = browserStorage()): PreviewCache | null {
     try {
-        const raw = storage?.getItem(cacheKey(extensionKey));
+        const raw = storage?.getItem(cacheKey(scope));
         if (!raw) return null;
         const parsed = JSON.parse(raw) as Partial<PreviewCache> & { version?: number; catalogVersion?: number };
         if (parsed.version !== CACHE_VERSION || parsed.catalogVersion !== CATALOG_VERSION) return null;
@@ -76,10 +96,10 @@ export function readPreviewCache(extensionKey: string, storage: Storage | null =
 }
 
 /** Best effort: a full or blocked storage only means the next visit starts empty. */
-export function writePreviewCache(extensionKey: string, cache: PreviewCache, storage: Storage | null = browserStorage()): void {
+export function writePreviewCache(scope: string, cache: PreviewCache, storage: Storage | null = browserStorage()): void {
     const write = (value: PreviewCache): void =>
         storage?.setItem(
-            cacheKey(extensionKey),
+            cacheKey(scope),
             JSON.stringify({ version: CACHE_VERSION, catalogVersion: CATALOG_VERSION, ...value }),
         );
     try {
@@ -91,7 +111,7 @@ export function writePreviewCache(extensionKey: string, cache: PreviewCache, sto
             write(list);
         } catch {
             try {
-                storage?.removeItem(cacheKey(extensionKey));
+                storage?.removeItem(cacheKey(scope));
             } catch {
                 // Nothing else to do.
             }

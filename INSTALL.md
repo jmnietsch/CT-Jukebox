@@ -60,7 +60,9 @@ In the Verwaltung:
 
 1. **Einstellungen:** the calendar(s) whose events are services (comma-separated names), the
    first service date to include, the Dienst whose people are the band („Dienst Musik“) and the
-   one for sermons („Dienst Predigt“), the main focus. „Einstellungen speichern“.
+   one for sermons („Dienst Predigt“), the main focus, and the church's time zone („Zeitzone der
+   Gemeinde“, a name like `Europe/Berlin` or `America/Chicago`; it decides the date a service
+   is listed under and is pre-filled with your browser's zone). „Einstellungen speichern“.
 2. **YouTube-Kanal** (optional, recommended): the channel (`@handle`, channel id or link) and a
    YouTube Data API key. With it, the Verwaltung suggests each service's recording, and the
    editor can read video titles and the live stream's start. Creating the key:

@@ -157,6 +157,7 @@ async function start(): Promise<void> {
             diagnoseHref: viewHref('diagnose'),
             editorHref: (eventId) => viewHref('editor', { event: String(eventId) }),
             ctBase: apiBase,
+            personId: me.id,
         });
         return;
     }

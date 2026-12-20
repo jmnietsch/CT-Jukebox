@@ -1,3 +1,4 @@
+import { browserTimeZone } from '../catalog/build';
 import type { ChannelVideo } from './dataApi';
 
 /**
@@ -34,9 +35,7 @@ export interface MatchOptions {
     minimumDurationMin?: number;
 }
 
-const TIME_ZONE = 'Europe/Berlin';
-
-export function localDate(iso: string, timeZone = TIME_ZONE): string {
+export function localDate(iso: string, timeZone: string = browserTimeZone()): string {
     return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
         new Date(iso),
     );
@@ -87,7 +86,7 @@ export function suggestRecordings(
     taken: Set<string> = new Set(),
     options: MatchOptions = {},
 ): Map<number, RecordingSuggestion> {
-    const zone = options.timeZone ?? TIME_ZONE;
+    const zone = options.timeZone ?? browserTimeZone();
     const candidates = videos.filter((video) => isCandidate(video, options.minimumDurationMin) && !taken.has(video.videoId));
 
     interface Pair {

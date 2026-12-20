@@ -101,7 +101,7 @@ export interface CatalogSegment {
 export interface CatalogService {
     version: typeof CATALOG_VERSION;
     eventId: number;
-    /** Local date (Europe/Berlin), YYYY-MM-DD. */
+    /** Local date in the church's time zone (Einstellungen), YYYY-MM-DD. */
     date: string;
     /** ISO start time as ChurchTools returns it. */
     startDate: string;

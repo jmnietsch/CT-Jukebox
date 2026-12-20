@@ -36,6 +36,17 @@ describe('backup', () => {
         expect(odd.settings).toEqual(settings);
     });
 
+    /**
+     * Claim: The church's time zone travels with the settings in a backup; a name that is no time zone is dropped.
+     * Checks: a backup with timeZone "America/Chicago" parses to settings with that zone, and one with "Mars/Olympus" parses to the settings without a zone.
+     */
+    it('keeps the time zone of the settings', () => {
+        const backup = buildBackup({ ...settings, timeZone: 'America/Chicago' }, [entry(1)], { host: 'example.church.tools', extensionKey: 'jukebox' });
+        expect(parseBackup(JSON.parse(JSON.stringify(backup))).settings?.timeZone).toBe('America/Chicago');
+        const odd = parseBackup({ ...JSON.parse(JSON.stringify(backup)), settings: { ...settings, timeZone: 'Mars/Olympus' } });
+        expect(odd.settings).toEqual(settings);
+    });
+
     it('rejects foreign and broken files with a message', () => {
         expect(() => parseBackup({ foo: 1 })).toThrow(/keine Sicherung/);
         const base = buildBackup(null, [entry(1)], { host: '', extensionKey: '' });
