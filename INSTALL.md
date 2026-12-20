@@ -2,7 +2,7 @@
 
 This guide covers a production installation: upload, rights, first setup, updates and
 backups. How to time services day to day is in the German editor guide
-[docs/anleitung-redaktion.md](docs/anleitung-redaktion.md). Menu names below are those of a
+[docs/anleitung-bearbeiter.md](docs/anleitung-bearbeiter.md). Menu names below are those of a
 German ChurchTools; an English one words them differently.
 
 > ChurchTools extensions are a prototype feature. ChurchTools may change the extension API or
@@ -75,7 +75,7 @@ In the Verwaltung:
 3. **Recordings:** take the suggestions („Übernehmen“, or „Alle sicheren Vorschläge
    übernehmen“), or paste a YouTube link per service.
 4. **Time the songs** of at least one service in the editor („Bearbeiten“), see the
-   [editor guide](docs/anleitung-redaktion.md).
+   [editor guide](docs/anleitung-bearbeiter.md).
 5. **„Katalog veröffentlichen“.** Listeners see what is published, nothing else. Saving a
    service in the editor publishes that service on its own.
 

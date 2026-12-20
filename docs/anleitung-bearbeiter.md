@@ -1,4 +1,4 @@
-# Jukebox: Anleitung für die Redaktion
+# Jukebox: Anleitung für Bearbeiter
 
 Für alle, die in der Jukebox Gottesdienste pflegen: Aufnahme eintragen, Lieder (oder Predigten)
 markieren, veröffentlichen. Installation und Rechte stehen in [INSTALL.md](../INSTALL.md).
