@@ -119,7 +119,7 @@ async function start(): Promise<void> {
 
     const me = await api.get<Whoami>('/whoami');
     if (!me || me.id === -1) {
-        message(`Bitte in ChurchTools anmelden, um ${appName()} zu nutzen.`);
+        message(`Bitte in ChurchTools anmelden, um „${appName()}“ zu nutzen.`);
         return;
     }
 
