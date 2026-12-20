@@ -20,9 +20,7 @@ import {
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import { DEFAULT_JUKEBOX_SETTINGS, readSettings, saveSettings, type JukeboxSettings } from '../store/settings';
 import { formatDate } from '../jukebox/ui/format';
-import { parseTimings } from '../jukebox/data/timings';
 import { initThemeToggle } from '../jukebox/ui/theme';
-import { planPrototypeImport, type SeedMap } from './importPrototype';
 import { parseYouTubeId } from './youtubeId';
 import { fetchChannelVideos, parseChannel } from '../youtube/dataApi';
 import {
@@ -51,8 +49,8 @@ function today(): string {
 
 /**
  * Admin view (D1): reads services, Ablaufpläne and the Dienst "Musik" with the admin's own
- * session, lets them enter the recording per service (D5), imports the prototype's timings
- * once, and publishes the catalog that listeners read.
+ * session, lets them enter the recording per service (D5), and publishes the catalog that
+ * listeners read.
  */
 export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const themeButton = el('button', { class: 'button button-header button-icon', type: 'button' });
@@ -81,12 +79,6 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const saveSettingsButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Einstellungen speichern');
     const settingsStatus = el('p', { class: 'admin-log', role: 'status' });
     const reloadButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Neu laden');
-    const importButton = el(
-        'button',
-        { type: 'button', class: 'button button-secondary' },
-        'Zeitmarken aus dem Prototyp importieren',
-    );
-    const advancedStatus = el('p', { class: 'admin-log', role: 'status' });
     const publishButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Katalog veröffentlichen');
     const exportButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Sicherung herunterladen');
     const importFile = el('input', { type: 'file', accept: 'application/json,.json', class: 'field-control', id: 'backup-file' });
@@ -185,14 +177,6 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 el('div', { class: 'admin-publish' }, publishState, el('div', { class: 'admin-actions' }, publishButton, reloadButton)),
                 status,
             ),
-            el(
-                'section',
-                { class: 'card' },
-                el('div', { class: 'admin-table-head' }, el('h2', {}, 'Gottesdienste'), summary),
-                filterBar,
-                el('div', { class: 'admin-suggestions' }, youtubeStatus, acceptAllButton),
-                table,
-            ),
             section(
                 'Einstellungen',
                 hint('Welche Gottesdienste in den Katalog kommen.'),
@@ -204,6 +188,20 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     saveSettingsButton,
                 ),
                 settingsStatus,
+                el(
+                    'div',
+                    { class: 'admin-tool' },
+                    el('a', { href: options.diagnoseHref }, 'Diagnose'),
+                    hint('Prüft YouTube-Einbettung, Sitzung und Datenspeicher in ChurchTools.'),
+                ),
+            ),
+            el(
+                'section',
+                { class: 'card' },
+                el('div', { class: 'admin-table-head' }, el('h2', {}, 'Gottesdienste'), summary),
+                filterBar,
+                el('div', { class: 'admin-suggestions' }, youtubeStatus, acceptAllButton),
+                table,
             ),
             youtubeSection,
             section(
@@ -222,22 +220,6 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 ),
                 backupStatus,
             ),
-            section(
-                'Erweitert',
-                el(
-                    'div',
-                    { class: 'admin-tool' },
-                    importButton,
-                    hint('Einmalig: übernimmt die Handzeiten der alten Jukebox, vorhandene Zeitmarken bleiben.'),
-                ),
-                advancedStatus,
-                el(
-                    'div',
-                    { class: 'admin-tool' },
-                    el('a', { href: options.diagnoseHref }, 'Diagnose'),
-                    hint('Prüft YouTube-Einbettung, Sitzung und Datenspeicher in ChurchTools.'),
-                ),
-            ),
         ),
     );
 
@@ -248,7 +230,6 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const buttons = [
         saveSettingsButton,
         reloadButton,
-        importButton,
         publishButton,
         exportButton,
         importApply,
@@ -684,32 +665,6 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }),
     );
 
-    importButton.addEventListener('click', () =>
-        void run('Import', async () => {
-            const [{ default: timingsJson }, { default: seedMap }] = await Promise.all([
-                import('../../data/import/timings.prototype.json'),
-                import('../../data/import/seed-map.json'),
-            ]);
-            const plan = planPrototypeImport(
-                parseTimings(timingsJson),
-                seedMap as SeedMap,
-                preview,
-                new Map([...recordings].map(([eventId, value]) => [eventId, value.data])),
-            );
-            for (const entry of plan.entries.values()) {
-                recordings.set(entry.eventId, await saveRecording(requireStore(), entry, recordings.get(entry.eventId)));
-            }
-            preview = await build();
-            await refreshPublishState();
-            renderRows();
-            return (
-                `${plan.imported} Zeitmarken importiert in ${plan.entries.size} Gottesdienste` +
-                (plan.kept ? `, ${plan.kept} vorhandene behalten` : '') +
-                (plan.notFound.length ? `, ${plan.notFound.length} nicht gefunden (anderer Zeitraum oder Ablauf geändert)` : '') +
-                '. Noch nicht veröffentlicht.'
-            );
-        }, advancedStatus),
-    );
 
     publishButton.addEventListener('click', () =>
         void run('Veröffentlichen', async () => {

@@ -500,7 +500,7 @@ describe('admin page: publishing', () => {
 
     /**
      * Claim: While an action runs, all action buttons are disabled so it cannot be started twice.
-     * Checks: right after clicking publish all nine action buttons (publish, reload, settings, prototype import, backup download, backup "Import ausführen", YouTube save, search, "Alle sicheren Vorschläge übernehmen"; of these "Import ausführen" and "Alle sicheren Vorschläge übernehmen" are hidden at that moment, which is asserted too) are disabled; after it finishes they are enabled again.
+     * Checks: right after clicking publish all eight action buttons (publish, reload, settings, backup download, backup "Import ausführen", YouTube save, search, "Alle sicheren Vorschläge übernehmen"; of these "Import ausführen" and "Alle sicheren Vorschläge übernehmen" are hidden at that moment, which is asserted too) are disabled; after it finishes they are enabled again.
      */
     it('disables the action buttons while publishing', async () => {
         const page = await mountPage();
@@ -508,7 +508,6 @@ describe('admin page: publishing', () => {
             'Katalog veröffentlichen',
             'Neu laden',
             'Einstellungen speichern',
-            'Zeitmarken aus dem Prototyp importieren',
             'Sicherung herunterladen',
             'Import ausführen',
             'Speichern',
