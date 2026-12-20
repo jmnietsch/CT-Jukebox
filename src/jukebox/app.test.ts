@@ -812,3 +812,24 @@ describe("mountJukebox: name and main focus", () => {
     expect(q(app, ".empty-catalog h2").textContent).toBe("Noch keine Predigten");
   });
 });
+
+describe("mountJukebox: English", () => {
+  /**
+   * Claim: With English chosen at start, the listener page is in English.
+   * Checks: list heading, search placeholder, previous button label and the date format.
+   */
+  it("renders in English", async () => {
+    const { setLanguage } = await import("../i18n/i18n");
+    const { focusWords } = await import("./lib/focus");
+    setLanguage("en");
+    try {
+      const { app } = mount({ words: focusWords("songs") });
+      expect(q(app, "#list-heading").textContent).toBe("All Songs");
+      expect(q<HTMLInputElement>(app, "#song-search").placeholder).toBe("Search song or team");
+      expect(q(app, "#previous-button").getAttribute("aria-label")).toBe("Previous song");
+      expect(q(app, "#current-meta").textContent).toContain("Service 15 November 2026");
+    } finally {
+      setLanguage("de");
+    }
+  });
+});

@@ -1,6 +1,7 @@
 import { MANUAL_KEY, type ManualSegment, type RecordingEntry, type SegmentKind, type SegmentOverride, type SegmentTiming } from '../catalog/types';
 import { normalizeGainDb } from '../jukebox/lib/gain';
 import type { TimingDraft } from '../jukebox/editor/timings';
+import { t } from '../i18n/i18n';
 
 /*
  * The timing editor's state, kept apart from the DOM so it can be tested: drafts per agenda
@@ -44,7 +45,7 @@ export function nextManualKey(keys: Iterable<string>): string {
         const match = MANUAL_KEY.exec(key);
         if (match) max = Math.max(max, Number(match[1]));
     }
-    if (max >= 999) throw new Error('Höchstens 999 eigene Abschnitte pro Gottesdienst.');
+    if (max >= 999) throw new Error(t('Höchstens 999 eigene Abschnitte pro Gottesdienst.'));
     return `m${max + 1}`;
 }
 
@@ -106,11 +107,11 @@ export function draftProblems(drafts: ReadonlyMap<string, TimingDraft>, titleOf:
     for (const [id, draft] of drafts) {
         if (draft.startSec === null && draft.endSec === null) continue;
         if (draft.startSec === null || draft.endSec === null) {
-            problems.push(`„${titleOf(id)}“: ${draft.startSec === null ? 'Start' : 'Ende'} fehlt.`);
+            problems.push(draft.startSec === null ? t('„{title}“: Start fehlt.', { title: titleOf(id) }) : t('„{title}“: Ende fehlt.', { title: titleOf(id) }));
         } else if (!(draft.endSec > draft.startSec) || draft.startSec < 0) {
-            problems.push(`„${titleOf(id)}“: das Ende liegt nicht nach dem Start.`);
+            problems.push(t('„{title}“: das Ende liegt nicht nach dem Start.', { title: titleOf(id) }));
         } else if (!draft.youtubeVideoId) {
-            problems.push(`„${titleOf(id)}“: kein Video.`);
+            problems.push(t('„{title}“: kein Video.', { title: titleOf(id) }));
         }
     }
     return problems;

@@ -3,8 +3,9 @@ import type { PlayerProgress } from "../player/youtube";
 import { $ } from "./dom";
 import { formatDuration } from "./format";
 import { icon } from "./icons";
-import { SONG_WORDS, type FocusWords } from "../lib/focus";
+import { focusWords, type FocusWords } from "../lib/focus";
 import { escapeHtml } from "./format";
+import { t } from "../../i18n/i18n";
 
 export interface TransportHandlers {
   onPrevious(): void;
@@ -18,7 +19,7 @@ export interface TransportHandlers {
 }
 
 /** Song-scoped playback controls: seek row on top, buttons below. */
-export function createTransport(root: HTMLElement, handlers: TransportHandlers, words: FocusWords = SONG_WORDS) {
+export function createTransport(root: HTMLElement, handlers: TransportHandlers, words: FocusWords = focusWords("songs")) {
   const w = (text: string) => escapeHtml(text);
   root.innerHTML = `
     <div class="seek-row">
@@ -27,22 +28,22 @@ export function createTransport(root: HTMLElement, handlers: TransportHandlers, 
       <span id="song-length" class="song-time">00:00</span>
     </div>
     <div class="transport-buttons">
-      <div class="button-group" role="group" aria-label="Wiedergabe">
+      <div class="button-group" role="group" aria-label="${w(t("Wiedergabe"))}">
         <button id="previous-button" class="button button-secondary button-icon" type="button" aria-label="${w(words.previous)}" title="${w(words.previous)} (P)">${icon("previous")}</button>
-        <button id="play-toggle" class="button button-primary button-icon button-play" type="button" aria-label="Abspielen" title="Abspielen (Leertaste)" disabled></button>
+        <button id="play-toggle" class="button button-primary button-icon button-play" type="button" aria-label="${w(t("Abspielen"))}" title="${w(t("Abspielen (Leertaste)"))}" disabled></button>
         <button id="next-button" class="button button-secondary button-icon" type="button" aria-label="${w(words.next)}" title="${w(words.next)} (N)">${icon("next")}</button>
       </div>
-      <div class="button-group" role="group" aria-label="Optionen">
-        <button id="shuffle-button" class="button button-secondary button-icon button-toggle" type="button" aria-pressed="false" aria-label="Zufällige Reihenfolge" title="Zufällige Reihenfolge">${icon("shuffle")}</button>
+      <div class="button-group" role="group" aria-label="${w(t("Optionen"))}">
+        <button id="shuffle-button" class="button button-secondary button-icon button-toggle" type="button" aria-pressed="false" aria-label="${w(t("Zufällige Reihenfolge"))}" title="${w(t("Zufällige Reihenfolge"))}">${icon("shuffle")}</button>
         <button id="autoplay-button" class="button button-secondary button-toggle" type="button" aria-pressed="false" title="${w(words.autoplayTitle)}">Autoplay</button>
         <div class="volume-control">
-          <button id="mute-toggle" class="button button-secondary button-icon" type="button" aria-pressed="false" aria-label="Ton aus" title="Ton aus (M)" disabled>${icon("volume")}</button>
-          <input id="volume-slider" class="volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Lautstärke" disabled />
+          <button id="mute-toggle" class="button button-secondary button-icon" type="button" aria-pressed="false" aria-label="${w(t("Ton aus"))}" title="${w(t("Ton aus (M)"))}" disabled>${icon("volume")}</button>
+          <input id="volume-slider" class="volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="${w(t("Lautstärke"))}" disabled />
         </div>
       </div>
     </div>
     <p id="up-next" class="up-next"></p>
-    <p class="shortcut-hint">Leertaste ▶ · ←/→ 5 s · N/P ${w(words.shortcutStep)} · M Ton · / Suche</p>
+    <p class="shortcut-hint">${w(t("Leertaste ▶ · ←/→ 5 s · N/P {step} · M Ton · / Suche", { step: words.shortcutStep }))}</p>
   `;
 
   const seek = $("#song-seek", root) as HTMLInputElement;
@@ -56,14 +57,14 @@ export function createTransport(root: HTMLElement, handlers: TransportHandlers, 
   let isScrubbing = false;
 
   function setPlaying(playing: boolean): void {
-    const label = playing ? "Pausieren" : "Abspielen";
+    const label = playing ? t("Pausieren") : t("Abspielen");
     playButton.innerHTML = icon(playing ? "pause" : "play");
     playButton.setAttribute("aria-label", label);
-    playButton.title = `${label} (Leertaste)`;
+    playButton.title = t("{label} (Leertaste)", { label });
   }
 
   function setMuted(muted: boolean): void {
-    const label = muted ? "Ton an" : "Ton aus";
+    const label = muted ? t("Ton an") : t("Ton aus");
     muteButton.innerHTML = icon(muted ? "muted" : "volume");
     muteButton.setAttribute("aria-label", label);
     muteButton.title = `${label} (M)`;

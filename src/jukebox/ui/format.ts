@@ -1,7 +1,8 @@
 
+import { locale } from "../../i18n/i18n";
 export function formatDate(date: string): string {
   const value = new Date(`${date}T12:00:00`);
-  return new Intl.DateTimeFormat("de-DE", {
+  return new Intl.DateTimeFormat(locale(), {
     day: "2-digit",
     month: "long",
     year: "numeric",

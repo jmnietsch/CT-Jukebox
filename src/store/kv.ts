@@ -7,6 +7,7 @@
  * (e.g. `eventId`) and lookups read the whole category.
  */
 import { setAppName } from '../utils/appName';
+import { t } from '../i18n/i18n';
 
 export interface KvClient {
     get<T>(uri: string, params?: Record<string, unknown>): Promise<T>;
@@ -42,7 +43,7 @@ export class ModuleNotFoundError extends Error {
     readonly key: string;
 
     constructor(key: string) {
-        super(`Die Erweiterung „${key}“ ist in ChurchTools nicht installiert.`);
+        super(t('Die Erweiterung „{key}“ ist in ChurchTools nicht installiert.', { key }));
         this.key = key;
     }
 }
@@ -114,7 +115,9 @@ export class KvStore {
         const created = await this.client.post<CategoryDto>(this.base(), {
             customModuleId: this.moduleId,
             shorty,
-            ...CATEGORIES[shorty],
+            // Shown in ChurchTools' permissions; in the language of whoever creates them.
+            name: t(CATEGORIES[shorty].name),
+            description: t(CATEGORIES[shorty].description),
         });
         map.set(shorty, created.id);
         return created.id;
@@ -141,7 +144,7 @@ export class KvStore {
         const categoryId = (await this.categoryId(shorty, true))!;
         const value = JSON.stringify(data);
         if (value.length > MAX_VALUE_LENGTH) {
-            throw new Error(`Eintrag zu groß für den Datenspeicher (${value.length} von ${MAX_VALUE_LENGTH} Zeichen).`);
+            throw new Error(t('Eintrag zu groß für den Datenspeicher ({length} von {max} Zeichen).', { length: value.length, max: MAX_VALUE_LENGTH }));
         }
         const path = `${this.base()}/${categoryId}/customdatavalues`;
         if (valueId !== undefined) {

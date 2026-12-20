@@ -1,3 +1,4 @@
+import { t } from "../../i18n/i18n";
 import type { SegmentKind } from '../../catalog/types';
 import type { Focus } from '../../store/settings';
 
@@ -81,6 +82,12 @@ export const SERMON_WORDS: FocusWords = {
   teamPrefix: "Predigt von",
 };
 
+/** The wording for a focus in the current language (the tables above are the German keys). */
 export function focusWords(focus: Focus): FocusWords {
-  return focus === "sermons" ? SERMON_WORDS : SONG_WORDS;
+  const base = focus === "sermons" ? SERMON_WORDS : SONG_WORDS;
+  const out = { ...base };
+  for (const [key, value] of Object.entries(base)) {
+    if (typeof value === "string") (out as unknown as Record<string, string>)[key] = t(value);
+  }
+  return out;
 }

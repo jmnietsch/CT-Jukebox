@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /**
  * Lists a channel's videos with the YouTube Data API v3, from the admin's browser.
  *
@@ -91,13 +92,13 @@ function errorFrom(status: number, payload: unknown): YouTubeApiError {
     const reason = error?.errors?.[0]?.reason ?? '';
     const message = error?.message ?? `HTTP ${status}`;
     let german = `YouTube-API: ${message}`;
-    if (reason === 'quotaExceeded') german = 'YouTube-API: Tageskontingent aufgebraucht, morgen wieder.';
+    if (reason === 'quotaExceeded') german = t('YouTube-API: Tageskontingent aufgebraucht, morgen wieder.');
     else if (/referer|referrer/i.test(message) || (reason === 'forbidden' && /blocked/i.test(message))) {
-        german = `YouTube-API: Der Schlüssel ist für diese Seite (${globalThis.location?.host ?? '?'}) nicht freigegeben. In der Google Cloud Console unter „Websites“ die ChurchTools-Adresse ergänzen.`;
+        german = t('YouTube-API: Der Schlüssel ist für diese Seite ({host}) nicht freigegeben. In der Google Cloud Console unter „Websites“ die ChurchTools-Adresse ergänzen.', { host: globalThis.location?.host ?? '?' });
     } else if (reason === 'keyInvalid' || /API key not valid/i.test(message)) {
-        german = 'YouTube-API: Der API-Schlüssel ist ungültig.';
+        german = t('YouTube-API: Der API-Schlüssel ist ungültig.');
     } else if (reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(message)) {
-        german = 'YouTube-API: Im Google-Cloud-Projekt ist die „YouTube Data API v3“ nicht aktiviert.';
+        german = t('YouTube-API: Im Google-Cloud-Projekt ist die „YouTube Data API v3“ nicht aktiviert.');
     }
     return new YouTubeApiError(german, status, reason);
 }
@@ -151,8 +152,8 @@ const LOOKBACK_DAYS = 30;
 export async function fetchChannelVideos(options: FetchVideosOptions): Promise<ChannelVideo[]> {
     const fetchFn: FetchLike = options.fetch ?? ((url) => fetch(url));
     const ref = parseChannel(options.channel);
-    if (!ref) throw new Error(`Kanal „${options.channel}“ nicht erkannt (erwartet @name, UC… oder einen Kanal-Link).`);
-    if (!options.apiKey.trim()) throw new Error('Kein YouTube-API-Schlüssel eingetragen.');
+    if (!ref) throw new Error(t('Kanal „{channel}“ nicht erkannt (erwartet @name, UC… oder einen Kanal-Link).', { channel: options.channel }));
+    if (!options.apiKey.trim()) throw new Error(t('Kein YouTube-API-Schlüssel eingetragen.'));
     const key = options.apiKey.trim();
 
     const channels = await call(fetchFn, key, 'channels', {
@@ -161,7 +162,7 @@ export async function fetchChannelVideos(options: FetchVideosOptions): Promise<C
     });
     const channel = (channels.items as Item[] | undefined)?.[0];
     const uploads = channel?.contentDetails?.relatedPlaylists?.uploads as string | undefined;
-    if (!uploads) throw new Error(`YouTube-Kanal „${options.channel}“ nicht gefunden.`);
+    if (!uploads) throw new Error(t('YouTube-Kanal „{channel}“ nicht gefunden.', { channel: options.channel }));
 
     const cutoff = new Date(`${options.since}T00:00:00Z`).getTime() - LOOKBACK_DAYS * 86400_000;
     const ids: string[] = [];

@@ -2,6 +2,7 @@ import { CATALOG_VERSION, type CatalogService, type RecordingEntry } from '../ca
 import { mapLimit } from '../catalog/mapLimit';
 import type { KvStore, StoredValue } from './kv';
 import { DEFAULT_FOCUS, isFocus, type Focus } from './settings';
+import { locale, t } from '../i18n/i18n';
 
 /**
  * The one value in the catalog category that is not a service: what listeners need to know
@@ -83,10 +84,13 @@ export class RecordingConflictError extends Error {
 
     constructor(current: StoredValue<RecordingEntry>) {
         const who = current.data.updatedBy?.name;
-        const when = current.data.updatedAt ? new Date(current.data.updatedAt).toLocaleString('de-DE') : '';
+        const when = current.data.updatedAt ? new Date(current.data.updatedAt).toLocaleString(locale()) : '';
+        const changed = who
+            ? t('Dieser Gottesdienst wurde inzwischen von {who} geändert', { who })
+            : t('Dieser Gottesdienst wurde inzwischen geändert');
         super(
-            `Dieser Gottesdienst wurde inzwischen${who ? ` von ${who}` : ''} geändert${when ? ` (${when})` : ''}. ` +
-                'Neu laden, um die Änderungen zu sehen, oder trotzdem speichern und sie überschreiben.',
+            `${changed}${when ? ` (${when})` : ''}. ` +
+                t('Neu laden, um die Änderungen zu sehen, oder trotzdem speichern und sie überschreiben.'),
         );
         this.current = current;
     }

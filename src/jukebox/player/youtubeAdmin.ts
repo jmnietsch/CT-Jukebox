@@ -1,5 +1,6 @@
 import { effectiveVolume } from "../lib/gain";
 import { loadYouTubeApi, youTubeGlobals, type YouTubePlayer } from "./youtube";
+import { t } from "../../i18n/i18n";
 
 export class YouTubeAdminPlayer {
   private player: YouTubePlayer | null = null;
@@ -108,13 +109,13 @@ export class YouTubeAdminPlayer {
           },
           onStateChange: () => undefined,
           onError: (event) => {
-            this.onError(`YouTube-Fehler ${event.data}. Bitte Video-ID und Einbettbarkeit prüfen.`);
+            this.onError(t("YouTube-Fehler {code}. Bitte Video-ID und Einbettbarkeit prüfen.", { code: event.data }));
           },
         },
       });
     } catch (error) {
       this.onError(
-        error instanceof Error ? error.message : "Der YouTube-Player konnte nicht geladen werden.",
+        error instanceof Error ? error.message : t("Der YouTube-Player konnte nicht geladen werden."),
       );
     }
   }

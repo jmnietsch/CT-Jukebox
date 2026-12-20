@@ -9,6 +9,7 @@ import {
 } from './build';
 import { mapLimit } from './mapLimit';
 import type { CatalogService, RecordingEntry } from './types';
+import { t } from '../i18n/i18n';
 
 /**
  * Reads the ChurchTools data the catalog is built from, with the session of whoever runs it
@@ -67,7 +68,7 @@ async function readEventWindow(api: CtApi, from: string, to: string, out: Map<nu
         const days = daysBetween(from, to);
         if (days <= 1) {
             throw new Error(
-                `Am ${from} gibt es ${EVENTS_PER_CALL} oder mehr Termine; ChurchTools liefert nicht alle. Der Katalog wurde nicht gebaut.`,
+                t('Am {date} gibt es {count} oder mehr Termine; ChurchTools liefert nicht alle. Der Katalog wurde nicht gebaut.', { date: from, count: EVENTS_PER_CALL }),
             );
         }
         const middle = addDays(from, Math.floor(days / 2));

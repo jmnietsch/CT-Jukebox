@@ -13,9 +13,10 @@ import { attachShortcuts, SEEK_STEP_SECONDS } from "./ui/shortcuts";
 import { initThemeToggle } from "./ui/theme";
 import { appName } from "../utils/appName";
 import { escapeHtml } from "./ui/format";
-import { SONG_WORDS, type FocusWords } from "./lib/focus";
+import { focusWords, type FocusWords } from "./lib/focus";
 import "./styles/base.css";
 import "./styles/app.css";
+import { t } from "../i18n/i18n";
 
 export interface JukeboxOptions {
   songs: Song[];
@@ -35,12 +36,12 @@ export interface JukeboxOptions {
  * video description card is left out (no description data in ChurchTools yet).
  */
 export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
-  const words = options.words ?? SONG_WORDS;
+  const words = options.words ?? focusWords("songs");
   const appTitle = escapeHtml(appName());
   app.innerHTML = `
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="${options.homeHref}" aria-label="${appTitle} Startseite" data-app-name data-app-name-label="Startseite">${appTitle}</a>
+        <a class="brand" href="${options.homeHref}" aria-label="${escapeHtml(t("{name} Startseite", { name: appName() }))}" data-app-name data-app-name-label="${escapeHtml(t("Startseite"))}">${appTitle}</a>
         <div class="header-actions">
           <label class="search-box">
             <span class="sr-only">${escapeHtml(words.searchLabel)}</span>
@@ -48,27 +49,27 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
             <input id="song-search" type="search" placeholder="${escapeHtml(words.searchPlaceholder)}" autocomplete="off" />
           </label>
           <button id="theme-toggle" class="button button-header button-icon" type="button"></button>
-          <a id="admin-link" class="button button-header" hidden>Verwaltung</a>
+          <a id="admin-link" class="button button-header" hidden>${escapeHtml(t("Verwaltung"))}</a>
         </div>
       </div>
     </header>
     <main class="page-layout">
       <section class="main-column" aria-label="${escapeHtml(words.current)}">
         <section class="now-playing" aria-live="polite">
-          <p id="now-label" class="eyebrow">Ausgewählt</p>
+          <p id="now-label" class="eyebrow">${escapeHtml(t("Ausgewählt"))}</p>
           <h1 id="current-title" data-app-name>${appTitle}</h1>
           <p id="current-meta" class="current-meta"></p>
         </section>
-        <div id="player" class="player-frame" aria-label="YouTube-Videoplayer"></div>
+        <div id="player" class="player-frame" aria-label="${escapeHtml(t("YouTube-Videoplayer"))}"></div>
         <p id="player-message" class="banner player-message" role="alert"></p>
-        <section id="transport" class="card transport" aria-label="Steuerung des aktuellen Songs"></section>
+        <section id="transport" class="card transport" aria-label="${escapeHtml(t("Steuerung der Wiedergabe"))}"></section>
         <section id="timeline-card" class="card timeline-card"></section>
       </section>
       <aside class="sidebar card" aria-label="${escapeHtml(words.list)}">
         <div id="filters" class="filters"></div>
         <section class="song-list-section" aria-labelledby="list-heading">
           <div class="list-heading-row">
-            <h2 id="list-heading">Alle ${escapeHtml(words.many)}</h2>
+            <h2 id="list-heading">${escapeHtml(t("Alle {many}", { many: words.many }))}</h2>
             <span id="result-count" class="result-count"></span>
           </div>
           <ul id="song-list" class="song-list"></ul>
@@ -170,12 +171,12 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
     currentMeta.replaceChildren();
     if (name.reference) currentMeta.append(textElement("span", name.reference, "current-ref"));
     currentMeta.append(
-      [`Gottesdienst ${formatDate(currentSong.date)}`, team ? `${words.teamPrefix}: ${team}` : null].filter(Boolean).join(" · "),
+      [t("Gottesdienst {date}", { date: formatDate(currentSong.date) }), team ? `${words.teamPrefix}: ${team}` : null].filter(Boolean).join(" · "),
     );
     setPageTitle(name.title);
     const next = nextSong(currentSong.agendaItemId, filteredSongs(), shuffle);
     const nextTitle = next ? displayName(next.title).title : "–";
-    transport.setUpNext(`${autoplay ? "Danach automatisch" : "Als Nächstes"}: ${nextTitle}`);
+    transport.setUpNext(t(autoplay ? "Danach automatisch: {title}" : "Als Nächstes: {title}", { title: nextTitle }));
     renderTimeline();
   }
 
@@ -186,7 +187,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   function renderSongs(): void {
     const visible = filteredSongs();
     $("#result-count").textContent = String(visible.length);
-    $("#list-heading").textContent = state.title ? `Alle Versionen: ${displayName(state.title).title}` : `Alle ${words.many}`;
+    $("#list-heading").textContent = state.title ? t("Alle Versionen: {title}", { title: displayName(state.title).title }) : t("Alle {many}", { many: words.many });
     renderSongList(
       songListElement,
       {
@@ -259,7 +260,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
     card.className = "card empty-catalog";
     card.append(textElement("h2", words.noneYet), textElement("p", message));
     if (options.adminHref) {
-      const link = textElement("a", "Zur Verwaltung", "button button-primary");
+      const link = textElement("a", t("Zur Verwaltung"), "button button-primary");
       link.href = options.adminHref;
       card.append(link);
     }
@@ -268,7 +269,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
 
   function onProgress(progress: PlayerProgress): void {
     isPlaying = progress.playing;
-    nowLabel.textContent = isPlaying ? "Jetzt läuft" : "Ausgewählt";
+    nowLabel.textContent = isPlaying ? t("Jetzt läuft") : t("Ausgewählt");
     lastTime = progress.time;
     transport.updateProgress(currentSong, progress);
   }

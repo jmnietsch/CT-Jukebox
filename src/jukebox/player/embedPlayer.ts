@@ -1,4 +1,5 @@
 import type { YouTubeNamespace, YouTubePlayer, YouTubePlayerEvent } from "./youtube";
+import { t } from "../../i18n/i18n";
 
 /*
  * A stand-in for YouTube's IFrame API (YT.Player) that needs no script from youtube.com.
@@ -77,7 +78,7 @@ export class EmbedPlayer implements YouTubePlayer {
     this.iframe.className = element.className;
     this.iframe.width = options.width;
     this.iframe.height = options.height;
-    this.iframe.title = "YouTube-Videoplayer";
+    this.iframe.title = t("YouTube-Videoplayer");
     this.iframe.allow = "autoplay; encrypted-media; picture-in-picture";
     this.iframe.referrerPolicy = "strict-origin-when-cross-origin";
     this.iframe.src = embedUrl(options.videoId, options.playerVars, this.id);
