@@ -112,7 +112,7 @@ describe("createFilters", () => {
     const { handlers, filters } = setup();
     filters.update(SONGS, { ...NONE, title: "FJ1, 039 - Du bist heilig" });
     const chip = root.querySelector<HTMLButtonElement>("#active-filters .filter-chip")!;
-    expect(chip.textContent).toBe("Lied: Du bist heilig ×");
+    expect(chip.textContent).toBe("Lied: FJ1, 039 - Du bist heilig ×");
     chip.click();
     expect(handlers.onChange).toHaveBeenCalledExactlyOnceWith("title", null);
   });

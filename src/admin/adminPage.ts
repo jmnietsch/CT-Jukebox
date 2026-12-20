@@ -3,10 +3,12 @@ import {
     assembleCatalog,
     findCalendarIds,
     readSource,
+    withServiceNames,
     type CatalogSource,
     type CtApi,
     type SourceSnapshot,
 } from '../catalog/ctSource';
+import { DEFAULT_MUSIC_SERVICES, DEFAULT_SERMON_SERVICES, DEFAULT_SETTINGS } from '../catalog/build';
 import type { CatalogService, RecordingEntry } from '../catalog/types';
 import {
     diffCatalog,
@@ -33,6 +35,7 @@ import {
     isFocus,
     readSettings,
     saveSettings,
+    serviceNames,
     type Focus,
     type JukeboxSettings,
 } from '../store/settings';
@@ -49,6 +52,7 @@ import {
 import '../jukebox/styles/base.css';
 import './admin.css';
 import { el, errorText } from './dom';
+import { serviceHref } from './serviceHref';
 import { cacheMatches, readPreviewCache, writePreviewCache } from './previewCache';
 import { appName } from '../utils/appName';
 import { setPageTitle } from '../utils/pageTitle';
@@ -60,6 +64,8 @@ export interface AdminOptions {
     jukeboxHref: string;
     diagnoseHref: string;
     editorHref: (eventId: number) => string;
+    /** ChurchTools' address, for links to the service there. */
+    ctBase?: string;
 }
 
 /** Ablaufpläne of services this recent are read again on every visit; older ones on "Neu laden" and on publishing. */
@@ -105,6 +111,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         el('option', { value: 'sermons' }, 'Predigten'),
     );
     const markStep = el('span', {}, 'Lieder markieren');
+    const musicInput = el('input', { type: 'text', class: 'field-control', id: 'music-services', placeholder: 'Musik' });
+    const sermonInput = el('input', { type: 'text', class: 'field-control', id: 'sermon-services', placeholder: 'Predigt' });
     const saveSettingsButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Einstellungen speichern');
     const settingsStatus = el('p', { class: 'admin-log', role: 'status' });
     const reloadButton = el(
@@ -223,6 +231,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     el('label', { for: 'from-date' }, 'Gottesdienste ab', fromInput),
                     el('label', { for: 'calendars' }, 'Kalender (Komma-getrennt)', calendarsInput),
                     el('label', { for: 'focus' }, 'Schwerpunkt', focusSelect),
+                    el('label', { for: 'music-services' }, 'Dienst Musik (wer spielt)', musicInput),
+                    el('label', { for: 'sermon-services' }, 'Dienst Predigt (wer predigt)', sermonInput),
                     saveSettingsButton,
                 ),
                 settingsStatus,
@@ -311,6 +321,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             return ids;
         });
         return readSource(options.api, {
+            settings: { ...DEFAULT_SETTINGS, ...serviceNames(currentSettings()) },
             from: config.fromDate,
             until: today(),
             calendarIds,
@@ -320,7 +331,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     async function build(full: boolean, started?: Promise<CatalogSource>): Promise<CatalogService[]> {
         const config = currentSettings();
-        const source = await (started ?? startSource(config, full));
+        const source = await withServiceNames(options.api, await (started ?? startSource(config, full)), serviceNames(config));
         const result = await assembleCatalog(options.api, source, (eventId) => recordings.get(eventId)?.data ?? null);
         snapshot = result.snapshot;
         const missing = result.withoutAgenda.length;
@@ -355,12 +366,21 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     function serviceState(service: CatalogService): { state: ServiceState; text: string; note: string | null } {
         if (!videoIdOf(service)) return { state: 'none', text: 'Keine Aufnahme', note: null };
-        const songs = service.segments.filter((segment) => segment.kind === 'song');
-        const timed = songs.filter((segment) => segment.timing).length;
-        const sermonOpen = service.segments.some((segment) => segment.kind === 'sermon' && !segment.timing);
-        const note = sermonOpen ? 'Predigt ohne Zeitmarke' : null;
-        if (timed < songs.length) {
-            return { state: 'open', text: `${timed} von ${songs.length} Liedern markiert`, note };
+        // Counted is what listeners see (the focus); the other kind is only a note.
+        const sermons = currentFocus() === 'sermons';
+        const main = service.segments.filter((segment) => segment.kind === (sermons ? 'sermon' : 'song'));
+        const timed = main.filter((segment) => segment.timing).length;
+        const otherOpen = service.segments.some((segment) => segment.kind === 'sermon' && !segment.timing);
+        // In the song focus an unmarked sermon is worth a note; in the sermon focus songs don't matter.
+        const note = !sermons && otherOpen ? 'Predigt ohne Zeitmarke' : null;
+        if (sermons && main.length === 0) return { state: 'open', text: 'Keine Predigt im Ablauf', note };
+        if (timed < main.length) {
+            const text = sermons
+                ? main.length === 1
+                    ? 'Predigt nicht markiert'
+                    : `${timed} von ${main.length} Predigten markiert`
+                : `${timed} von ${main.length} Liedern markiert`;
+            return { state: 'open', text, note };
         }
         return { state: 'done', text: 'Fertig', note };
     }
@@ -496,7 +516,22 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         refresh();
         row.append(
             el('td', { class: 'admin-date' }, formatDate(service.date)),
-            el('td', { class: 'admin-name' }, service.name),
+            el(
+                'td',
+                { class: 'admin-name' },
+                options.ctBase
+                    ? el(
+                          'a',
+                          {
+                              href: serviceHref(options.ctBase, service.eventId, service.date),
+                              target: '_blank',
+                              rel: 'noopener',
+                              title: 'Im Dienstplan von ChurchTools öffnen (neuer Tab)',
+                          },
+                          service.name || 'Gottesdienst',
+                      )
+                    : service.name,
+            ),
             statusCell,
             el(
                 'td',
@@ -659,6 +694,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         fromInput.value = currentSettings().fromDate;
         calendarsInput.value = currentSettings().calendarNames.join(', ');
         focusSelect.value = currentFocus();
+        musicInput.value = serviceNames(currentSettings()).musicServiceNames.join(', ');
+        sermonInput.value = serviceNames(currentSettings()).sermonServiceNames.join(', ');
         markStep.textContent = currentFocus() === 'sermons' ? 'Predigten markieren' : 'Lieder markieren';
         channelInput.value = currentSettings().youtubeChannel ?? '';
         apiKeyInput.value = currentSettings().youtubeApiKey ?? '';
@@ -710,11 +747,20 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 throw new Error('Bitte ein Datum und mindestens einen Kalender angeben.');
             }
             const focus: Focus = isFocus(focusSelect.value) ? focusSelect.value : DEFAULT_FOCUS;
-            settings = await saveSettings(
-                requireStore(),
-                { ...currentSettings(), fromDate: fromInput.value, calendarNames: names, focus },
-                settings,
-            );
+            const list = (input: HTMLInputElement) =>
+                input.value
+                    .split(',')
+                    .map((name) => name.trim())
+                    .filter(Boolean);
+            const next: JukeboxSettings = { ...currentSettings(), fromDate: fromInput.value, calendarNames: names, focus };
+            const music = list(musicInput);
+            const sermon = list(sermonInput);
+            // Empty or the default: not stored, so the default applies.
+            if (music.length && music.join() !== DEFAULT_MUSIC_SERVICES.join()) next.musicServices = music;
+            else delete next.musicServices;
+            if (sermon.length && sermon.join() !== DEFAULT_SERMON_SERVICES.join()) next.sermonServices = sermon;
+            else delete next.sermonServices;
+            settings = await saveSettings(requireStore(), next, settings);
             // Listeners can't read the settings: the focus takes effect for them at once.
             const focusChanged = await publishSiteInfo(requireStore(), focus);
             await load();

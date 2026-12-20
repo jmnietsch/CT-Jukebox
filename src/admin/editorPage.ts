@@ -8,12 +8,13 @@ import {
     linkedSongIds,
     localDate,
     musicTeam,
+    type CatalogSettings,
     type CtAgendaItemLike,
     type CtAgendaLike,
     type CtEventLike,
     type CtSongLike,
 } from '../catalog/build';
-import { getAgenda, getSongs, musicServiceIds, type CtApi } from '../catalog/ctSource';
+import { getAgenda, getSongs, serviceIds, type CtApi } from '../catalog/ctSource';
 import {
     MANUAL_KEY,
     SEGMENT_KIND_LABELS,
@@ -39,6 +40,8 @@ import {
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import { button, el, errorText } from './dom';
 import { appName } from '../utils/appName';
+import { serviceHref } from './serviceHref';
+export { serviceHref } from './serviceHref';
 import { setPageTitle } from '../utils/pageTitle';
 import {
     compareKeys,
@@ -55,7 +58,7 @@ import {
 } from './editorModel';
 import { parseYouTubeId } from './youtubeId';
 import { parseChapters, prefillMarks, type PrefillAnchor, type PrefillItem, type PrefillMark, type PrefillSource } from './prefill';
-import { readSettings } from '../store/settings';
+import { DEFAULT_JUKEBOX_SETTINGS, readSettings, serviceNames } from '../store/settings';
 import { audioMarksFor, parseSegmentsFile, type AudioSuggestions } from './segmentsFile';
 import { fetchVideo, type ChannelVideo } from '../youtube/dataApi';
 import '../jukebox/styles/base.css';
@@ -71,17 +74,6 @@ export interface EditorOptions {
     jukeboxHref: string;
     /** ChurchTools' own address, for the link to the service planning. */
     ctBase: string;
-}
-
-/**
- * The service in ChurchTools' Dienstplan (churchservice), filtered to this one event, from
- * where its Ablaufplan opens with one click. The agenda view itself has no per-event address
- * (#AgendaView/ shows the last opened one); `date` and `searchEntry:#<id>` are read by the
- * Dienstplan's list view (cs_listview.js).
- */
-export function serviceHref(ctBase: string, eventId: number, date: string): string {
-    const base = ctBase.replace(/\/$/, '');
-    return `${base}/?q=churchservice&date=${encodeURIComponent(date)}#ListView/searchEntry:%23${eventId}`;
 }
 
 interface Whoami {
@@ -132,13 +124,16 @@ export function mountEditor(app: HTMLElement, options: EditorOptions): void {
 async function load(main: HTMLElement, options: EditorOptions): Promise<void> {
     const { api, eventId } = options;
     const store = await KvStore.open(options.kv, options.extensionKey);
-    const [recordings, event, agenda, me, musicIds] = await Promise.all([
+    const [recordings, event, agenda, me, settings] = await Promise.all([
         readRecordings(store),
         api.get<CtEventLike>(`/events/${eventId}`, { include: 'eventServices' }),
         getAgenda(api, eventId),
         api.get<Whoami>('/whoami'),
-        musicServiceIds(api, DEFAULT_SETTINGS.musicServiceNames),
+        readSettings(store),
     ]);
+    const names = serviceNames(settings?.data ?? DEFAULT_JUKEBOX_SETTINGS);
+    const [musicIds, sermonIds] = await serviceIds(api, [names.musicServiceNames, names.sermonServiceNames]);
+    const catalogSettings: CatalogSettings = { ...DEFAULT_SETTINGS, ...names, musicServiceIds: musicIds, sermonServiceIds: sermonIds };
     if (!agenda) {
         main.replaceChildren(
             el('p', { class: 'banner error-message' }, 'Dieser Gottesdienst hat keinen Ablaufplan. Bitte zuerst in ChurchTools anlegen.'),
@@ -153,7 +148,7 @@ async function load(main: HTMLElement, options: EditorOptions): Promise<void> {
         songsById,
         loaded: recordings.get(eventId),
         by,
-        musicIds,
+        settings: catalogSettings,
     });
 }
 
@@ -163,7 +158,8 @@ interface EditorData {
     songsById: Map<number, CtSongLike>;
     loaded: StoredValue<RecordingEntry> | undefined;
     by: { personId: number; name: string };
-    musicIds: number[];
+    /** Dienst names and ids from the Einstellungen. */
+    settings: CatalogSettings;
 }
 
 class Editor {
@@ -261,10 +257,11 @@ class Editor {
         'In der Jukebox ausblenden (z. B. Tonproblem). Zeitmarken und Angaben bleiben gespeichert.',
     );
     private readonly teamBox = el('div', { class: 'editor-team-list' });
+    private readonly teamLegend = el('legend', {}, 'Mitwirkende (Dienst „Musik“)');
     private readonly teamBlock = el(
         'fieldset',
         { class: 'editor-team' },
-        el('legend', {}, 'Mitwirkende (Dienst „Musik“)'),
+        this.teamLegend,
         this.teamBox,
         el('p', { class: 'admin-muted editor-hint' }, 'Wer bei diesem Abschnitt nicht gespielt hat, abwählen. Die Jukebox filtert danach.'),
     );
@@ -353,6 +350,7 @@ class Editor {
         this.options = options;
         this.store = store;
         this.data = data;
+        this.teamLegend.textContent = `Mitwirkende (Dienst „${data.settings.musicServiceNames.join("“, „")}“)`;
         this.items = [...data.agenda.items].sort((a, b) => a.position - b.position);
         this.itemIds = new Set(this.items.map((item) => item.id));
         this.loaded = data.loaded;
@@ -401,7 +399,7 @@ class Editor {
     }
 
     private computeTeam(): CatalogPerson[] {
-        return musicTeam(this.data.event, this.data.agenda, { ...DEFAULT_SETTINGS, musicServiceIds: this.data.musicIds });
+        return musicTeam(this.data.event, this.data.agenda, this.data.settings);
     }
 
     private isHidden(key: string | null): boolean {
@@ -755,7 +753,7 @@ class Editor {
         const manual = this.manual.get(key);
         if (manual) return manual.kind;
         const item = this.item(key);
-        return item ? effectiveSegmentKind(item, this.overrides.get(item.id)) : null;
+        return item ? effectiveSegmentKind(item, this.overrides.get(item.id), this.data.settings.sermonServiceNames) : null;
     }
 
     private titleOf = (key: string): string => {
@@ -995,7 +993,7 @@ class Editor {
         } else {
             const item = this.item(key);
             if (!item) return;
-            const override = makeOverride(autoSegmentKind(item), this.kindSelect.value as KindChoice, tags, without, hidden);
+            const override = makeOverride(autoSegmentKind(item, this.data.settings.sermonServiceNames), this.kindSelect.value as KindChoice, tags, without, hidden);
             if (override) this.overrides.set(item.id, override);
             else this.overrides.delete(item.id);
         }
@@ -1338,7 +1336,7 @@ class Editor {
                 agenda: this.data.agenda,
                 songsById: this.data.songsById,
                 recording: entry,
-                settings: { ...DEFAULT_SETTINGS, musicServiceIds: this.data.musicIds },
+                settings: this.data.settings,
             });
             await publishService(this.store, service);
             this.dirty = false;
@@ -1481,7 +1479,7 @@ class Editor {
         } else if (item) {
             const kind = this.kindOf(key);
             this.selectedTitle.textContent = this.titleOf(key);
-            const auto = autoSegmentKind(item);
+            const auto = autoSegmentKind(item, this.data.settings.sermonServiceNames);
             this.selectedMeta.textContent =
                 `Ablaufpunkt ${item.position}` +
                 ` · ${kind ? SEGMENT_KIND_LABELS[kind] : 'kein Abschnitt'}` +
@@ -1494,7 +1492,7 @@ class Editor {
         const autoOption = this.kindSelect.querySelector<HTMLOptionElement>('option[value="auto"]');
         if (autoOption) {
             // E9: say what "Automatisch" resolves to for this agenda item.
-            const auto = item ? autoSegmentKind(item) : null;
+            const auto = item ? autoSegmentKind(item, this.data.settings.sermonServiceNames) : null;
             autoOption.textContent = item ? `Automatisch (${auto ? SEGMENT_KIND_LABELS[auto] : 'kein Abschnitt'})` : 'Automatisch';
         }
         if (this.needsMoreOptions()) this.moreOptions.open = true;
@@ -1522,7 +1520,9 @@ class Editor {
 
     private renderTeam(): void {
         const key = this.selectedKey;
-        const show = key !== null && this.team.length > 0 && Boolean(this.kindOf(key));
+        // A sermon's people are the preacher (Dienst Predigt), not the band: nothing to deselect.
+        const kind = key !== null ? this.kindOf(key) : null;
+        const show = key !== null && this.team.length > 0 && Boolean(kind) && kind !== 'sermon';
         this.teamBlock.hidden = !show;
         if (!show) return;
         const without = new Set(this.withoutOf(key));

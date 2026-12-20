@@ -177,7 +177,11 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
 function parseSettings(value: unknown): JukeboxSettings | null {
     if (value === null || value === undefined) return null;
     if (!isRecord(value)) fail('settings ist kein Objekt');
-    const { calendarNames, fromDate, youtubeChannel, focus } = value;
+    const { calendarNames, fromDate, youtubeChannel, focus, musicServices, sermonServices } = value;
+    const names = (list: unknown) =>
+        Array.isArray(list) && list.length > 0 && list.every((name) => typeof name === 'string' && name.trim())
+            ? (list as string[])
+            : null;
     if (!Array.isArray(calendarNames) || !calendarNames.every((name) => typeof name === 'string')) {
         fail('settings.calendarNames ungültig');
     }
@@ -188,6 +192,8 @@ function parseSettings(value: unknown): JukeboxSettings | null {
         fromDate,
         ...(typeof youtubeChannel === 'string' && youtubeChannel ? { youtubeChannel } : {}),
         ...(isFocus(focus) ? { focus } : {}),
+        ...(names(musicServices) ? { musicServices: names(musicServices)! } : {}),
+        ...(names(sermonServices) ? { sermonServices: names(sermonServices)! } : {}),
     };
 }
 

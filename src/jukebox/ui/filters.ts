@@ -1,6 +1,6 @@
 import type { Song, SongFilters } from "../data/types";
 import { $, textElement } from "./dom";
-import { displayName, formatDate } from "./format";
+import { displayName, escapeHtml, formatDate } from "./format";
 import { SONG_WORDS, type FocusWords } from "../lib/focus";
 
 export interface FilterHandlers {
@@ -24,7 +24,7 @@ export function createFilters(root: HTMLElement, handlers: FilterHandlers, words
       <select id="date-filter" class="field-control"></select>
     </label>
     <label id="team-field" class="filter-field">
-      <span class="filter-label">Team (Vornamen)</span>
+      <span class="filter-label">${escapeHtml(words.teamLabel)}</span>
       <select id="team-filter" class="field-control"></select>
     </label>
     <div id="active-filters" class="active-filters"></div>
@@ -58,7 +58,7 @@ export function createFilters(root: HTMLElement, handlers: FilterHandlers, words
       const dates = [...new Set(songs.map((song) => song.date))].sort((a, b) => b.localeCompare(a));
       const teams = [...new Set(songs.flatMap((song) => song.team))].sort((a, b) => a.localeCompare(b, "de"));
       setOptions(dateSelect, "Alle Daten", dates.map((date) => ({ value: date, text: formatDate(date) })), filters.date);
-      setOptions(teamSelect, "Alle Teams", teams.map((team) => ({ value: team, text: team })), filters.team);
+      setOptions(teamSelect, words.teamAll, teams.map((team) => ({ value: team, text: team })), filters.team);
       // Nothing to choose (e.g. sermons, which carry no team): no empty dropdown.
       teamField.hidden = teams.length === 0 && !filters.team;
 

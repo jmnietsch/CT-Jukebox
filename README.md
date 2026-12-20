@@ -83,6 +83,9 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
 things. It is published to listeners as one extra value in the `catalog` category
 (`{ "type": "site", "focus": … }`), since listeners can't read the settings.
 
+**Dienste** for band and sermon are runtime settings too (Einstellungen → Dienst Musik /
+Dienst Predigt, defaults „Musik“ and „Predigt“), see INSTALL.md.
+
 Copy `.env-example` to `.env` (git-ignored) for local development. See the comments there.
 
 ## Local development against our instance

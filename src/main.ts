@@ -93,9 +93,7 @@ async function startJukebox(): Promise<void> {
         canBuildCatalog(),
     ]);
     const words = focusWords(catalog.focus);
-    const songs = catalogToSongs(catalog.services, words.kinds)
-        // The service's team is the music team: it says nothing about a sermon.
-        .map((song) => (catalog.focus === 'sermons' ? { ...song, team: [] } : song));
+    const songs = catalogToSongs(catalog.services, words.kinds);
     const { mountJukebox } = await import('./jukebox/app');
     mountJukebox(app, {
         // Listeners only see what they can play; the admin view shows what's still missing.
@@ -132,6 +130,7 @@ async function start(): Promise<void> {
             jukeboxHref: viewHref(null),
             diagnoseHref: viewHref('diagnose'),
             editorHref: (eventId) => viewHref('editor', { event: String(eventId) }),
+            ctBase: apiBase,
         });
         return;
     }

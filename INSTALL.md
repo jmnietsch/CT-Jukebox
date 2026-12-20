@@ -210,5 +210,17 @@ To keep the old key instead, build with `VITE_KEY=lobpreis-jukebox npm run deplo
 
 **Main focus.** Verwaltung → Einstellungen → **Schwerpunkt**: *Lieder* (default) or
 *Predigten*. With *Predigten*, listeners see only the sermon segments, the page speaks of
-„Predigten“, and the team (the music team) is not shown. The choice reaches listeners at once
-on „Einstellungen speichern“; sermons need time marks in the editor like songs. No new rights.
+„Predigten“, and instead of the band it shows who preached. The choice reaches listeners at
+once on „Einstellungen speichern“; sermons need time marks in the editor like songs. No new rights.
+
+**Dienste.** Einstellungen → **Dienst Musik** (default „Musik“) and **Dienst Predigt** (default
+„Predigt“), comma-separated if there are several. The band is taken from the first; an
+Ablaufpunkt is a sermon when its title starts with the second („Predigt: Lukas 15“) or that
+Dienst is responsible for it („[Predigt]“), and its people are the preacher, never the band.
+
+**Sermon titles.** „Predigt: Lukas 15“ is shown as „Lukas 15“. A point called only „Predigt“
+gets the service's title (the event name in ChurchTools), so put the topic there.
+
+**Song names** are shown exactly as in ChurchTools' song database, songbook prefix included.
+In the Verwaltung the service name links to the service in ChurchTools' Dienstplan; the editor
+has „Ablaufplan in ChurchTools ↗“.

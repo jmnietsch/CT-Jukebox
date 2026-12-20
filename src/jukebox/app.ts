@@ -170,7 +170,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
     currentMeta.replaceChildren();
     if (name.reference) currentMeta.append(textElement("span", name.reference, "current-ref"));
     currentMeta.append(
-      [`Gottesdienst ${formatDate(currentSong.date)}`, team ? `Team: ${team}` : null].filter(Boolean).join(" · "),
+      [`Gottesdienst ${formatDate(currentSong.date)}`, team ? `${words.teamPrefix}: ${team}` : null].filter(Boolean).join(" · "),
     );
     setPageTitle(name.title);
     const next = nextSong(currentSong.agendaItemId, filteredSongs(), shuffle);

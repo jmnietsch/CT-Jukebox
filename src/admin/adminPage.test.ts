@@ -283,6 +283,20 @@ describe('admin page: loading', () => {
     });
 
     /**
+     * Claim: With the sermon focus the pill counts the sermon, not the songs, and an unmarked
+     * song gets no note.
+     * Checks: pill text of the half-timed service (sermon 902 not marked) and of the done one,
+     * and no note on the half-timed one.
+     */
+    it('counts the sermon in the sermon focus', async () => {
+        const page = await mountPage(seededKv({ ...baseSettings, focus: 'sermons' }));
+        expect(text(page.pillOf(OPEN))).toBe('Predigt nicht markiert');
+        expect(text(page.pillOf(DONE))).toBe('Fertig');
+        expect(page.notesOf(OPEN)).not.toContain('Predigt ohne Zeitmarke');
+        expect(page.notesOf(OPEN).filter((note) => note.includes('Zeitmarke'))).toEqual([]);
+    });
+
+    /**
      * Claim: A row shows the stored recording in its input, links to the video on YouTube and to the editor of that service.
      * Checks: input value, the YouTube link's href and hidden state for a row with and without recording, and the "Bearbeiten" link's href.
      */
@@ -703,6 +717,34 @@ describe('admin page: settings', () => {
         await page.settled();
         expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert.');
         expect(kv.dump().catalog.filter((value) => (value as { type?: string }).type === 'site')).toHaveLength(1);
+    });
+
+    /**
+     * Claim: The Dienste for band and sermon are set in the Einstellungen; the defaults
+     * ("Musik", "Predigt") are not stored, other names are, and the list is built with them.
+     * Checks: the fields show the defaults, the stored settings after entering "Band" and
+     * "Predigt", and that the band then comes from the Dienst "Band" (no one in the fixture, so
+     * the done service lists no team in its catalog preview after publishing).
+     */
+    it('saves the Dienste for band and sermon', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        expect(page.input('music-services').value).toBe('Musik');
+        expect(page.input('sermon-services').value).toBe('Predigt');
+        page.input('music-services').value = ' Band , Musik ';
+        page.input('sermon-services').value = 'Predigt';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'songs', musicServices: ['Band', 'Musik'] }]);
+        expect(page.input('music-services').value).toBe('Band, Musik');
+
+        page.input('music-services').value = 'Band';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+        const done = kv.dump().catalog.find((value) => (value as { eventId?: number }).eventId === DONE) as { team: unknown[] };
+        expect(done.team).toEqual([]);
     });
 
     /**

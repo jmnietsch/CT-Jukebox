@@ -64,16 +64,28 @@ export interface CtSongLike {
 }
 
 export interface CatalogSettings {
-    /** Dienst names that count as "who played" (D3: only "Musik"). */
+    /** Dienst names that count as "who played" (D3: only "Musik"). Set in the Einstellungen. */
     musicServiceNames: string[];
     /** Service ids of those Dienste, for the eventServices fallback. */
     musicServiceIds: number[];
+    /**
+     * Dienst names of the sermon (default "Predigt"). An Ablaufpunkt is a sermon when its title
+     * starts with one of them or that Dienst is responsible for it; its people are the preacher.
+     */
+    sermonServiceNames: string[];
+    /** Service ids of those Dienste, for the eventServices fallback. */
+    sermonServiceIds: number[];
     timeZone: string;
 }
 
+export const DEFAULT_MUSIC_SERVICES: readonly string[] = ['Musik'];
+export const DEFAULT_SERMON_SERVICES: readonly string[] = ['Predigt'];
+
 export const DEFAULT_SETTINGS: CatalogSettings = {
-    musicServiceNames: ['Musik'],
+    musicServiceNames: [...DEFAULT_MUSIC_SERVICES],
     musicServiceIds: [],
+    sermonServiceNames: [...DEFAULT_SERMON_SERVICES],
+    sermonServiceIds: [],
     timeZone: 'Europe/Berlin',
 };
 
@@ -96,7 +108,21 @@ function toPerson(person: CtPersonLike | null | undefined): CatalogPerson | null
  * `responsible` ("[Musik]"), else from the event's eventServices. First names only (D4).
  */
 export function musicTeam(event: CtEventLike, agenda: CtAgendaLike, settings: CatalogSettings): CatalogPerson[] {
-    const names = new Set(settings.musicServiceNames);
+    return servicePeople(event, agenda, settings.musicServiceNames, settings.musicServiceIds);
+}
+
+/** Who preached: like musicTeam, for the sermon Dienst ("[Predigt]"). Never the music team. */
+export function sermonTeam(event: CtEventLike, agenda: CtAgendaLike, settings: CatalogSettings): CatalogPerson[] {
+    return servicePeople(event, agenda, settings.sermonServiceNames ?? [], settings.sermonServiceIds ?? []);
+}
+
+function servicePeople(
+    event: CtEventLike,
+    agenda: CtAgendaLike,
+    serviceNames: readonly string[],
+    serviceIds: readonly number[],
+): CatalogPerson[] {
+    const names = new Set(serviceNames.map(normalizeName));
     const found = new Map<number, CatalogPerson>();
     const add = (person: CatalogPerson | null) => {
         if (person && !found.has(person.personId)) found.set(person.personId, person);
@@ -104,11 +130,11 @@ export function musicTeam(event: CtEventLike, agenda: CtAgendaLike, settings: Ca
 
     for (const item of agenda.items) {
         for (const entry of item.responsible?.persons ?? []) {
-            if (entry.accepted && names.has(entry.service)) add(toPerson(entry.person));
+            if (entry.accepted && names.has(normalizeName(entry.service))) add(toPerson(entry.person));
         }
     }
     if (found.size === 0) {
-        const ids = new Set(settings.musicServiceIds);
+        const ids = new Set(serviceIds);
         for (const service of event.eventServices ?? []) {
             if (service.isAccepted && service.serviceId !== undefined && ids.has(service.serviceId)) {
                 add(toPerson(service.person));
@@ -118,17 +144,49 @@ export function musicTeam(event: CtEventLike, agenda: CtAgendaLike, settings: Ca
     return [...found.values()].sort((a, b) => a.firstName.localeCompare(b.firstName, 'de'));
 }
 
-/** Sermon items: "Predigt …" as title, or the Dienst "[Predigt]" as responsible. */
-export function isSermonItem(item: CtAgendaItemLike): boolean {
+function normalizeName(name: string): string {
+    return name.normalize('NFC').trim().toLocaleLowerCase('de');
+}
+
+function escapeRegExp(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** "Predigt: Gnade" → "Gnade" for the sermon names; null when the title doesn't start with one. */
+function afterSermonWord(title: string, sermonNames: readonly string[]): string | null {
+    const text = title.normalize('NFC').trim();
+    for (const name of sermonNames) {
+        const word = name.normalize('NFC').trim();
+        if (!word) continue;
+        const match = new RegExp(`^${escapeRegExp(word)}(?![\\p{L}\\p{N}])\\s*[:\\-–—]?\\s*`, 'iu').exec(text);
+        if (match) return text.slice(match[0].length).trim();
+    }
+    return null;
+}
+
+/** Sermon items: a sermon name ("Predigt …") as title, or that Dienst ("[Predigt]") as responsible. */
+export function isSermonItem(item: CtAgendaItemLike, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): boolean {
     if (item.type !== 'text' && item.type !== 'normal') return false;
-    return /^predigt\b/iu.test(item.title.trim()) || /\[predigt\]/iu.test(item.responsible?.text ?? '');
+    if (afterSermonWord(item.title, sermonNames) !== null) return true;
+    const responsible = normalizeName(item.responsible?.text ?? '');
+    return sermonNames.some((name) => name.trim() && responsible.includes(`[${normalizeName(name)}]`));
+}
+
+/**
+ * The sermon's title for listeners: the topic after "Predigt:" if the Ablaufpunkt has one,
+ * else the service's title (the Ablaufpunkt is usually just called "Predigt").
+ */
+export function sermonTitle(item: CtAgendaItemLike, serviceName: string, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): string {
+    const rest = afterSermonWord(item.title, sermonNames);
+    const own = rest === null ? item.title.trim() : rest;
+    return (own || serviceName.trim() || item.title.trim()).normalize('NFC');
 }
 
 /** The kind the Ablaufplan suggests, before the admin's choice; null = not a segment. */
-export function autoSegmentKind(item: CtAgendaItemLike): SegmentKind | null {
+export function autoSegmentKind(item: CtAgendaItemLike, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): SegmentKind | null {
     if (item.type === 'song' && item.song?.songId !== undefined) return 'song';
     if (item.type !== 'text' && item.type !== 'normal') return null;
-    if (isSermonItem(item)) return 'sermon';
+    if (isSermonItem(item, sermonNames)) return 'sermon';
     return looksLikeSongTitle(item.title) ? 'song' : null;
 }
 
@@ -138,11 +196,15 @@ export function isTimeableItem(item: CtAgendaItemLike): boolean {
 }
 
 /** The kind after the admin's override; null = not a segment. */
-export function effectiveSegmentKind(item: CtAgendaItemLike, override?: SegmentOverride): SegmentKind | null {
+export function effectiveSegmentKind(
+    item: CtAgendaItemLike,
+    override?: SegmentOverride,
+    sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES,
+): SegmentKind | null {
     if (!isTimeableItem(item)) return null;
     if (override?.kind === 'none') return null;
     if (override?.kind && isSegmentKind(override.kind)) return override.kind;
-    return autoSegmentKind(item);
+    return autoSegmentKind(item, sermonNames);
 }
 
 function isLinkedSong(item: CtAgendaItemLike): boolean {
@@ -177,6 +239,11 @@ export interface SegmentData {
     eventId?: number;
     /** The service's team, for segments where the admin deselected people. */
     team?: CatalogPerson[];
+    /** Who preached; sermons always carry it as their team (not the music team). */
+    preachers?: CatalogPerson[];
+    /** The service's title, for sermons whose Ablaufpunkt is just "Predigt". */
+    serviceName?: string;
+    sermonNames?: readonly string[];
 }
 
 function segmentTeam(team: CatalogPerson[] | undefined, without: number[] | undefined): { team?: CatalogPerson[] } {
@@ -205,15 +272,18 @@ export function catalogSegments(
 ): CatalogSegment[] {
     const timings = data.timings ?? {};
     const overrides = data.segments ?? {};
+    const sermonNames = data.sermonNames ?? DEFAULT_SERMON_SERVICES;
+    const teamFor = (kind: SegmentKind, without: number[] | undefined) =>
+        kind === 'sermon' ? { team: [...(data.preachers ?? [])] } : segmentTeam(data.team, without);
     const items = [...agenda.items].sort((a, b) => a.position - b.position);
     const order = new Map(items.map((item, index) => [item.id, index + 1]));
     const placed: Array<{ segment: CatalogSegment; anchor: number; rank: number }> = [];
 
     for (const item of items) {
         const override = overrides[String(item.id)];
-        const kind = effectiveSegmentKind(item, override);
+        const kind = effectiveSegmentKind(item, override, sermonNames);
         if (!kind || override?.hidden) continue;
-        const title = itemTitle(item, songsById);
+        const title = kind === 'sermon' ? sermonTitle(item, data.serviceName ?? '', sermonNames) : itemTitle(item, songsById);
         if (!title) continue;
         const linked = isLinkedSong(item);
         const song = linked ? songsById.get(item.song!.songId!) : undefined;
@@ -231,7 +301,7 @@ export function catalogSegments(
                 ...musicFields(kind, title),
                 fromTextItem: kind === 'song' && !linked,
                 tags: [...(override?.tags ?? [])],
-                ...segmentTeam(data.team, override?.without),
+                ...teamFor(kind, override?.without),
                 timing: timings[String(item.id)] ?? null,
             },
         });
@@ -269,7 +339,7 @@ export function catalogSegments(
                 ...musicFields(manual.kind, song?.name || title),
                 fromTextItem: false,
                 tags: [...(manual.tags ?? [])],
-                ...segmentTeam(data.team, manual.without),
+                ...teamFor(manual.kind, manual.without),
                 timing,
             },
         });
@@ -312,7 +382,14 @@ export function buildCatalogService(input: BuildInput): CatalogService {
         name: event.name ?? '',
         youtubeVideoId: input.recording?.youtubeVideoId ?? null,
         team,
-        segments: catalogSegments(input.agenda, input.songsById, { ...input.recording, eventId: event.id, team }),
+        segments: catalogSegments(input.agenda, input.songsById, {
+            ...input.recording,
+            eventId: event.id,
+            team,
+            preachers: sermonTeam(event, input.agenda, settings),
+            serviceName: event.name ?? '',
+            sermonNames: settings.sermonServiceNames ?? DEFAULT_SERMON_SERVICES,
+        }),
         publishedAt: (input.now ?? new Date()).toISOString(),
     };
 }

@@ -27,6 +27,10 @@ export interface FocusWords {
   positions: string;
   list: string;
   showAll: string;
+  /** Filter label and "all" option for the people, and their label in the meta line. */
+  teamLabel: string;
+  teamAll: string;
+  teamPrefix: string;
 }
 
 export const SONG_WORDS: FocusWords = {
@@ -48,6 +52,9 @@ export const SONG_WORDS: FocusWords = {
   positions: "Songpositionen",
   list: "Liederliste und Filter",
   showAll: "Wieder alle Lieder anzeigen",
+  teamLabel: "Team (Vornamen)",
+  teamAll: "Alle Teams",
+  teamPrefix: "Team",
 };
 
 export const SERMON_WORDS: FocusWords = {
@@ -59,7 +66,7 @@ export const SERMON_WORDS: FocusWords = {
   noneYet: "Noch keine Predigten",
   noneFound: "Keine Predigten für diese Auswahl gefunden.",
   searchLabel: "Predigten suchen",
-  searchPlaceholder: "Predigt suchen",
+  searchPlaceholder: "Predigt oder Name suchen",
   previous: "Vorherige Predigt",
   next: "Nächste Predigt",
   autoplayTitle: "Autoplay: nächste Predigt automatisch starten",
@@ -69,6 +76,9 @@ export const SERMON_WORDS: FocusWords = {
   positions: "Predigtpositionen",
   list: "Predigtliste und Filter",
   showAll: "Wieder alle Predigten anzeigen",
+  teamLabel: "Predigt von",
+  teamAll: "Alle",
+  teamPrefix: "Predigt von",
 };
 
 export function focusWords(focus: Focus): FocusWords {

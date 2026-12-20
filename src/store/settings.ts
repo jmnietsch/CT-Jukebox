@@ -1,3 +1,4 @@
+import { DEFAULT_MUSIC_SERVICES, DEFAULT_SERMON_SERVICES } from '../catalog/build';
 import type { KvStore, StoredValue } from './kv';
 
 /**
@@ -28,6 +29,18 @@ export interface JukeboxSettings {
     youtubeApiKey?: string;
     /** Main focus; missing means DEFAULT_FOCUS. Published to listeners with the catalog. */
     focus?: Focus;
+    /** Dienst names of the band (who played); missing means "Musik". */
+    musicServices?: string[];
+    /** Dienst names of the sermon (who preached, and Ablaufpunkte called so); missing means "Predigt". */
+    sermonServices?: string[];
+}
+
+/** The Dienst names to build the catalog with. */
+export function serviceNames(settings: JukeboxSettings): { musicServiceNames: string[]; sermonServiceNames: string[] } {
+    return {
+        musicServiceNames: settings.musicServices?.length ? [...settings.musicServices] : [...DEFAULT_MUSIC_SERVICES],
+        sermonServiceNames: settings.sermonServices?.length ? [...settings.sermonServices] : [...DEFAULT_SERMON_SERVICES],
+    };
 }
 
 export const DEFAULT_JUKEBOX_SETTINGS: JukeboxSettings = {

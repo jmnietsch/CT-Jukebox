@@ -128,9 +128,37 @@ export async function getSongs(api: CtApi, ids: number[]): Promise<Map<number, C
 
 /** Ids of the Dienste named in the settings, for the eventServices fallback. */
 export async function musicServiceIds(api: CtApi, names: string[]): Promise<number[]> {
+    return (await serviceIds(api, [names]))[0];
+}
+
+/** Ids of the Dienste per list of names, with one request (names compared case-insensitively). */
+export async function serviceIds(api: CtApi, nameLists: ReadonlyArray<readonly string[]>): Promise<number[][]> {
     const services = await api.get<Array<{ id: number; name: string }>>('/services');
-    const wanted = new Set(names);
-    return services.filter((service) => wanted.has(service.name)).map((service) => service.id);
+    const key = (name: string) => name.normalize('NFC').trim().toLocaleLowerCase('de');
+    return nameLists.map((names) => {
+        const wanted = new Set(names.map(key));
+        return services.filter((service) => wanted.has(key(service.name))).map((service) => service.id);
+    });
+}
+
+/**
+ * The source with other Dienst names than it was read with (the Verwaltung starts reading
+ * before its settings are loaded). Asks ChurchTools for the ids only when the names differ.
+ */
+export async function withServiceNames(
+    api: CtApi,
+    source: CatalogSource,
+    names: Pick<CatalogSettings, 'musicServiceNames' | 'sermonServiceNames'>,
+): Promise<CatalogSource> {
+    const same = (a: readonly string[], b: readonly string[]) => a.join('\n') === b.join('\n');
+    if (same(source.settings.musicServiceNames, names.musicServiceNames) && same(source.settings.sermonServiceNames, names.sermonServiceNames)) {
+        return source;
+    }
+    const [musicIds, sermonIds] = await serviceIds(api, [names.musicServiceNames, names.sermonServiceNames]);
+    return {
+        ...source,
+        settings: { ...source.settings, ...names, musicServiceIds: musicIds, sermonServiceIds: sermonIds },
+    };
 }
 
 export interface BuildResult {
@@ -162,8 +190,8 @@ export interface CatalogSource {
  */
 export async function readSource(api: CtApi, options: SourceOptions): Promise<CatalogSource> {
     const base = options.settings ?? DEFAULT_SETTINGS;
-    const [musicIds, events] = await Promise.all([
-        musicServiceIds(api, base.musicServiceNames),
+    const [[musicIds, sermonIds], events] = await Promise.all([
+        serviceIds(api, [base.musicServiceNames, base.sermonServiceNames]),
         listServices(api, options),
     ]);
     const reuse = options.reuse;
@@ -189,7 +217,7 @@ export async function readSource(api: CtApi, options: SourceOptions): Promise<Ca
     const knownSongs = new Map<number, CtSongLike>(
         Object.entries(reuse?.snapshot.songs ?? {}).map(([id, song]) => [Number(id), song]),
     );
-    return { events, agendas, withoutAgenda, settings: { ...base, musicServiceIds: musicIds }, knownSongs, fresh };
+    return { events, agendas, withoutAgenda, settings: { ...base, musicServiceIds: musicIds, sermonServiceIds: sermonIds }, knownSongs, fresh };
 }
 
 /** Merges the recordings into what readSource read, and reads the songs that are still unknown. */
