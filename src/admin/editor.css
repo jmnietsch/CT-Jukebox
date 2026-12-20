@@ -4,29 +4,111 @@
   color: var(--danger);
 }
 
-.editor-video-label {
-  flex: 1 1 32ch;
+/* Top card (E8): breadcrumb, title, recording and the Ablaufplan link on one row. */
+.editor-breadcrumb {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+  text-decoration: none;
 }
 
+.editor-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 20px;
+}
+
+.editor-video-label {
+  display: flex;
+  flex: 0 1 46ch;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.editor-video-label .field-control {
+  flex: 1 1 18ch;
+  min-width: 0;
+}
+
+.editor-head h1 {
+  margin-bottom: 12px;
+}
+
+.editor-head-row {
+  align-items: center;
+}
+
+.editor-ct-link {
+  padding: 10px 0;
+  font-size: 0.875rem;
+}
+
+.editor-head .admin-muted:not(:empty) {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+
+/*
+ * E1: player and Zeitmarke left, Ablaufplan right with its own scroll, the segment's details
+ * below both. On narrow screens the DOM order applies: player, Zeitmarke, list, details.
+ */
 .editor-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  align-items: start;
 }
 
-@media (max-width: 860px) {
+.editor .card {
+  min-width: 0;
+}
+
+.editor-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
   .editor-layout {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+    align-items: start;
+  }
+
+  /* Sticky inside the two-column block only, so it never covers the details below. */
+  .editor-list {
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 96px);
+  }
+
+  .editor-list .editor-items {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 }
 
 .editor-player {
   position: relative;
   aspect-ratio: 16 / 9;
-  background: var(--player-bg, #000);
+  /* Leaves room for the Zeitmarke block on laptop screens; YouTube letterboxes the video. */
+  max-height: 38vh;
+  width: 100%;
+  background: #000;
   border-radius: var(--radius-md, 8px);
   overflow: hidden;
+}
+
+/* Same as the jukebox: no light box in the dark theme before the video has loaded. */
+.editor-player iframe {
+  color-scheme: light;
 }
 
 .editor-player iframe,
@@ -77,6 +159,30 @@
   font-size: 0.8rem;
 }
 
+/* E10: one short muted line; no keyboard on touch devices. */
+.editor-keys {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+}
+
+@media (hover: none) {
+  .editor-keys {
+    display: none;
+  }
+}
+
+/* E4: mark buttons are accent outlines; only "Speichern" is filled. */
+.admin .editor-accent:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.editor-listen {
+  width: 44px;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
 .editor-small {
   padding: 4px 10px;
   min-height: 0;
@@ -88,14 +194,47 @@
   gap: 12px;
 }
 
-.editor-selected-title {
+.editor-marks-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.editor-marks-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin .editor-selected-title {
   margin: 0;
   font-size: 1.15rem;
+  overflow-wrap: anywhere;
 }
 
 .editor-selected-meta {
-  margin: -8px 0 0;
-  font-size: 0.85rem;
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+}
+
+.editor-step {
+  flex: 0 0 auto;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.editor-mark-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  .editor-mark-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .editor-fields {
@@ -107,40 +246,63 @@
 .editor-fields label {
   display: grid;
   gap: 4px;
+  min-width: 0;
   font-size: 0.85rem;
+}
+
+.editor-fields .field-control {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .editor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .editor-mark {
   display: grid;
-  gap: 6px;
-  padding: 10px;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm, 6px);
 }
 
-.editor-mark-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.editor-mark-head > span {
-  min-width: 3.5ch;
-  font-size: 0.85rem;
+.editor-mark-label {
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .editor-mark-value {
-  min-width: 9ch;
-  font-size: 1.15rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
-.editor-nudges {
+.editor-mark-buttons {
   display: flex;
-  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.editor-mark-buttons .editor-accent {
+  flex: 1 1 auto;
+}
+
+.editor-nudges {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
+}
+
+.admin .editor-nudges .button {
+  min-width: 0;
+  padding: 4px 0;
+  font-size: 0.8rem;
 }
 
 .editor-gain {
@@ -153,6 +315,7 @@
 
 .editor-gain input {
   flex: 1 1 120px;
+  max-width: 360px;
 }
 
 .editor-items {
@@ -173,10 +336,14 @@
   color: var(--text-muted);
 }
 
+.editor-items {
+  position: relative;
+}
+
 .editor-item-button {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 11ch 12ch 13ch;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   padding: 6px 8px;
@@ -200,20 +367,75 @@
   color: var(--text-muted);
 }
 
+.editor-item-title {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* Kind chip, only for segments that are not songs. */
 .editor-kind {
-  font-size: 0.8rem;
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  text-decoration: none;
+  vertical-align: 1px;
 }
 
-.editor-kind.is-none {
-  color: var(--text-muted);
+.editor-progress {
+  margin: 0;
+  color: var(--warning);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
-.editor-item-tags {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.editor-progress.is-done {
+  color: var(--success);
+}
+
+.editor-list .admin-actions {
+  margin: 8px 0 4px;
+}
+
+/* Disclosures: "Mehr" in the list, "Weitere Optionen" in the details (E3, E7). */
+.editor-more {
+  margin: 4px 0 8px;
+}
+
+.editor-more summary {
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.editor-more-body {
+  display: grid;
+  gap: 10px;
+  padding: 6px 0 4px;
+}
+
+.editor-more-body .admin-hint {
+  margin: 0;
+}
+
+.editor-tool {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.editor-details {
+  display: grid;
+  gap: 12px;
+}
+
+.editor-details h2 {
+  margin: 0;
 }
 
 .editor-item-timing {
@@ -230,16 +452,6 @@
   color: var(--warning);
 }
 
-@media (max-width: 640px) {
-  .editor-item-button {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .editor-item-tags,
-  .editor-kind {
-    display: none;
-  }
-}
 
 .editor-orphan-list {
   display: grid;
@@ -255,16 +467,77 @@
   gap: 8px;
 }
 
+/* E5: a slim one-row bar at the bottom; the page has room for it. */
+.admin.editor {
+  padding-bottom: 96px;
+}
+
 .editor-savebar {
-  position: sticky;
+  position: fixed;
+  right: 0;
   bottom: 0;
+  left: 0;
   z-index: 2;
-  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px max(16px, calc((100% - 1100px) / 2 + 16px));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 -6px 20px rgb(0 0 0 / 12%);
+}
+
+.editor-savebar .admin-log {
+  flex: 1 1 240px;
+  margin: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.editor-savebar.is-confirming > .button {
+  display: none;
+}
+
+.editor-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.editor-confirm[hidden] {
+  display: none;
+}
+
+.admin .editor-danger:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .editor-dirty {
   font-size: 0.85rem;
+  color: var(--success);
+}
+
+.editor-dirty.is-dirty {
   color: var(--warning);
+}
+
+@media (max-width: 700px) {
+  .admin.editor {
+    padding-bottom: 150px;
+  }
+
+  .editor-savebar {
+    padding: 8px 10px;
+  }
+
+  .editor-savebar .button {
+    min-height: 40px;
+    padding: 0 12px;
+  }
 }
 
 .editor-fields .editor-wide {
@@ -350,6 +623,10 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
+}
+
+.editor-hidden-field[hidden] {
+  display: none;
 }
 
 .editor-hidden-field {

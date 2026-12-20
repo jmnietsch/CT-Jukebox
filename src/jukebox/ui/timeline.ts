@@ -1,13 +1,13 @@
 import type { Song } from "../data/types";
 import { isPlayable } from "../lib/songs";
 import { $ } from "./dom";
-import { formatDuration } from "./format";
+import { displayName, formatDuration } from "./format";
 
 /** Overview of the service video; each song segment selects that song when clicked. */
 export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void) {
   root.innerHTML = `
     <div class="timeline-heading-row">
-      <h2 id="timeline-heading">Position im Gottesdienst-Video</h2>
+      <h2 id="timeline-heading">Lieder in diesem Gottesdienst</h2>
       <p id="timeline-range" class="timeline-range"></p>
     </div>
     <div id="timeline" class="timeline-track" role="group"></div>
@@ -25,16 +25,16 @@ export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void
       durationLabel.textContent = "";
       if (!current) return;
 
-      range.textContent =
-        current.startSec !== null && current.endSec !== null
-          ? `${formatDuration(current.startSec)}–${formatDuration(current.endSec)} · ${formatDuration(current.endSec - current.startSec)}`
-          : "Noch keine Zeitmarke";
-
       const sameVideo = songs
         .filter((song) => song.eventId === current.eventId)
         .filter(isPlayable)
         .filter((song) => song.youtubeVideoId === current.youtubeVideoId)
         .sort((a, b) => a.position - b.position);
+      const index = sameVideo.findIndex((song) => song.agendaItemId === current.agendaItemId);
+      range.textContent =
+        index >= 0 && current.startSec !== null && current.endSec !== null
+          ? `Lied ${index + 1} von ${sameVideo.length} · ${formatDuration(current.startSec)}–${formatDuration(current.endSec)}`
+          : "Noch keine Zeitmarke";
       const duration = playerDuration || Math.max(...sameVideo.map((song) => song.endSec ?? 0), 0);
       durationLabel.textContent = duration > 0 ? formatDuration(duration) : "";
       if (duration <= 0) return;
@@ -43,7 +43,7 @@ export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void
         const startSec = song.startSec ?? 0;
         const endSec = song.endSec ?? startSec;
         const isCurrent = song.agendaItemId === current.agendaItemId;
-        const label = `${song.title} · ${formatDuration(startSec)}–${formatDuration(endSec)}`;
+        const label = `${displayName(song.title).title} · ${formatDuration(startSec)}–${formatDuration(endSec)}`;
         const segment = document.createElement("button");
         segment.type = "button";
         segment.className = isCurrent ? "timeline-segment is-current" : "timeline-segment";

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogService } from '../catalog/types';
-import { publishCatalog, publishService, readCatalog, readRecordings, RecordingConflictError, saveRecordingChecked } from './jukeboxData';
+import {
+    diffCatalog,
+    publishCatalog,
+    publishService,
+    readCatalog,
+    readRecordings,
+    RecordingConflictError,
+    saveRecordingChecked,
+    unpublishedEventIds,
+} from './jukeboxData';
 import type { RecordingEntry } from '../catalog/types';
 import { KvStore, ModuleNotFoundError, type KvClient } from './kv';
 
@@ -103,6 +112,34 @@ describe('KvStore', () => {
     it('refuses values over the API limit', async () => {
         const store = await KvStore.open(fakeClient().client, 'lobpreis-jukebox');
         await expect(store.save('catalog', { blob: 'x'.repeat(10001) })).rejects.toThrow(/zu groß/);
+    });
+});
+
+describe('diffCatalog', () => {
+    const stored = (data: CatalogService, valueId = data.eventId * 10) => ({ valueId, data });
+
+    it('sorts services into created, updated, unchanged and removed', () => {
+        const diff = diffCatalog(
+            [stored(service(1)), stored(service(2)), stored(service(4))],
+            [service(1), service(2, 'Umbenannt'), service(3)],
+        );
+        expect(diff.created.map((entry) => entry.eventId)).toEqual([3]);
+        expect(diff.updated.map(({ service: entry, old }) => [entry.eventId, old.valueId])).toEqual([[2, 20]]);
+        expect(diff.unchanged.map((entry) => entry.eventId)).toEqual([1]);
+        expect(diff.removed.map((value) => value.valueId)).toEqual([40]);
+        expect([...unpublishedEventIds(diff)].sort()).toEqual([2, 3, 4]);
+    });
+
+    it('ignores the publish stamp but not the catalog version', () => {
+        const published = { ...service(1), publishedAt: '2020-01-01T00:00:00Z' };
+        expect(diffCatalog([stored(published)], [service(1)]).unchanged).toHaveLength(1);
+        const older = { ...service(1), version: 1 } as unknown as CatalogService;
+        expect(diffCatalog([stored(older)], [service(1)]).updated).toHaveLength(1);
+    });
+
+    it('reports nothing to publish for an identical catalog', () => {
+        const diff = diffCatalog([stored(service(1))], [service(1)]);
+        expect(unpublishedEventIds(diff).size).toBe(0);
     });
 });
 

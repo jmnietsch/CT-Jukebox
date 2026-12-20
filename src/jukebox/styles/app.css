@@ -32,13 +32,23 @@
   font-size: 0.9rem;
 }
 
+.current-ref {
+  margin-right: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .player-frame {
   width: 100%;
   min-height: 270px;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--player-bg);
+  /* Black, not themed: no light box before the video has loaded. */
+  background: #000;
 }
 
 .player-frame iframe {
@@ -46,6 +56,16 @@
   width: 100%;
   height: 100%;
   border: 0;
+}
+
+/*
+ * The embed iframe replaces #player and takes its class. A light-only frame inside the dark
+ * theme gets an opaque white backdrop from the browser; a light colour scheme avoids that.
+ */
+iframe.player-frame {
+  display: block;
+  border: 0;
+  color-scheme: light;
 }
 
 /* YouTube's controls are off; clicks must not reach the embedded video. */
@@ -112,6 +132,23 @@
   opacity: 1;
 }
 
+/* On desktop the slider is always shown. */
+@media (min-width: 701px) and (hover: hover) {
+  .volume-slider {
+    width: 96px;
+    margin: 0 6px 0 8px;
+    opacity: 1;
+  }
+}
+
+/* Shuffle and autoplay: the pressed state is an accent fill, not just a border. */
+.button-toggle[aria-pressed="true"],
+.button-secondary.button-toggle[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .up-next {
   margin: 12px 0 0;
   color: var(--text-muted);
@@ -125,7 +162,14 @@
 .shortcut-hint {
   margin: 6px 0 0;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+}
+
+/* No keyboard on phones and tablets. */
+@media (hover: none), (max-width: 700px) {
+  .shortcut-hint {
+    display: none;
+  }
 }
 
 /* Timeline */
@@ -157,7 +201,7 @@
 
 .timeline-track {
   position: relative;
-  height: 12px;
+  height: 14px;
   border-radius: 20px;
   background: var(--track);
 }
@@ -188,6 +232,7 @@
 .timeline-segment.is-current {
   z-index: 1;
   background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
 }
 
 .timeline-ends {
@@ -331,6 +376,32 @@
   list-style: none;
 }
 
+/* One header per service; the rows below only carry title, reference and duration. */
+.song-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 14px 10px 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.song-group:first-child {
+  margin-top: 0;
+}
+
+.song-group-date {
+  color: var(--text-strong);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.song-group-team {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
 .song-row {
   display: flex;
   align-items: stretch;
@@ -354,8 +425,8 @@
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
-  min-height: 56px;
-  padding: 8px 6px 8px 10px;
+  min-height: 48px;
+  padding: 6px 6px 6px 10px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -412,22 +483,33 @@
   opacity: 0.6;
 }
 
+/* Small "3×" chip, only on songs sung in more than one service. */
 .song-versions {
-  display: inline-flex;
   flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  border: 0;
-  border-radius: var(--radius-sm);
+  align-self: center;
+  min-width: 40px;
+  min-height: 32px;
+  margin: 0 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.song-versions:hover,
+.song-versions:hover {
+  border-color: var(--accent-soft-line);
+  color: var(--accent-text);
+}
+
 .song-versions[aria-pressed="true"] {
-  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .empty-state {
@@ -450,6 +532,36 @@
   padding: 20px;
 }
 
+/* Nothing published yet: a neutral card, not an error. */
+.empty-catalog {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(560px, 100%);
+  margin: 40px auto;
+  padding: 28px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.empty-catalog h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.empty-catalog p {
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+
+.empty-catalog p:last-child {
+  margin-bottom: 0;
+}
+
+.empty-catalog .button {
+  text-decoration: none;
+}
+
 @media (max-width: 900px) {
   .page-layout {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 0.75fr);
@@ -461,19 +573,54 @@
 
 /* Mobile layout is intentionally minimal for now: stack the columns, nothing more. */
 @media (max-width: 700px) {
+  /*
+   * Header on one row when it fits (shorter brand, the search grows); otherwise the
+   * search moves to a second row of its own.
+   */
   .header-inner {
-    align-items: stretch;
-    flex-direction: column;
-    padding: 18px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    min-height: 0;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .brand {
+    margin-right: auto;
+    font-size: 1.1rem;
   }
 
   .header-actions {
-    width: 100%;
+    display: contents;
   }
 
   .search-box {
-    flex: 1 1 auto;
+    order: 3;
+    flex: 1 1 150px;
     width: auto;
+    min-height: 40px;
+    padding: 0 10px;
+  }
+
+  .header-actions .button-header {
+    min-height: 40px;
+    padding: 0 10px;
+  }
+
+  .header-actions .button-icon {
+    width: 40px;
+    padding: 0;
+  }
+
+  /* Both filters side by side, so the list starts higher. */
+  .filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+    padding: 12px 14px;
+  }
+
+  .active-filters {
+    grid-column: 1 / -1;
   }
 
   .page-layout {

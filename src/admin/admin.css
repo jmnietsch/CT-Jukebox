@@ -7,7 +7,94 @@
 }
 
 .admin .card {
+  min-width: 0;
   padding: 16px 20px;
+}
+
+/* P5: ChurchTools' reset flattens headings, so style them explicitly. */
+.admin h1 {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.admin h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.admin ol,
+.admin ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin a {
+  color: var(--accent);
+}
+
+.admin a.button {
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Top card: title, steps, publish status and actions. */
+.admin-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.admin-intro-text {
+  min-width: 0;
+}
+
+.admin-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.admin-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.admin-publish {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
+.admin-intro .admin-log {
+  flex-basis: 100%;
+}
+
+.admin-intro .admin-log:empty {
+  display: none;
 }
 
 .admin-actions {
@@ -15,6 +102,17 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.admin-hint {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.admin-intro .admin-hint {
+  margin: 0;
 }
 
 .admin-settings {
@@ -27,14 +125,183 @@
 .admin-settings label {
   display: grid;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.875rem;
 }
 
+.admin-settings .field-control {
+  max-width: 100%;
+}
+
 .admin-log {
-  margin: 0;
+  margin: 8px 0 0;
   white-space: pre-wrap;
   font-size: 0.875rem;
-  color: var(--text-muted, inherit);
+  color: var(--text-muted);
+}
+
+.admin-log:empty {
+  display: none;
+}
+
+/* P6: muted text by colour, not opacity (which also dimmed links). */
+.admin-muted {
+  color: var(--text-muted);
+}
+
+.admin-small {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Status pills (P4). */
+.admin-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-pill[hidden] {
+  display: none;
+}
+
+.admin-pill-success {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+}
+
+.admin-pill-warning {
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+}
+
+/* Collapsed sections (P2). */
+.admin-section {
+  padding: 0;
+}
+
+.admin .admin-section {
+  padding: 0 20px;
+}
+
+.admin-section summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.admin-section summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-section summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+}
+
+.admin-section[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.admin-section summary h2 {
+  margin: 0;
+}
+
+.admin-section[open] {
+  padding-bottom: 16px;
+}
+
+.admin-section summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.admin-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+
+.admin-tool .admin-hint {
+  margin: 0;
+}
+
+/* Services table. */
+.admin-table-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.admin-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.admin-chip:hover {
+  border-color: var(--accent-soft-line);
+}
+
+.admin-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.admin-chip-count {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.admin-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.admin-suggestions .admin-log {
+  margin: 0;
+}
+
+.admin-suggestions:has(.admin-log:empty):has(.button[hidden]) {
+  display: none;
 }
 
 .admin-table {
@@ -43,12 +310,51 @@
   font-size: 0.9rem;
 }
 
+.admin-table[aria-busy="true"] tbody {
+  opacity: 0.55;
+}
+
 .admin-table th,
 .admin-table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: middle;
+}
+
+.admin-table th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.admin-date {
+  white-space: nowrap;
+}
+
+.admin-table tr.is-unpublished td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.admin-status {
+  min-width: 11rem;
+}
+
+.admin-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.admin-note-unpublished {
+  color: var(--warning);
+}
+
+.admin-video-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .admin-table input {
@@ -56,26 +362,54 @@
   min-width: 14ch;
 }
 
-.admin-table .num {
-  text-align: right;
-  white-space: nowrap;
+.admin-video-link {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-video-link[hidden] {
+  display: none;
 }
 
 .admin-table .state {
+  display: block;
   font-size: 0.8rem;
-  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.admin-table .state:empty {
+  display: none;
 }
 
 .admin-table input[aria-invalid="true"] {
-  outline: 2px solid var(--danger, #c0392b);
+  outline: 2px solid var(--danger);
 }
 
-.admin-muted {
-  opacity: 0.7;
+.admin-action {
+  text-align: right;
 }
 
 .admin-edit {
   white-space: nowrap;
+}
+
+/* No recording yet: nothing to mark, so the button steps back. */
+.admin .admin-edit.is-muted {
+  color: var(--text-muted);
+  border-color: var(--line);
+}
+
+/* Marks missing: this is the button to press next. */
+.admin .admin-edit.is-todo {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.admin-message-row td {
+  padding: 20px 8px;
+  color: var(--text-muted);
 }
 
 .admin-suggestion {
@@ -89,10 +423,11 @@
 }
 
 .admin-suggestion-low a {
-  opacity: 0.75;
+  color: var(--text-muted);
 }
 
 .admin-accept {
+  min-height: 32px;
   padding: 2px 8px;
   font-size: 0.8rem;
 }
@@ -101,4 +436,108 @@
   -webkit-text-security: disc;
   text-security: disc;
   min-width: 28ch;
+}
+
+/* A7: below 700 px every table row becomes a stacked card. */
+@media (max-width: 700px) {
+  .admin {
+    padding: 16px 10px 40px;
+  }
+
+  .admin .card,
+  .admin .admin-section {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .admin-publish {
+    justify-items: start;
+  }
+
+  .admin-secret {
+    min-width: 0;
+  }
+
+  .admin-settings label,
+  .admin-settings .field-control {
+    width: 100%;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table,
+  .admin-table tbody {
+    display: block;
+  }
+
+  .admin-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-table .admin-date {
+    font-weight: 600;
+  }
+
+  .admin-table .admin-name {
+    color: var(--text-muted);
+    text-align: right;
+  }
+
+  .admin-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  /* Date and name, then status with the button, then the recording. */
+  .admin-table .admin-status {
+    min-width: 0;
+    align-self: center;
+  }
+
+  .admin-table .admin-video {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .admin-table .admin-action {
+    grid-row: 2;
+    grid-column: 2;
+    align-self: center;
+  }
+
+  .admin-table .admin-video {
+    grid-row: 3;
+  }
+
+  .site-header .brand {
+    font-size: 1.15rem;
+  }
+
+  .site-header .button-header {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .admin-table tr.is-unpublished td:first-child {
+    box-shadow: none;
+  }
+
+  .admin-table tr.is-unpublished {
+    box-shadow: inset 3px 0 0 var(--warning);
+    padding-left: 10px;
+  }
+
+  .admin-message-row td {
+    grid-column: 1 / -1;
+  }
 }

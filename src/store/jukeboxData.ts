@@ -77,35 +77,70 @@ function withoutStamp(service: CatalogService): string {
     return JSON.stringify(rest);
 }
 
+export interface CatalogDiff<T extends { data: CatalogService }> {
+    /** In the preview, not published yet. */
+    created: CatalogService[];
+    /** Published, but the preview differs (ignoring the publish stamp). */
+    updated: Array<{ service: CatalogService; old: T }>;
+    unchanged: CatalogService[];
+    /** Published, no longer in the preview. */
+    removed: T[];
+}
+
+/**
+ * Compares a built preview with the published catalog values. Pure; publishCatalog writes what
+ * it reports, and the admin view shows it as the publish status.
+ */
+export function diffCatalog<T extends { data: CatalogService }>(
+    published: T[],
+    services: CatalogService[],
+): CatalogDiff<T> {
+    const byEvent = new Map(published.map((value) => [value.data?.eventId, value]));
+    const diff: CatalogDiff<T> = { created: [], updated: [], unchanged: [], removed: [] };
+    for (const service of services) {
+        const old = byEvent.get(service.eventId);
+        byEvent.delete(service.eventId);
+        if (!old) diff.created.push(service);
+        else if (old.data.version === service.version && withoutStamp(old.data) === withoutStamp(service)) {
+            diff.unchanged.push(service);
+        } else diff.updated.push({ service, old });
+    }
+    diff.removed = [...byEvent.values()];
+    return diff;
+}
+
+/** Event ids of services whose published state differs from the preview (removed ones included). */
+export function unpublishedEventIds(diff: CatalogDiff<{ data: CatalogService }>): Set<number> {
+    return new Set([
+        ...diff.created.map((service) => service.eventId),
+        ...diff.updated.map(({ service }) => service.eventId),
+        ...diff.removed.map((value) => value.data?.eventId).filter((id): id is number => Number.isSafeInteger(id)),
+    ]);
+}
+
+/** The published catalog values with their value ids, for diffCatalog. */
+export function readPublished(store: KvStore): Promise<Array<StoredValue<CatalogService>>> {
+    return store.list<CatalogService>('catalog');
+}
+
 /**
  * Writes one value per service and removes services that are no longer in the catalog.
  * Unchanged services are not rewritten, so republishing is cheap.
  */
 export async function publishCatalog(store: KvStore, services: CatalogService[]): Promise<PublishResult> {
-    const existing = await store.list<CatalogService>('catalog');
-    const byEvent = new Map(existing.map((value) => [value.data?.eventId, value]));
-    const result: PublishResult = { created: 0, updated: 0, unchanged: 0, removed: 0 };
-
-    const writes: Array<() => Promise<unknown>> = [];
-    for (const service of services) {
-        const old = byEvent.get(service.eventId);
-        byEvent.delete(service.eventId);
-        if (!old) {
-            writes.push(() => store.save('catalog', service));
-            result.created += 1;
-        } else if (old.data.version === service.version && withoutStamp(old.data) === withoutStamp(service)) {
-            result.unchanged += 1;
-        } else {
-            writes.push(() => store.save('catalog', service, old.valueId));
-            result.updated += 1;
-        }
-    }
-    for (const stale of byEvent.values()) {
-        writes.push(() => store.remove('catalog', stale.valueId));
-        result.removed += 1;
-    }
+    const diff = diffCatalog(await readPublished(store), services);
+    const writes: Array<() => Promise<unknown>> = [
+        ...diff.created.map((service) => () => store.save('catalog', service)),
+        ...diff.updated.map(({ service, old }) => () => store.save('catalog', service, old.valueId)),
+        ...diff.removed.map((stale) => () => store.remove('catalog', stale.valueId)),
+    ];
     // The category must exist before parallel writes, or each would try to create it.
     if (writes.length > 0) await store.categoryId('catalog', true);
     await mapLimit(writes, 4, (write) => write());
-    return result;
+    return {
+        created: diff.created.length,
+        updated: diff.updated.length,
+        unchanged: diff.unchanged.length,
+        removed: diff.removed.length,
+    };
 }

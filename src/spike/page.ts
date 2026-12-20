@@ -44,6 +44,7 @@ export async function mountSpike(app: HTMLElement, KEY: string, apiBase: string)
     const header = h(
         'header',
         { class: 'spike-header' },
+        h('p', {}, h('a', { href: `${window.location.pathname}?view=admin` }, '‹ Zur Verwaltung')),
         h('h1', {}, 'Lobpreis-Jukebox: Machbarkeitstest (Phase 0)'),
         h(
             'p',

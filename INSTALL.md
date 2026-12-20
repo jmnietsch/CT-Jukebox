@@ -62,9 +62,9 @@ with this build too.
 
 1. Open `/ccm/lobpreis-jukebox/?view=admin` (or "Verwaltung" in the jukebox header, shown to
    people with "Abläufe sehen" rights) as the jukebox admin.
-2. Check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
+2. Open the section "Einstellungen", check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
    instance use 2025-01-01, because two prototype services are from 2025.
-3. "Zeitmarken aus dem Prototyp importieren" (once). It finds the prototype's songs by
+3. Under "Erweitert": "Zeitmarken aus dem Prototyp importieren" (once). It finds the prototype's songs by
    agenda item id, on the test instance through `data/import/seed-map.json`.
 4. Enter missing YouTube recordings per service (link or id; saved at once).
 5. "Katalog veröffentlichen". Then open the jukebox as a normal member.
@@ -87,30 +87,30 @@ rights: the editor uses the jukebox admin's rights above.
 
 ## Timing a service
 
-1. In the Verwaltung, click **„Details bearbeiten“** next to a service (or open
+1. In the Verwaltung, click **„Bearbeiten“** next to a service (or open
    `/ccm/lobpreis-jukebox/?view=editor&event=<event id>`).
 2. Paste the YouTube recording at the top if it isn't there yet.
-3. Pick a song in the Ablaufplan list, play the video, press **S** (or „Start setzen“) where
-   the song starts and **E** where it ends. Correct with the ±0.5/1/5 s buttons; „Ab Start“
-   and „Vor dem Ende“ play the edges to check them. ↑/↓ moves to the previous/next song,
+3. Pick a song in the Ablaufplan list, play the video, press **S** (or „Setzen (S)“ under Start) where
+   the song starts and **E** where it ends. Correct with the ±0.5/1/5 s buttons; the small ▶ buttons
+   („Ab Start“, „Vor dem Ende“) play the edges to check them. ↑/↓ moves to the previous/next song,
    Space plays/pauses, ←/→ jumps 5 s (with Shift 1 s).
 4. Optional per item: **Art** (Lied, Instrumental, Vortragslied, Predigt, Lesung, or „Kein
-   Abschnitt“ to leave it out), **Tags** (comma-separated, e.g. „ostern“) and the
-   **Pegel-Ausgleich**. Under **„Mitwirkende“** untick whoever of the Dienst „Musik“ didn't play
+   Abschnitt“ to leave it out), **Tags** (comma-separated, e.g. „ostern“) and, under
+   „Weitere Optionen“, the **Pegel-Ausgleich**. Under **„Mitwirkende“** untick whoever of the Dienst „Musik“ didn't play
    this song; the jukebox's person filter then leaves it out for them.
-   **„In der Jukebox ausblenden“** takes a segment out of the jukebox (e.g. sound problems)
+   **„In der Jukebox ausblenden“** (also under „Weitere Optionen“) takes a segment out of the jukebox (e.g. sound problems)
    while keeping its timing and details; untick it to bring it back. Any agenda item except headings can be timed; marking an item the
    Ablaufplan doesn't recognise makes it a „Lied“, which can be changed.
-5. **Segments that aren't in the Ablauf:** „Abschnitt hinzufügen“ (above the list) adds one,
+5. **Segments that aren't in the Ablauf:** „Abschnitt hinzufügen“ (under „Mehr“ above the list) adds one,
    e.g. a spontaneous song. Give it a title or pick a song from the database („Lied
    verknüpfen“, so songbook and CCLI come along), set the type and mark it as usual. It is
    placed by its start time.
    **Several pieces in one agenda item** (medley, song + prayer): select the item and click
-   „Teilen: weiteren Teil anlegen“. The new part starts where the previous one ends; set its
+   „Teilen: weiteren Teil anlegen“ (under „Weitere Optionen“). The new part starts where the previous one ends; set its
    end, title or song. The agenda item itself stays the first part.
-   Better where it fits: fix the Ablaufplan itself in ChurchTools („Ablaufplan in ChurchTools
-   öffnen“ at the top opens the Dienstplan filtered to this service in a new tab, the Ablauf is
-   one click from there), then click **„Ablauf neu laden“** in the editor. It picks up the changed items and keeps unsaved marks.
+   Better where it fits: fix the Ablaufplan itself in ChurchTools („Ablaufplan in ChurchTools ↗“
+   at the top opens the Dienstplan filtered to this service in a new tab, the Ablauf is
+   one click from there), then click **„Ablauf neu laden“** (under „Mehr“) in the editor. It picks up the changed items and keeps unsaved marks.
 6. **„Speichern und veröffentlichen“** saves the service and updates its catalog entry, so
    members see it after reloading the jukebox. If someone else saved the same service in the
    meantime, the editor says who and when and offers „Trotzdem speichern“.
@@ -145,7 +145,7 @@ rights. Needs a YouTube Data API key once:
 2. Edit the key: "Application restrictions" → "Websites", add
    `https://example-test.church.tools/*` and `https://example.church.tools/*`;
    "API restrictions" → only "YouTube Data API v3".
-3. Verwaltung → **Aufnahmen finden**: enter the channel (`@handle`, channel id or channel
+3. Verwaltung → section **YouTube-Kanal**: enter the channel (`@handle`, channel id or channel
    link) and the key, then "Speichern". The key is stored in the category „Einstellungen“
    (admins only) and is never written into a backup file.
 
@@ -172,7 +172,7 @@ the Cloud Console and enter it in the Verwaltung.
 
 ## Rough timing suggestions in the editor
 
-In „Details bearbeiten“, **„Fehlende Marken grob vorschlagen“** fills start and end of every
+In the editor („Bearbeiten“), **„Zeitmarken vorschlagen“** fills start and end of every
 segment without a timing from the Ablaufplan's planned times. Best: mark the first song
 exactly first, then click it; the others are placed relative to it. Without any mark, the live
 stream's start is used (needs the YouTube key above; 1 quota unit). Each suggestion shows as
@@ -182,7 +182,7 @@ or click „Vorschlag passt“. „Ungeprüfte Vorschläge verwerfen“ removes 
 # Segment-Finder: suggestions from the audio (local script)
 
 `tools/segment-finder` (see its README) finds the songs in a recording on the PC and writes
-`out/<date>_<video>.segments.json`. In the editor, **„Vorschläge aus Datei laden“** reads that
+`out/<date>_<video>.segments.json`. In the editor, **„Vorschläge aus Datei laden“** (under „Mehr“) reads that
 file (it must belong to the recording entered for the service, and to this event when the script
 read the Ablauf from ChurchTools) and fills its marks in as suggestions to check. Nothing is
 stored until the admin saves; segments that already have a mark are not touched. No new rights.
