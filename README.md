@@ -8,7 +8,7 @@ visitor's own ChurchTools session.
 **Version 1.0.** Pages: the jukebox (default), `?view=admin` (Verwaltung: settings, recordings,
 publishing, backup), `?view=editor&event=<id>` (timing editor) and `?view=diagnose`
 (diagnostics). Install, rights, updates and backups: [INSTALL.md](INSTALL.md). Day-to-day work
-for editors (German): [docs/anleitung-redaktion.md](docs/anleitung-redaktion.md).
+for editors (German): [docs/anleitung-bearbeiter.md](docs/anleitung-bearbeiter.md).
 
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
 (commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
