@@ -101,6 +101,12 @@ function parseOverride(value: unknown, path: string): SegmentOverride {
     if (value.without !== undefined) override.without = parsePersonIds(value.without, path);
     if (value.hidden === true) override.hidden = true;
     if (typeof value.title === 'string' && value.title.trim()) override.title = value.title.trim();
+    if (value.songId !== undefined) {
+        if (typeof value.songId !== 'number' || !Number.isSafeInteger(value.songId) || value.songId <= 0) {
+            fail(t('{path}: {field} ungültig', { path, field: 'songId' }));
+        }
+        override.songId = value.songId;
+    }
     return override;
 }
 

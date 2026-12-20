@@ -45,6 +45,11 @@ export interface SegmentOverride {
     hidden?: boolean;
     /** Title for listeners set by the admin (e.g. a sermon's topic); else the automatic one. */
     title?: string;
+    /**
+     * Song from the song database linked by the admin, for items the Ablauf doesn't link (e.g. a
+     * block called "Lobpreis"); wins over the Ablauf's link. Supplies name, songbook and CCLI.
+     */
+    songId?: number;
 }
 
 export interface CatalogPerson {

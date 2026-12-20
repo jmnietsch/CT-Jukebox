@@ -61,6 +61,27 @@ describe('catalogSegments', () => {
         expect(result[0]).toMatchObject({ title: 'FJ5, 126 - Ich folge dir', book: 'FJ5', number: '126', songId: 47 });
     });
 
+    /**
+     * Claim: A song linked by the admin to an agenda item names it and brings songbook and CCLI,
+     * and wins over the Ablauf's link; the admin's own title wins over both.
+     */
+    it('applies the admin\'s song link and title to agenda items', () => {
+        const linked = catalogSegments(agenda, songsById, { segments: { '901': { songId: 65 } } });
+        expect(linked[0]).toMatchObject({
+            agendaItemId: 901,
+            title: 'FJ4, 130 - Heilig, heilig das Lamm Gottes',
+            songId: 65,
+            arrangementId: null,
+            ccli: '5561759',
+            book: 'FJ4',
+            number: '130',
+            fromTextItem: false,
+        });
+        const titled = catalogSegments(agenda, songsById, { segments: { '901': { songId: 65, title: 'Teil 1' } } });
+        expect(titled[0]).toMatchObject({ title: 'Teil 1', songId: 65, book: 'FJ4' });
+        expect(linkedSongIds(agenda, { segments: { '901': { songId: 99 } } })).toEqual([47, 65, 99]);
+    });
+
     it('places hand-added segments: parts after their item, free ones by start time', () => {
         const t = (startSec: number) => ({ startSec, endSec: startSec + 10, gainDb: 0 });
         const result = catalogSegments(agenda, songsById, {
