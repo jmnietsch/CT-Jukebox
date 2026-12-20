@@ -140,3 +140,7 @@ OpenAPI 3.1, downloaded 2026-11-25):
 | `/custommodules/...` (KV store) | **no** | Only the schemas (`CustomModule*`) are in the spec, not the paths. Paths come from the boilerplate README. **Unverified.** On 2026-11-25, before the extension was installed, both `GET /custommodules` and `GET /custommodules/lobpreis-jukebox` answered 404 `Not found.`, with and without login. |
 
 Auth header format `Authorization: Login <token>` is from the spec's security schemes.
+
+## License
+
+[MIT](LICENSE)
