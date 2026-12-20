@@ -1,7 +1,7 @@
 import type { ChannelVideo } from './dataApi';
 
 /**
- * Suggests the recording for each service (PLAN.md Phase 3, decision D5), with the rules of
+ * Suggests the recording for each service, with the rules of
  * the prototype's `tools/youtube match`: only public, embeddable videos of at least 45 min;
  * same day as the service; closest start time wins, "Gottesdienst" in the title breaks ties.
  * New here: a date in the title ("Gottesdienst 25.01.2026 - …") also counts as that day.

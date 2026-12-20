@@ -29,3 +29,7 @@ releases
 .cert
 
 public/segment-finder.zip
+
+# Private data of one church (prototype setlists, hand timings, detection exports)
+data/import/
+tools/segment-finder/tests/data/

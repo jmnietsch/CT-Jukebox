@@ -1,8 +1,7 @@
 # Installing the Phase-0 spike (for the ChurchTools admin)
 
 Menu names come from the boilerplate ("Admin → Extensions → Upload Extension") and may be
-worded differently in our German ChurchTools. Please note the real names in
-SPIKE_RESULTS.md.
+worded differently in a German ChurchTools.
 
 ## What to upload
 
@@ -27,8 +26,7 @@ which one worked.
 
 ## Test runs
 
-Do each run on the page, then click **„Bericht kopieren“** and paste the text to me
-(or into SPIKE_RESULTS.md under "Raw reports").
+Do each run on the page, then click **„Bericht kopieren“** and paste the text to me.
 
 | Run | Account | Browser | Extra |
 |---|---|---|---|

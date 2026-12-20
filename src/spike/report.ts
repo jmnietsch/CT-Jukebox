@@ -1,4 +1,4 @@
-/** Collects findings from all panels so they can be copied into SPIKE_RESULTS.md. */
+/** Collects findings from all panels so they can be copied into notes or an issue. */
 
 export interface Report {
     meta: Record<string, string>;

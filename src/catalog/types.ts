@@ -1,5 +1,5 @@
 /**
- * The published catalog (PLAN.md, decision D1). The jukebox admin builds it from ChurchTools
+ * The published catalog. The jukebox admin builds it from ChurchTools
  * data with their own session and writes one value per service into the extension's
  * key-value store. Listeners only ever read this, never events/agendas/persons.
  *

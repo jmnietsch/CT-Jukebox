@@ -15,7 +15,7 @@ export function navPanel(): HTMLElement {
     const { root, body } = section(
         'nav',
         '5. Navigation und Sichtbarkeit (manuell)',
-        'Diese Fragen kann nur ein Mensch beantworten. Antworten bitte in SPIKE_RESULTS.md eintragen.',
+        'Diese Fragen kann nur ein Mensch beantworten. Antworten bitte notieren.',
     );
     body.append(h('ol', {}, ...QUESTIONS.map((q) => h('li', {}, q))));
     return root;

@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", nargs="?", help="YouTube-Link oder Video-ID")
     parser.add_argument("--event", type=int, help="ChurchTools-Event-ID des Gottesdienstes (Ablauf aus CT_URL/CT_TOKEN)")
-    parser.add_argument("--prototype", action="store_true", help="die 7 Gottesdienste aus data/import/songs.prototype.json")
+    parser.add_argument("--prototype", action="store_true", help="Gottesdienste aus data/import/songs.prototype.json (private Daten, nicht im Repo)")
     parser.add_argument("--only", help="mit --prototype: nur dieses Video")
     parser.add_argument("--songs", type=Path, default=REPO / "data/import/songs.prototype.json")
     parser.add_argument("--truth", type=Path, help="Handzeiten zum Vergleich (Format timings.json); bei --prototype automatisch")

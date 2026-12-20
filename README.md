@@ -5,10 +5,9 @@ YouTube service recordings, using the official embedded YouTube player. Nothing 
 or re-hosted. It runs at `/ccm/jukebox/` on a ChurchTools instance, with the
 visitor's own ChurchTools session.
 
-**Current state: Phase 2, timing editor and backup in the Verwaltung.** Roadmap and open questions: [PLAN.md](PLAN.md).
+**Current state: Phase 2, timing editor and backup in the Verwaltung.**
 Pages: the jukebox (default), `?view=admin` to build and publish the catalog, and
-`?view=diagnose` for the Phase-0 diagnostics, whose results go into
-[SPIKE_RESULTS.md](SPIKE_RESULTS.md). Install steps are in [INSTALL.md](INSTALL.md).
+`?view=diagnose` for the Phase-0 diagnostics. Install steps are in [INSTALL.md](INSTALL.md).
 
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
 (commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
@@ -28,7 +27,6 @@ npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
 npm run deploy:folder  # same, but files inside a dist/ folder in the zip
 npm run release        # build every flavour (extension.config.json) into releases/<key>-v<version>.zip
-npm run seed:test -- --songs-backup <dir>   # fill the TEST instance (see the script's header)
 ```
 
 ## Tests
@@ -53,12 +51,13 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
 
 - `src/main.ts`: picks the view (jukebox, admin, diagnose).
 - `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox` (`app.ts` is the page).
-- `src/catalog/`: builds the published catalog (services with segments) from ChurchTools data (PLAN.md, D1).
+- `src/catalog/`: builds the published catalog (services with segments) from ChurchTools data.
 - `src/store/`: the extension's key-value store (`catalog`, `recordings`, `settings`).
 - `src/admin/`: the admin view, the timing editor, YouTube link parsing.
 - `src/youtube/`: channel video list via the YouTube Data API and the recording suggestions (Phase 3).
 - `src/spike/`, `src/panels/`: the Phase-0 diagnostics page.
-- `data/import/`: prototype data for seeding the test instance and for tests.
+- `data/import/` (git-ignored, not in the repo): optional private prototype data for the
+  segment finder's `--prototype` mode and its accuracy tests.
 
 ## Configuration
 

@@ -1,5 +1,5 @@
 /**
- * Rough start/end marks for segments that have none yet (PLAN.md Phase 3), so the admin only
+ * Rough start/end marks for segments that have none yet, so the admin only
  * checks and nudges instead of searching the whole recording.
  *
  * Sources, best first:

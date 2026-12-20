@@ -10,7 +10,6 @@
         "test": "vitest run",
         "deploy": "npm run build && node scripts/package.js",
         "deploy:folder": "npm run build && node scripts/package.js --layout=folder",
-        "seed:test": "node scripts/seed-test-instance.mjs",
         "release": "node scripts/release.mjs"
     },
     "devDependencies": {

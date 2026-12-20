@@ -15,6 +15,8 @@ from segfinder.youtube import video_id
 REPO = Path(__file__).resolve().parents[3]
 SONGS = REPO / "data/import/songs.prototype.json"
 TRUTH = REPO / "data/import/timings.prototype.json"
+# Private data, not in the repo (see README); tests that need it are skipped without it.
+PROTO = SONGS.exists() and TRUTH.exists()
 
 
 def test_video_id_from_urls():
@@ -105,7 +107,7 @@ def simulate(agenda, truth, prelude=True):
     return merge_labels([(l, a, b) for l, a, b in timeline if b > a]), power
 
 
-@pytest.mark.parametrize("agenda", [a for a in prototype_services(SONGS)], ids=lambda a: a.start[:10])
+@pytest.mark.parametrize("agenda", prototype_services(SONGS) if PROTO else [], ids=lambda a: a.start[:10])
 def test_alignment_on_simulated_prototype_services(agenda):
     truth = json.loads(TRUTH.read_text(encoding="utf-8"))
     if not any(isinstance(v, dict) and v["youtubeVideoId"] == agenda.youtube_video_id for v in truth.values()):
@@ -137,7 +139,7 @@ def test_find_sermon_skips_song_overlaps():
 from segfinder import testdata  # noqa: E402
 from segfinder.run import gain_for as _gain_for  # noqa: E402
 
-REAL = testdata.available()
+REAL = testdata.available() if PROTO else []
 
 
 @pytest.mark.skipif(not REAL, reason="keine Testdaten in tests/data")

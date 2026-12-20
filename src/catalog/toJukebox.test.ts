@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import prototypeTimings from '../../data/import/timings.prototype.json';
 import { parseTimings } from '../jukebox/data/timings';
 import { catalogToSongs } from './toJukebox';
 import type { CatalogSegment, CatalogService, SegmentTiming } from './types';
@@ -112,7 +111,11 @@ describe('parseTimings', () => {
         );
     });
 
-    it('accepts the prototype timings file', () => {
-        expect(Object.keys(parseTimings(prototypeTimings)).length).toBeGreaterThan(0);
+    it('accepts a timings file in the prototype format', () => {
+        const prototypeTimings = {
+            '101': { youtubeVideoId: 'testVideo01', startSec: 1441.5, endSec: 1582.3, gainDb: -5 },
+            '102': { youtubeVideoId: 'testVideo01', startSec: 4938, endSec: 5157 },
+        };
+        expect(Object.keys(parseTimings(prototypeTimings))).toEqual(['101', '102']);
     });
 });
