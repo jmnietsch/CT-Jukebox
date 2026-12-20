@@ -17,6 +17,11 @@ First production release.
 - Fix: entering a recording or accepting suggestions in the Verwaltung no longer overwrites
   time marks saved in the editor after the Verwaltung was opened.
 - Vite 8.4.4 (development server advisory GHSA-p4f5-76q4-ffq7; the zip is not affected).
+- The church's time zone is a setting (Einstellungen → „Zeitzone der Gemeinde“), pre-filled with
+  the browser's zone, instead of a fixed Europe/Berlin.
+- The Verwaltung's quick-start copy of the service list now lives only for the browser session
+  and per logged-in person (it used to stay in the browser after logout). A copy left by an
+  older version is removed on the next visit.
 
 ## 0.x (development)
 

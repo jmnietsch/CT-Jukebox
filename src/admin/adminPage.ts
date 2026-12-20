@@ -8,7 +8,7 @@ import {
     type CtApi,
     type SourceSnapshot,
 } from '../catalog/ctSource';
-import { DEFAULT_MUSIC_SERVICES, DEFAULT_SERMON_SERVICES, DEFAULT_SETTINGS } from '../catalog/build';
+import { DEFAULT_MUSIC_SERVICES, DEFAULT_SERMON_SERVICES, DEFAULT_SETTINGS, isTimeZone } from '../catalog/build';
 import type { CatalogService, RecordingEntry } from '../catalog/types';
 import {
     diffCatalog,
@@ -36,6 +36,7 @@ import {
     readSettings,
     saveSettings,
     serviceNames,
+    timeZoneOf,
     type Focus,
     type JukeboxSettings,
 } from '../store/settings';
@@ -53,7 +54,7 @@ import '../jukebox/styles/base.css';
 import './admin.css';
 import { el, errorText } from './dom';
 import { serviceHref } from './serviceHref';
-import { cacheMatches, readPreviewCache, writePreviewCache } from './previewCache';
+import { cacheMatches, dropLegacyPreviewCache, previewCacheScope, readPreviewCache, writePreviewCache } from './previewCache';
 import { appName } from '../utils/appName';
 import { locale, t } from '../i18n/i18n';
 import { setPageTitle } from '../utils/pageTitle';
@@ -67,13 +68,15 @@ export interface AdminOptions {
     editorHref: (eventId: number) => string;
     /** ChurchTools' address, for links to the service there. */
     ctBase?: string;
+    /** Who is logged in; the list kept in the browser is theirs alone. */
+    personId?: number;
 }
 
 /** Ablaufpläne of services this recent are read again on every visit; older ones on "Neu laden" and on publishing. */
 const RECENT_DAYS = 30;
 
-function today(): string {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+function today(timeZone: string): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
 }
 
 /**
@@ -114,6 +117,14 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const markStep = el('span', {}, t('Lieder markieren'));
     const musicInput = el('input', { type: 'text', class: 'field-control', id: 'music-services', placeholder: 'Musik' });
     const sermonInput = el('input', { type: 'text', class: 'field-control', id: 'sermon-services', placeholder: 'Predigt' });
+    const timeZoneInput = el('input', {
+        type: 'text',
+        class: 'field-control',
+        id: 'time-zone',
+        placeholder: 'Europe/Berlin',
+        autocomplete: 'off',
+        spellcheck: 'false',
+    });
     const saveSettingsButton = el('button', { type: 'button', class: 'button button-secondary' }, t('Einstellungen speichern'));
     const settingsStatus = el('p', { class: 'admin-log', role: 'status' });
     const reloadButton = el(
@@ -234,6 +245,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     el('label', { for: 'focus' }, t('Schwerpunkt'), focusSelect),
                     el('label', { for: 'music-services' }, t('Dienst Musik (wer spielt)'), musicInput),
                     el('label', { for: 'sermon-services' }, t('Dienst Predigt (wer predigt)'), sermonInput),
+                    el('label', { for: 'time-zone' }, t('Zeitzone der Gemeinde'), timeZoneInput),
                     saveSettingsButton,
                 ),
                 settingsStatus,
@@ -290,7 +302,9 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     /** False until the recordings are read from the store; until then the cached list is read-only. */
     let recordingsLoaded = false;
     /** The list of the last visit, shown until this visit's own build is done. */
-    let cached = readPreviewCache(options.extensionKey);
+    const cacheScope = previewCacheScope(options.extensionKey, options.personId);
+    dropLegacyPreviewCache(options.extensionKey);
+    let cached = readPreviewCache(cacheScope);
     /** Ablaufpläne and songs of the last build, so older services are not asked for every time. */
     let snapshot: SourceSnapshot | null = cached?.snapshot ?? null;
     let pendingBackup: JukeboxBackup | null = null;
@@ -308,6 +322,11 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         return settings?.data ?? DEFAULT_JUKEBOX_SETTINGS;
     }
 
+    /** The church's time zone: from the Einstellungen, else this browser's. */
+    function timeZone(): string {
+        return timeZoneOf(settings?.data);
+    }
+
     function currentFocus(): Focus {
         return currentSettings().focus ?? DEFAULT_FOCUS;
     }
@@ -322,17 +341,20 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             return ids;
         });
         return readSource(options.api, {
-            settings: { ...DEFAULT_SETTINGS, ...serviceNames(currentSettings()) },
+            settings: { ...DEFAULT_SETTINGS, ...serviceNames(currentSettings()), timeZone: timeZone() },
             from: config.fromDate,
-            until: today(),
+            until: today(timeZone()),
             calendarIds,
-            reuse: full || !snapshot ? undefined : { snapshot, refreshFrom: addDays(today(), -RECENT_DAYS) },
+            reuse: full || !snapshot ? undefined : { snapshot, refreshFrom: addDays(today(timeZone()), -RECENT_DAYS) },
         });
     }
 
     async function build(full: boolean, started?: Promise<CatalogSource>): Promise<CatalogService[]> {
         const config = currentSettings();
-        const source = await withServiceNames(options.api, await (started ?? startSource(config, full)), serviceNames(config));
+        const source = await withServiceNames(options.api, await (started ?? startSource(config, full)), {
+            ...serviceNames(config),
+            timeZone: timeZone(),
+        });
         const result = await assembleCatalog(options.api, source, (eventId) => recordings.get(eventId)?.data ?? null);
         snapshot = result.snapshot;
         const missing = result.withoutAgenda.length;
@@ -340,7 +362,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             t('Mit Ablaufplan seit {date}', { date: formatDate(config.fromDate) }) +
             (missing ? t('; {count} ohne Ablaufplan fehlen im Katalog.', { count: missing }) : '.');
         const services = result.services.sort((a, b) => b.startDate.localeCompare(a.startDate));
-        writePreviewCache(options.extensionKey, {
+        writePreviewCache(cacheScope, {
             savedAt: new Date().toISOString(),
             fromDate: config.fromDate,
             calendarNames: config.calendarNames,
@@ -562,7 +584,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             });
         });
         const time = new Date(suggestion.videoTime).toLocaleString(locale(), {
-            timeZone: 'Europe/Berlin',
+            timeZone: timeZone(),
             day: '2-digit',
             month: '2-digit',
             hour: '2-digit',
@@ -615,7 +637,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         const taken = new Set(
             [...recordings.values()].map((value) => value.data.youtubeVideoId).filter((id): id is string => !!id),
         );
-        suggestions = suggestRecordings(open, videos, taken);
+        suggestions = suggestRecordings(open, videos, taken, { timeZone: timeZone() });
         renderRows();
         const sure = [...suggestions.values()].filter((suggestion) => suggestion.confidence === 'high').length;
         acceptAllButton.hidden = sure === 0;
@@ -709,6 +731,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         focusSelect.value = currentFocus();
         musicInput.value = serviceNames(currentSettings()).musicServiceNames.join(', ');
         sermonInput.value = serviceNames(currentSettings()).sermonServiceNames.join(', ');
+        timeZoneInput.value = timeZone();
         markStep.textContent = currentFocus() === 'sermons' ? t('Predigten markieren') : t('Lieder markieren');
         channelInput.value = currentSettings().youtubeChannel ?? '';
         apiKeyInput.value = currentSettings().youtubeApiKey ?? '';
@@ -759,13 +782,18 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(fromInput.value) || names.length === 0) {
                 throw new Error(t('Bitte ein Datum und mindestens einen Kalender angeben.'));
             }
+            const zone = timeZoneInput.value.trim();
+            if (!isTimeZone(zone)) {
+                throw new Error(t('Zeitzone nicht erkannt. Erwartet wird ein Name wie „Europe/Berlin“ oder „America/Chicago“.'));
+            }
             const focus: Focus = isFocus(focusSelect.value) ? focusSelect.value : DEFAULT_FOCUS;
             const list = (input: HTMLInputElement) =>
                 input.value
                     .split(',')
                     .map((name) => name.trim())
                     .filter(Boolean);
-            const next: JukeboxSettings = { ...currentSettings(), fromDate: fromInput.value, calendarNames: names, focus };
+            // Stored from the first save on, so the dates don't depend on where an admin's browser is.
+            const next: JukeboxSettings = { ...currentSettings(), fromDate: fromInput.value, calendarNames: names, focus, timeZone: zone };
             const music = list(musicInput);
             const sermon = list(sermonInput);
             // Empty or the default: not stored, so the default applies.

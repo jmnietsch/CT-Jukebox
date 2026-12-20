@@ -75,7 +75,28 @@ export interface CatalogSettings {
     sermonServiceNames: string[];
     /** Service ids of those Dienste, for the eventServices fallback. */
     sermonServiceIds: number[];
+    /** IANA zone the service dates are in (a service at 23:30 UTC may be the next day locally). */
     timeZone: string;
+}
+
+/** The zone of whoever looks at the page; UTC where the browser doesn't say. */
+export function browserTimeZone(): string {
+    try {
+        return new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+        return 'UTC';
+    }
+}
+
+/** Is this a zone name the browser knows ("Europe/Berlin", "America/Chicago")? */
+export function isTimeZone(value: unknown): value is string {
+    if (typeof value !== 'string' || !value.trim()) return false;
+    try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: value });
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 export const DEFAULT_MUSIC_SERVICES: readonly string[] = ['Musik'];
@@ -86,7 +107,8 @@ export const DEFAULT_SETTINGS: CatalogSettings = {
     musicServiceIds: [],
     sermonServiceNames: [...DEFAULT_SERMON_SERVICES],
     sermonServiceIds: [],
-    timeZone: 'Europe/Berlin',
+    // The church's zone comes from the Einstellungen (store/settings.ts); this is the fallback.
+    timeZone: browserTimeZone(),
 };
 
 export function localDate(iso: string, timeZone: string): string {

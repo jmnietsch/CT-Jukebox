@@ -60,7 +60,7 @@ import {
 } from './editorModel';
 import { parseYouTubeId } from './youtubeId';
 import { parseChapters, prefillMarks, type PrefillAnchor, type PrefillItem, type PrefillMark, type PrefillSource } from './prefill';
-import { DEFAULT_JUKEBOX_SETTINGS, readSettings, serviceNames } from '../store/settings';
+import { DEFAULT_JUKEBOX_SETTINGS, readSettings, serviceNames, timeZoneOf } from '../store/settings';
 import { audioMarksFor, parseSegmentsFile, type AudioSuggestions } from './segmentsFile';
 import { fetchVideo, type ChannelVideo } from '../youtube/dataApi';
 import '../jukebox/styles/base.css';
@@ -135,7 +135,13 @@ async function load(main: HTMLElement, options: EditorOptions): Promise<void> {
     ]);
     const names = serviceNames(settings?.data ?? DEFAULT_JUKEBOX_SETTINGS);
     const [musicIds, sermonIds] = await serviceIds(api, [names.musicServiceNames, names.sermonServiceNames]);
-    const catalogSettings: CatalogSettings = { ...DEFAULT_SETTINGS, ...names, musicServiceIds: musicIds, sermonServiceIds: sermonIds };
+    const catalogSettings: CatalogSettings = {
+        ...DEFAULT_SETTINGS,
+        ...names,
+        musicServiceIds: musicIds,
+        sermonServiceIds: sermonIds,
+        timeZone: timeZoneOf(settings?.data),
+    };
     if (!agenda) {
         main.replaceChildren(
             el('p', { class: 'banner error-message' }, t('Dieser Gottesdienst hat keinen Ablaufplan. Bitte zuerst in ChurchTools anlegen.')),
@@ -434,7 +440,7 @@ class Editor {
 
     private build(main: HTMLElement): void {
         const { event } = this.data;
-        const date = event.startDate ? formatDate(localDate(event.startDate, DEFAULT_SETTINGS.timeZone)) : '';
+        const date = event.startDate ? formatDate(localDate(event.startDate, this.data.settings.timeZone)) : '';
         setPageTitle(t('{date} bearbeiten', { date }));
         this.playButton.innerHTML = icon('play');
         this.playButton.setAttribute('aria-label', t('Abspielen'));
@@ -502,7 +508,7 @@ class Editor {
                 href: serviceHref(
                     this.options.ctBase,
                     this.options.eventId,
-                    event.startDate ? localDate(event.startDate, DEFAULT_SETTINGS.timeZone) : '',
+                    event.startDate ? localDate(event.startDate, this.data.settings.timeZone) : '',
                 ),
                 target: '_blank',
                 rel: 'noopener',

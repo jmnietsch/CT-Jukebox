@@ -132,7 +132,7 @@ function text(node: Element | null | undefined): string {
     return (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-async function mountPage(kv: FakeKv = seededKv(), api: FakeCtApi = ctApi()): Promise<Page> {
+async function mountPage(kv: FakeKv = seededKv(), api: FakeCtApi = ctApi(), personId?: number): Promise<Page> {
     const app = document.createElement('div');
     document.body.replaceChildren(app);
     mountAdmin(app, {
@@ -142,6 +142,7 @@ async function mountPage(kv: FakeKv = seededKv(), api: FakeCtApi = ctApi()): Pro
         jukeboxHref: 'index.html',
         diagnoseHref: 'diagnose.html',
         editorHref: (eventId) => `editor.html#${eventId}`,
+        personId,
     });
     const page: Page = {
         app,
@@ -229,6 +230,7 @@ beforeAll(() => {
 
 beforeEach(() => {
     // The page keeps its last service list here; each test starts without one.
+    sessionStorage.clear();
     localStorage.clear();
     downloads.length = 0;
     lastBlob = null;
@@ -702,7 +704,7 @@ describe('admin page: filters', () => {
 describe('admin page: settings', () => {
     /**
      * Claim: "Einstellungen speichern" stores the start date and calendar list and reloads the services with them.
-     * Checks: the single settings value in the KV equals the entered date and trimmed calendar names (API key and channel kept), the status "Einstellungen gespeichert.", the reload asked ChurchTools for events from the new date, and the service of the newly added calendar "Abendgottesdienst" (2071) is now listed.
+     * Checks: the single settings value in the KV equals the entered date and trimmed calendar names (API key and channel kept, and the time zone shown in the form, here the test machine's Europe/Berlin), the status "Einstellungen gespeichert.", the reload asked ChurchTools for events from the new date, and the service of the newly added calendar "Abendgottesdienst" (2071) is now listed.
      */
     it('saves start date and calendars and reloads with them', async () => {
         const kv = seededKv({ ...baseSettings, youtubeChannel: '@gemeinde', youtubeApiKey: 'AIza-secret' });
@@ -723,6 +725,7 @@ describe('admin page: settings', () => {
                 youtubeChannel: '@gemeinde',
                 youtubeApiKey: 'AIza-secret',
                 focus: 'songs',
+                timeZone: 'Europe/Berlin',
             },
         ]);
         expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert.');
@@ -774,7 +777,7 @@ describe('admin page: settings', () => {
         page.input('sermon-services').value = 'Predigt';
         page.button('Einstellungen speichern').click();
         await page.settled();
-        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'songs', musicServices: ['Band', 'Musik'] }]);
+        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'songs', timeZone: 'Europe/Berlin', musicServices: ['Band', 'Musik'] }]);
         expect(page.input('music-services').value).toBe('Band, Musik');
 
         page.input('music-services').value = 'Band';
@@ -813,7 +816,7 @@ describe('admin page: settings', () => {
 
     /**
      * Claim: On a fresh install, saving the settings creates the settings entry (there was none before).
-     * Checks: the KV had no settings category before and exactly one settings value with the entered values after.
+     * Checks: the KV had no settings category before and exactly one settings value with the entered values (and the browser's time zone, Europe/Berlin in the tests) after.
      */
     it('creates the settings on a fresh install', async () => {
         const kv = fakeKv();
@@ -823,8 +826,46 @@ describe('admin page: settings', () => {
         page.button('Einstellungen speichern').click();
         await page.settled();
         expect(kv.dump().settings).toEqual([
-            { version: 1, fromDate: '2026-11-01', calendarNames: ['Gottesdienst'], focus: 'songs' },
+            { version: 1, fromDate: '2026-11-01', calendarNames: ['Gottesdienst'], focus: 'songs', timeZone: 'Europe/Berlin' },
         ]);
+    });
+
+    /**
+     * Claim: The date of a service is its local date in the time zone from the Einstellungen, not in a fixed zone.
+     * Checks: with the stored time zone "Pacific/Honolulu" the field shows it, and after publishing, the service that starts 2026-11-22 09:00 UTC (the evening of the 21st in Honolulu) is in the catalog with the date 2026-11-21.
+     */
+    it('dates services in the time zone of the settings', async () => {
+        const kv = seededKv({ ...baseSettings, timeZone: 'Pacific/Honolulu' });
+        const page = await mountPage(kv);
+        expect(page.input('time-zone').value).toBe('Pacific/Honolulu');
+
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+
+        const published = (kv.dump().catalog as CatalogService[]).find((s) => s.eventId === OPEN)!;
+        expect(published.date).toBe('2026-11-21');
+    });
+
+    /**
+     * Claim: Without a stored time zone the form shows the browser's, and a name that is no time zone is refused.
+     * Checks: the field shows "Europe/Berlin" (the zone the tests run in); saving "Mars/Olympus" shows "Zeitzone nicht erkannt" and writes nothing; saving "America/Chicago" stores it.
+     */
+    it('takes the browser time zone as default and refuses unknown zones', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        expect(page.input('time-zone').value).toBe('Europe/Berlin');
+
+        const before = writes(kv).length;
+        page.input('time-zone').value = 'Mars/Olympus';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(page.sectionStatus('Einstellungen')).toContain('Zeitzone nicht erkannt');
+        expect(writes(kv).length).toBe(before);
+
+        page.input('time-zone').value = 'America/Chicago';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect((kv.dump().settings as JukeboxSettings[])[0].timeZone).toBe('America/Chicago');
     });
 });
 
@@ -1274,6 +1315,32 @@ describe('admin page: YouTube recording search', () => {
 // ---------------------------------------------------------------------------------------------
 
 describe('cached service list', () => {
+    /**
+     * Claim: The list kept for the next visit does not outlive the browser session and belongs to the logged-in person only.
+     * Checks: after a visit as person 17 nothing is in localStorage (a copy left there by an older version is removed), the list is in sessionStorage under a key with that person's id, and a visit as person 18 does not start with the cached rows (the table shows "Lädt Gottesdienste …" right after mounting).
+     */
+    it('keeps the list in the session of the logged-in person only', async () => {
+        localStorage.setItem('lobpreis-jukebox:admin-preview', '{"old":true}');
+        await mountPage(seededKv(), ctApi(), 17);
+
+        expect(localStorage.length).toBe(0);
+        expect(Object.keys(sessionStorage)).toEqual(['lobpreis-jukebox:u17:admin-preview']);
+
+        const app = document.createElement('div');
+        document.body.replaceChildren(app);
+        mountAdmin(app, {
+            api: ctApi(),
+            kv: seededKv().client,
+            extensionKey: 'lobpreis-jukebox',
+            jukeboxHref: 'index.html',
+            diagnoseHref: 'diagnose.html',
+            editorHref: (eventId) => `editor.html#${eventId}`,
+            personId: 18,
+        });
+        expect(app.querySelectorAll('tbody a[href^="editor.html#"]').length).toBe(0);
+        await flush();
+    });
+
     /**
      * Claim: On the second visit the services of the last visit are shown at once, before ChurchTools has answered, and are replaced when the fresh list is there.
      * Checks: after a first full load, a second mount shows the same rows synchronously (read-only: the table body is inert) with a "wird aktualisiert" status; after loading the body is no longer inert and the rows are still there.

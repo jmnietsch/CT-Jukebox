@@ -1,4 +1,4 @@
-import { DEFAULT_MUSIC_SERVICES, DEFAULT_SERMON_SERVICES } from '../catalog/build';
+import { browserTimeZone, DEFAULT_MUSIC_SERVICES, DEFAULT_SERMON_SERVICES, isTimeZone } from '../catalog/build';
 import type { KvStore, StoredValue } from './kv';
 
 /**
@@ -35,6 +35,16 @@ export interface JukeboxSettings {
     musicServices?: string[];
     /** Dienst names of the sermon (who preached, and Ablaufpunkte called so); missing means "Predigt". */
     sermonServices?: string[];
+    /**
+     * The church's time zone (IANA name), for the date of a service and of a recording.
+     * Missing means the zone of the admin's browser; saving the Einstellungen stores it.
+     */
+    timeZone?: string;
+}
+
+/** The time zone to build the catalog with. */
+export function timeZoneOf(settings: JukeboxSettings | null | undefined): string {
+    return isTimeZone(settings?.timeZone) ? settings.timeZone : browserTimeZone();
 }
 
 /** The Dienst names to build the catalog with. */
