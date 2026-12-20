@@ -733,10 +733,10 @@ describe('editor page: save conflicts and failures', () => {
 
     /**
      * Claim: Even on a fresh install (no "recordings" category yet when the page loaded), a recording another editor created meanwhile is detected as a conflict and not duplicated.
-     * Checks: the conflict status text, and that the store holds only the other editor's entry for this event.
-     * Known bug: KvStore caches the category list at load; saveRecordingChecked re-reads "recordings" through that stale cache, finds no category, sees no conflict and POSTs a second entry for the same event.
+     * Checks: the conflict status text, that the store holds only the other editor's entry for this event, and that the page never POSTed a (second) "recordings" category.
+     * Fixed bug: KvStore cached the category list at load, so the conflict check looked through the stale cache, saw no conflict and POSTed a second entry.
      */
-    it.fails('conflict on a fresh install (category created by someone else after load) is detected', async () => {
+    it('conflict on a fresh install (category created by someone else after load) is detected', async () => {
         const kv = fakeKv();
         const { app, player } = await mount({ kv, recording: null });
         player.becomeReady();
@@ -749,6 +749,7 @@ describe('editor page: save conflicts and failures', () => {
 
         expect(statusOf(app).textContent).toContain('von Maria Anders geändert');
         expect(recordings(kv)).toEqual([theirs]);
+        expect(kv.calls.filter((call) => call === 'POST /custommodules/4/customdatacategories')).toEqual([]);
     });
 
     /**

@@ -211,17 +211,26 @@ describe('YouTubeController: starting a song at its start second', () => {
     });
 
     /**
-     * Claim: Pressing play on a song without timing does not start the player in any way.
-     * Checks: after setSong with startSec/endSec null, play() sends no loadVideoById, cueVideoById or playVideo.
-     * Known bug: YouTubeController.play() falls through to player.playVideo() when the active song has no timing (pendingAutoplay is false and endedHandled is false), so the stopped player is resumed with whatever video it had. Remove it.fails once play() returns early for songs without startSec/endSec.
+     * Claim: Pressing play on a song without timing does not start the player in any way, not even resuming the video of the song played before.
+     * Checks: case 1: fresh player, setSong(untimed) then play() sends no loadVideoById, cueVideoById or playVideo. Case 2: a timed song was loaded and played first; after switching to an untimed song, play() sends no further loadVideoById, cueVideoById or playVideo.
+     * Fixed bug: play() fell through to player.playVideo() for a song without timing, resuming whatever video was loaded.
      */
-    it.fails('play() on a song without timing sends no playVideo', () => {
+    it('play() on a song without timing sends no playVideo', () => {
         h.ready();
         h.controller.setSong(song({ startSec: null, endSec: null }), true);
         h.controller.play();
         expect(h.commands('loadVideoById')).toHaveLength(0);
         expect(h.commands('cueVideoById')).toHaveLength(0);
         expect(h.commands('playVideo')).toHaveLength(0);
+
+        h.controller.setSong(song(), true);
+        h.controller.play();
+        expect(h.commands('loadVideoById').length + h.commands('playVideo').length).toBeGreaterThan(0);
+        const counts = () => ['loadVideoById', 'cueVideoById', 'playVideo'].map((name) => h.commands(name).length);
+        h.controller.setSong(song({ startSec: null, endSec: null }), false);
+        const before = counts();
+        h.controller.play();
+        expect(counts()).toEqual(before);
     });
 });
 
