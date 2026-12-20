@@ -395,6 +395,28 @@
   white-space: nowrap;
 }
 
+.admin-action-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Hide/show: an eye, quieter than the edit button. */
+.admin .admin-hide {
+  color: var(--text-muted);
+  border-color: var(--line);
+}
+
+.admin .admin-hide:hover {
+  color: var(--text);
+}
+
+/* Hidden services are listed only under "Ausgeblendet", dimmed. */
+.admin-table tr.is-hidden td:not(.admin-action) {
+  opacity: 0.55;
+}
+
 /* No recording yet: nothing to mark, so the button steps back. */
 .admin .admin-edit.is-muted {
   color: var(--text-muted);

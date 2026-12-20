@@ -17,7 +17,9 @@ import {
     readPublished,
     readRecordings,
     saveRecording,
+    setServiceHidden,
     unpublishedEventIds,
+    withoutHidden,
 } from '../store/jukeboxData';
 import {
     backupFileName,
@@ -42,6 +44,7 @@ import {
 } from '../store/settings';
 import { formatDate } from '../jukebox/ui/format';
 import { initThemeToggle } from '../jukebox/ui/theme';
+import { icon } from '../jukebox/ui/icons';
 import { parseYouTubeId } from './youtubeId';
 import { fetchChannelVideos, parseChannel } from '../youtube/dataApi';
 import {
@@ -368,18 +371,31 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             calendarNames: config.calendarNames,
             summary: summary.textContent ?? '',
             services,
+            hiddenIds: services.filter(isHidden).map((service) => service.eventId),
             snapshot: result.snapshot,
         });
         return services;
     }
 
     type ServiceState = 'none' | 'open' | 'done';
-    type Filter = 'all' | ServiceState;
+    type Filter = 'all' | ServiceState | 'hidden';
     let filter: Filter = 'all';
     /** Services whose published state differs from the preview (A3). */
     let unpublished = new Set<number>();
     /** Recordings saved here since the last build; the preview does not show them yet. */
     const changedHere = new Set<number>();
+
+    /** Hidden by the admin: not published, not counted, listed only under "Ausgeblendet". */
+    function isHidden(service: CatalogService): boolean {
+        // Before the store is read, the cached list is shown with what was hidden then.
+        if (!recordingsLoaded) return cached?.hiddenIds?.includes(service.eventId) ?? false;
+        return recordings.get(service.eventId)?.data.hidden === true;
+    }
+
+    /** The services that are not hidden: what is published, counted and searched for. */
+    function listed(): CatalogService[] {
+        return preview.filter((service) => !isHidden(service));
+    }
 
     function videoIdOf(service: CatalogService): string | null {
         // Before the store is read, the cached list is shown with the video it was built with.
@@ -432,22 +448,28 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     }
 
     async function refreshPublishState(published?: ReturnType<typeof readPublished>): Promise<void> {
-        unpublished = unpublishedEventIds(diffCatalog(await (published ?? readPublished(requireStore())), preview));
+        unpublished = unpublishedEventIds(
+            diffCatalog(await (published ?? readPublished(requireStore())), withoutHidden(preview, recordings)),
+        );
         changedHere.clear();
         updatePublishState();
     }
 
     function renderFilters(): void {
-        const counts: Record<Filter, number> = { all: preview.length, none: 0, open: 0, done: 0 };
-        for (const service of preview) counts[serviceState(service).state] += 1;
+        const shown = listed();
+        const counts: Record<Filter, number> = { all: shown.length, none: 0, open: 0, done: 0, hidden: preview.length - shown.length };
+        for (const service of shown) counts[serviceState(service).state] += 1;
+        // Nothing hidden (any more): the chip goes, and with it its selection.
+        if (counts.hidden === 0 && filter === 'hidden') filter = 'all';
         const labels: Record<Filter, string> = {
             all: t('Alle'),
             none: t('Ohne Aufnahme'),
             open: t('Zeitmarken offen'),
             done: t('Fertig'),
+            hidden: t('Ausgeblendet'),
         };
         filterBar.replaceChildren(
-            ...(Object.keys(labels) as Filter[]).map((key) => {
+            ...(Object.keys(labels) as Filter[]).filter((key) => key !== 'hidden' || counts.hidden > 0).map((key) => {
                 const chip = el(
                     'button',
                     { type: 'button', class: 'admin-chip', 'aria-pressed': String(filter === key) },
@@ -484,7 +506,10 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     function renderAllRows(): void {
         renderFilters();
-        const visible = preview.filter((service) => filter === 'all' || serviceState(service).state === filter);
+        const visible =
+            filter === 'hidden'
+                ? preview.filter(isHidden)
+                : listed().filter((service) => filter === 'all' || serviceState(service).state === filter);
         if (visible.length === 0) {
             tableBody.replaceChildren(
                 messageRow(preview.length ? t('Keine Gottesdienste in dieser Auswahl.') : t('Keine Gottesdienste mit Ablaufplan im Zeitraum.')),
@@ -512,13 +537,29 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }, '↗');
         const statusCell = el('td', { class: 'admin-status' });
         const edit = el('a', { href: options.editorHref(service.eventId) }, t('Bearbeiten'));
-        const row = el('tr', { 'data-event': String(service.eventId) });
+        const hidden = isHidden(service);
+        const label = hidden
+            ? t('Gottesdienst vom {date} wieder einblenden', { date: formatDate(service.date) })
+            : t('Gottesdienst vom {date} ausblenden (z. B. ohne Aufnahme): nicht im Katalog, nicht gezählt', {
+                  date: formatDate(service.date),
+              });
+        const hideButton = el('button', {
+            type: 'button',
+            class: 'button button-secondary button-icon admin-hide',
+            'aria-label': label,
+            title: label,
+        });
+        hideButton.innerHTML = icon(hidden ? 'eyeOff' : 'eye');
+        hideButton.addEventListener('click', () => void toggleHidden(service, !hidden, hideButton));
+        const row = el('tr', { 'data-event': String(service.eventId), class: hidden ? 'is-hidden' : '' });
 
         /** Updates status, link and button after a change, without rebuilding the row (keeps focus). */
         function refresh(): void {
             const current = serviceState(service);
-            statusCell.replaceChildren(pill(current.text, PILL_TONE[current.state]));
-            if (current.note) statusCell.append(el('span', { class: 'admin-note' }, current.note));
+            statusCell.replaceChildren(
+                hidden ? pill(t('Ausgeblendet'), 'neutral') : pill(current.text, PILL_TONE[current.state]),
+            );
+            if (current.note && !hidden) statusCell.append(el('span', { class: 'admin-note' }, current.note));
             if (isUnpublished(service.eventId)) {
                 statusCell.append(el('span', { class: 'admin-note admin-note-unpublished' }, t('Nicht veröffentlicht')));
             }
@@ -565,9 +606,29 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 state,
                 suggestionBox ?? '',
             ),
-            el('td', { class: 'admin-action' }, edit),
+            el('td', { class: 'admin-action' }, el('div', { class: 'admin-action-row' }, edit, hideButton)),
         );
         return row;
+    }
+
+    async function toggleHidden(service: CatalogService, hide: boolean, button: HTMLButtonElement): Promise<void> {
+        button.disabled = true;
+        const name = `„${service.name || t('Gottesdienst')}“ ${formatDate(service.date)}`;
+        try {
+            const stored = await setServiceHidden(requireStore(), service.eventId, hide);
+            if (stored) recordings.set(service.eventId, stored);
+            else recordings.delete(service.eventId);
+            changedHere.add(service.eventId);
+            suggestions.delete(service.eventId);
+            updatePublishState();
+            renderRows();
+            status.textContent = hide
+                ? t('{name} ausgeblendet. Wieder einblenden unter „Ausgeblendet“; für Hörer weg nach „Katalog veröffentlichen“.', { name })
+                : t('{name} wieder eingeblendet. Für Hörer da nach „Katalog veröffentlichen“.', { name });
+        } catch (error) {
+            button.disabled = false;
+            status.textContent = t('Fehler: {error}', { error: errorText(error) });
+        }
     }
 
     function suggestionHint(
@@ -615,7 +676,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     /** Services in the table without a recording. */
     function servicesWithoutRecording(): CatalogService[] {
-        return preview.filter((service) => !recordings.get(service.eventId)?.data.youtubeVideoId);
+        return listed().filter((service) => !recordings.get(service.eventId)?.data.youtubeVideoId);
     }
 
     async function searchRecordings(): Promise<string> {
@@ -876,7 +937,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             // Publishing always works on every Ablaufplan as it is in ChurchTools now.
             preview = await build(true);
             renderRows();
-            const result = await publishCatalog(requireStore(), preview);
+            // Hidden services are left out; published ones that are hidden now are removed.
+            const result = await publishCatalog(requireStore(), withoutHidden(preview, recordings));
             // Also after an import, the settings' focus reaches listeners with the catalog.
             await publishSiteInfo(requireStore(), currentFocus());
             await refreshPublishState();

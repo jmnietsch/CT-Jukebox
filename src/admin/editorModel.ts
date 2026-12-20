@@ -105,6 +105,8 @@ export interface EntryInput {
     by?: { personId: number; name: string };
     /** The recording's YouTube title, when known (see RecordingEntry.videoTitle). */
     videoTitle?: string | null;
+    /** The service is hidden in the Verwaltung; saving in the editor keeps it so. */
+    hidden?: boolean;
 }
 
 /** Problems that keep the editor from saving, one per item, in German. */
@@ -153,6 +155,7 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
         updatedAt: input.now.toISOString(),
     };
     if (input.videoTitle?.trim()) entry.videoTitle = input.videoTitle.trim();
+    if (input.hidden) entry.hidden = true;
     const overrideIds = [...input.overrides.keys()].sort((a, b) => a - b);
     if (overrideIds.length > 0) {
         entry.segments = Object.fromEntries(overrideIds.map((id) => [String(id), input.overrides.get(id)!]));

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Verwaltung: an eye next to „Bearbeiten“ hides a service (e.g. one without a recording, or one
+  that should not be listed). Hidden services are left out of the published catalog, the counts,
+  the filters and the recording search; they are listed dimmed under a new „Ausgeblendet“
+  filter, where the eye shows them again. Recording and time marks stay. Stored as `hidden` on
+  the service's recording entry, so backups carry it. Saving a hidden service in the editor
+  keeps it hidden and does not publish it.
+
 ## 1.0.0
 
 First production release.

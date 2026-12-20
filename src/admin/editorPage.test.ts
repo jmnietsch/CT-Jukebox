@@ -435,6 +435,26 @@ describe('editor page: editing and saving', () => {
     });
 
     /**
+     * Claim: Saving a service that is hidden in the Verwaltung keeps it hidden and does not publish it.
+     * Checks: the stored entry still has hidden: true and the new timing of 902, the catalog stays empty, and the status says it is hidden and not published.
+     */
+    it('keeps a hidden service hidden and unpublished on save', async () => {
+        const { app, kv, player } = await mount({ recording: { ...storedRecording(), hidden: true } });
+        player.becomeReady();
+
+        markSelected(app, player, 120.54, 1500);
+        await save(app);
+
+        const stored = recordings(kv);
+        expect(stored).toHaveLength(1);
+        expect(stored[0].hidden).toBe(true);
+        expect(stored[0].timings['902']).toEqual({ startSec: 120.5, endSec: 1500, gainDb: 0 });
+        expect(catalog(kv)).toEqual([]);
+        expect(statusOf(app).textContent).toContain('Gespeichert: 2 von 4 Abschnitten mit Zeitmarke.');
+        expect(statusOf(app).textContent).toContain('in der Verwaltung ausgeblendet und wird nicht veröffentlicht');
+    });
+
+    /**
      * Claim: Changing a segment's kind and tags in the details is saved as an override and reaches the published catalog.
      * Checks: entry.segments["904"] = {kind: instrumental, tags: [ostern, taufe]} in the store, and the catalog segment 904 with that kind and tags.
      */

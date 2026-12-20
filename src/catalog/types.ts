@@ -162,6 +162,11 @@ export interface RecordingEntry {
     updatedAt: string;
     /** Title of the YouTube video, when known: the sermon's name if nothing better is entered. */
     videoTitle?: string;
+    /**
+     * Hidden by the admin in the Verwaltung (no recording, or not to be listed): left out of the
+     * catalog, the counts and the recording search; everything else stays.
+     */
+    hidden?: boolean;
     /** Who saved last, for the "changed by someone else" warning. */
     updatedBy?: { personId: number; name: string };
 }
