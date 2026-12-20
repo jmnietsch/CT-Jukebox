@@ -5,6 +5,7 @@ import {
     effectiveSegmentKind,
     isTimeableItem,
     itemTitle,
+    sermonTitle,
     linkedSongIds,
     localDate,
     musicTeam,
@@ -172,6 +173,8 @@ class Editor {
 
     private loaded: StoredValue<RecordingEntry> | undefined;
     private videoId: string | null;
+    /** YouTube title of the service video (fallback title for sermons). */
+    private videoTitle: string | undefined;
     /** By segment key: agenda item id ("123") or hand-added segment ("m1"). */
     private drafts: Map<string, TimingDraft>;
     private overrides: Map<number, SegmentOverride>;
@@ -356,6 +359,7 @@ class Editor {
         this.itemIds = new Set(this.items.map((item) => item.id));
         this.loaded = data.loaded;
         this.videoId = data.loaded?.data.youtubeVideoId ?? null;
+        this.videoTitle = data.loaded?.data.videoTitle;
         this.drafts = draftsFromEntry(data.loaded?.data);
         this.overrides = this.overridesFrom(data.loaded?.data);
         this.manual = this.manualFrom(data.loaded?.data);
@@ -364,6 +368,7 @@ class Editor {
         this.build(main);
         this.bind();
         this.renderAll();
+        void this.loadVideoTitle();
         this.player = new YouTubeAdminPlayer(
             this.playerBox,
             () => {
@@ -764,8 +769,27 @@ class Editor {
             return manual.title.trim() || song?.name || t('(ohne Titel)');
         }
         const item = this.item(key);
-        return item ? itemTitle(item, this.data.songsById) || t('(ohne Titel)') : t('Ablaufpunkt {id}', { id: key });
+        if (!item) return t('Ablaufpunkt {id}', { id: key });
+        if (this.kindOf(key) === 'sermon') return this.overrides.get(item.id)?.title || this.autoSermonTitle(item);
+        return itemTitle(item, this.data.songsById) || t('(ohne Titel)');
     };
+
+    /** A sermon's title without the admin's label: topic from the Ablauf, else video title, else service name. */
+    private autoSermonTitle(item: CtAgendaItemLike): string {
+        const fallback = this.videoTitle?.trim() || this.data.event.name || '';
+        return sermonTitle(item, fallback, this.data.settings.sermonServiceNames) || t('(ohne Titel)');
+    }
+
+    /** Fetches the video's YouTube title once (needs the API key in Verwaltung); used as sermon title fallback. */
+    private async loadVideoTitle(): Promise<void> {
+        const videoId = this.videoId;
+        if (!videoId || this.videoTitle) return;
+        if (!this.segmentKeys().some((key) => this.kindOf(key) === 'sermon')) return;
+        const { info } = await this.serviceVideoInfo();
+        if (!info?.title || this.videoId !== videoId || this.videoTitle) return;
+        this.videoTitle = info.title;
+        this.renderAll();
+    }
 
     private startOf(key: string): number {
         return this.drafts.get(key)?.startSec ?? Number.POSITIVE_INFINITY;
@@ -855,6 +879,8 @@ class Editor {
             }
         }
         this.videoId = next;
+        this.videoTitle = undefined;
+        void this.loadVideoTitle();
         this.markDirty();
         this.videoState.textContent = next
             ? moved
@@ -998,7 +1024,11 @@ class Editor {
         } else {
             const item = this.item(key);
             if (!item) return;
-            const override = makeOverride(autoSegmentKind(item, this.data.settings.sermonServiceNames), this.kindSelect.value as KindChoice, tags, without, hidden);
+            const auto = autoSegmentKind(item, this.data.settings.sermonServiceNames);
+            const chosen = this.kindSelect.value as KindChoice;
+            const kind = chosen === 'auto' ? auto : chosen === 'none' ? null : chosen;
+            const title = kind === 'sermon' ? this.titleInput.value : '';
+            const override = makeOverride(auto, chosen, tags, without, hidden, title);
             if (override) this.overrides.set(item.id, override);
             else this.overrides.delete(item.id);
         }
@@ -1007,6 +1037,10 @@ class Editor {
     }
 
     private updateTitle(): void {
+        if (this.selectedKey !== null && !this.isManual(this.selectedKey) && this.item(this.selectedKey)) {
+            this.updateOverride();
+            return;
+        }
         const manual = this.isManual(this.selectedKey) ? this.manual.get(this.selectedKey) : undefined;
         if (!manual || this.selectedKey === null) return;
         this.manual.set(this.selectedKey, { ...manual, title: this.titleInput.value });
@@ -1335,6 +1369,7 @@ class Editor {
                 manual: this.manual,
                 now: new Date(),
                 by: this.data.by,
+                videoTitle: this.videoTitle,
             });
             this.loaded = await saveRecordingChecked(this.store, entry, this.loaded, force);
             const service = buildCatalogService({
@@ -1410,6 +1445,7 @@ class Editor {
         try {
             this.loaded = (await readRecordings(this.store)).get(this.options.eventId);
             this.videoId = this.loaded?.data.youtubeVideoId ?? null;
+            this.videoTitle = this.loaded?.data.videoTitle;
             this.drafts = draftsFromEntry(this.loaded?.data);
             this.suggested.clear();
             this.fromAudio.clear();
@@ -1459,7 +1495,9 @@ class Editor {
         const item = this.item(key);
         const manual = key !== null ? this.manual.get(key) : undefined;
         const draft = this.draft();
-        this.titleField.hidden = !manual;
+        const sermon = !manual && key !== null && item !== undefined && this.kindOf(key) === 'sermon';
+        this.titleField.hidden = !manual && !sermon;
+        this.titleInput.placeholder = sermon && item ? this.autoSermonTitle(item) : '';
         this.songBlock.hidden = !manual;
         this.splitButton.hidden = !item;
         this.deleteManualButton.hidden = !manual;
@@ -1493,6 +1531,7 @@ class Editor {
                 (draft?.youtubeVideoId && draft.youtubeVideoId !== this.videoId ? t(' · eigenes Video {id}', { id: draft.youtubeVideoId }) : '');
             const override = this.overrides.get(item.id);
             this.kindSelect.value = override?.kind ?? 'auto';
+            if (document.activeElement !== this.titleInput) this.titleInput.value = override?.title ?? '';
             if (document.activeElement !== this.tagsInput) this.tagsInput.value = (override?.tags ?? []).join(', ');
         }
         const autoOption = this.kindSelect.querySelector<HTMLOptionElement>('option[value="auto"]');

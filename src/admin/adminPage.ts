@@ -557,7 +557,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         const accept = el('button', { type: 'button', class: 'button button-secondary admin-accept' }, t('Übernehmen'));
         accept.addEventListener('click', () => {
             input.value = suggestion.videoId;
-            void saveVideo(service, input, state).then(() => {
+            void saveVideo(service, input, state, suggestion.title).then(() => {
                 if (recordings.get(service.eventId)?.data.youtubeVideoId === suggestion.videoId) renderRows();
             });
         });
@@ -643,7 +643,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }
     }
 
-    async function saveVideo(service: CatalogService, input: HTMLInputElement, state: HTMLElement): Promise<void> {
+    async function saveVideo(service: CatalogService, input: HTMLInputElement, state: HTMLElement, videoTitle?: string): Promise<void> {
         const text = input.value.trim();
         const videoId = text ? parseYouTubeId(text) : null;
         if (text && !videoId) {
@@ -664,6 +664,9 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 youtubeVideoId: videoId,
                 updatedAt: new Date().toISOString(),
             };
+            // The title belongs to the old video; the editor fetches the new one when it needs it.
+            delete entry.videoTitle;
+            if (videoId && videoTitle?.trim()) entry.videoTitle = videoTitle.trim();
             recordings.set(service.eventId, await saveRecording(requireStore(), entry, existing));
             if (videoId) input.value = videoId;
             state.textContent = t('Gespeichert');
@@ -819,6 +822,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     youtubeVideoId: suggestion.videoId,
                     updatedAt: new Date().toISOString(),
                 };
+                if (suggestion.title.trim()) entry.videoTitle = suggestion.title.trim();
                 recordings.set(suggestion.eventId, await saveRecording(requireStore(), entry, existing));
                 changedHere.add(suggestion.eventId);
                 saved += 1;

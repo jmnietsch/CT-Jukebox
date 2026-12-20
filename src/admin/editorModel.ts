@@ -82,12 +82,14 @@ export function makeOverride(
     tags: string[],
     without: number[] = [],
     hidden = false,
+    title = '',
 ): SegmentOverride | undefined {
     const override: SegmentOverride = {};
     if (chosen !== 'auto' && chosen !== (autoKind ?? 'none')) override.kind = chosen;
     if (tags.length > 0) override.tags = tags;
     if (without.length > 0) override.without = [...new Set(without)].sort((a, b) => a - b);
     if (hidden) override.hidden = true;
+    if (title.trim()) override.title = title.trim();
     return Object.keys(override).length > 0 ? override : undefined;
 }
 
@@ -99,6 +101,8 @@ export interface EntryInput {
     manual: ReadonlyMap<string, ManualSegment>;
     now: Date;
     by?: { personId: number; name: string };
+    /** The recording's YouTube title, when known (see RecordingEntry.videoTitle). */
+    videoTitle?: string | null;
 }
 
 /** Problems that keep the editor from saving, one per item, in German. */
@@ -146,6 +150,7 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
         timings,
         updatedAt: input.now.toISOString(),
     };
+    if (input.videoTitle?.trim()) entry.videoTitle = input.videoTitle.trim();
     const overrideIds = [...input.overrides.keys()].sort((a, b) => a - b);
     if (overrideIds.length > 0) {
         entry.segments = Object.fromEntries(overrideIds.map((id) => [String(id), input.overrides.get(id)!]));

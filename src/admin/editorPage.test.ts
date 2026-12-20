@@ -293,7 +293,7 @@ describe('editor page: loading a service', () => {
         expect(rows.map((li) => li.querySelector('.editor-item-title')?.textContent ?? li.textContent)).toEqual([
             'Ankommen',
             'FJ5, 126 - Ich folge dir',
-            'Predigt',
+            'Gottesdienst Predigt',
             'FJ4, 130 - Heilig, heilig das Lamm Gottes',
             'Großer Gott, wir loben dich',
         ]);
@@ -313,7 +313,7 @@ describe('editor page: loading a service', () => {
         expect(app.querySelector<HTMLInputElement>('#editor-video')!.value).toBe(VIDEO);
         expect(timingOf(app, 'FJ5, 126')).toBe('01:40–05:40');
         expect(row(app, 'FJ5, 126').querySelector('.editor-item-timing')!.classList.contains('is-done')).toBe(true);
-        expect(timingOf(app, 'Predigt')).toBe('fehlt');
+        expect(timingOf(app, 'Gottesdienst')).toBe('fehlt');
         expect(app.querySelector('.editor-progress')?.textContent).toBe('1 von 4 markiert');
         expect(dirtyText(app)).toBe('Alles gespeichert');
         expect(buttonNamed(app, 'Speichern und veröffentlichen').disabled).toBe(true);
@@ -327,8 +327,8 @@ describe('editor page: loading a service', () => {
     it('selects the first segment that still needs a timing', async () => {
         const { app } = await mount();
 
-        expect(selectedRowTitle(app)).toBe('Predigt');
-        expect(app.querySelector('.editor-selected-title')?.textContent).toBe('Predigt');
+        expect(selectedRowTitle(app)).toBe('Gottesdienst Predigt');
+        expect(app.querySelector('.editor-selected-title')?.textContent).toBe('Gottesdienst');
     });
 
     /**
@@ -340,7 +340,7 @@ describe('editor page: loading a service', () => {
         player.becomeReady();
 
         expect(app.querySelector<HTMLInputElement>('#editor-video')!.value).toBe('');
-        for (const title of ['FJ5, 126', 'Predigt', 'FJ4, 130', 'Großer Gott']) expect(timingOf(app, title)).toBe('fehlt');
+        for (const title of ['FJ5, 126', 'Gottesdienst', 'FJ4, 130', 'Großer Gott']) expect(timingOf(app, title)).toBe('fehlt');
         expect(app.querySelector('.editor-progress')?.textContent).toBe('0 von 4 markiert');
         expect(buttonNamed(app, 'Setzen (S)').disabled).toBe(true);
         expect(buttonNamed(app, 'Setzen (E)').disabled).toBe(true);
@@ -454,6 +454,37 @@ describe('editor page: editing and saving', () => {
     });
 
     /**
+     * Claim: A sermon's title falls back to the stored YouTube video title, and the admin's own label for it is saved and published.
+     * Checks: the row title before editing (video title), the title field's placeholder, entry.segments["902"].title in the store and the catalog segment 902's title.
+     */
+    it('sermon title: video title as fallback, own label saved and published', async () => {
+        const { app, kv } = await mount({ recording: storedRecording({ videoTitle: 'Gottesdienst 15.11. – Hoffnung' }) });
+
+        expect(row(app, 'Gottesdienst 15.11.').querySelector('.editor-item-title')?.textContent).toBe('Gottesdienst 15.11. – Hoffnung Predigt');
+        selectRow(app, 'Gottesdienst 15.11.');
+        const title = app.querySelector<HTMLInputElement>('#editor-title')!;
+        expect(title.closest('label')?.hidden).toBe(false);
+        expect(title.placeholder).toBe('Gottesdienst 15.11. – Hoffnung');
+        setField(title, 'Hoffnung, die trägt', 'input');
+        expect(row(app, 'Hoffnung, die trägt')).toBeTruthy();
+        await save(app);
+
+        expect(recordings(kv)[0].segments).toEqual({ '902': { title: 'Hoffnung, die trägt' } });
+        expect(recordings(kv)[0].videoTitle).toBe('Gottesdienst 15.11. – Hoffnung');
+        expect(catalog(kv)[0].segments.find((segment) => segment.agendaItemId === 902)?.title).toBe('Hoffnung, die trägt');
+    });
+
+    /**
+     * Claim: The title field is only offered for sermons and hand-added segments, not for songs from the Ablauf.
+     * Checks: the label around #editor-title is hidden when a song row is selected.
+     */
+    it('no title field for songs from the Ablauf', async () => {
+        const { app } = await mount();
+        selectRow(app, 'Großer Gott');
+        expect(app.querySelector<HTMLInputElement>('#editor-title')!.closest('label')?.hidden).toBe(true);
+    });
+
+    /**
      * Claim: Hiding a segment ("In der Jukebox ausblenden") keeps its timing in the recording but leaves it out of the published catalog, and the row is labelled "ausgeblendet".
      * Checks: the "ausgeblendet" chip on row 901, entry.segments["901"].hidden and entry.timings["901"] in the store, and that no catalog segment has agendaItemId 901.
      */
@@ -479,7 +510,7 @@ describe('editor page: editing and saving', () => {
         const { app, kv } = await mount();
 
         expect(app.querySelector('.editor-progress')?.textContent).toBe('1 von 4 markiert');
-        selectRow(app, 'Predigt');
+        selectRow(app, 'Gottesdienst');
         setField(app.querySelector<HTMLSelectElement>('#editor-kind')!, 'none');
         expect(app.querySelector('.editor-progress')?.textContent).toBe('1 von 3 markiert');
         await save(app);
@@ -499,7 +530,7 @@ describe('editor page: editing and saving', () => {
         setField(app.querySelector<HTMLInputElement>('#editor-video')!, `https://youtu.be/${VIDEO}?t=3`);
         expect(app.querySelector('.editor-head .admin-muted')?.textContent).toBe('Video übernommen.');
         expect(player.videos.at(-1)?.videoId).toBe(VIDEO);
-        selectRow(app, 'Predigt');
+        selectRow(app, 'Gottesdienst');
         markSelected(app, player, 10, 20);
         await save(app);
 
@@ -540,7 +571,7 @@ describe('editor page: editing and saving', () => {
         const writesBefore = kv.calls.filter((call) => !call.startsWith('GET')).length;
         await save(app);
 
-        expect(statusOf(app).textContent).toBe('Nicht gespeichert:\n„Predigt“: Ende fehlt.');
+        expect(statusOf(app).textContent).toBe('Nicht gespeichert:\n„Gottesdienst“: Ende fehlt.');
         expect(statusOf(app).classList.contains('is-error')).toBe(true);
         expect(kv.calls.filter((call) => !call.startsWith('GET')).length).toBe(writesBefore);
     });
@@ -882,7 +913,7 @@ describe('editor page: discard, reload and leaving', () => {
         buttonNamed(app, 'Abbrechen').click();
 
         expect(confirm.hidden).toBe(true);
-        expect(timingOf(app, 'Predigt')).toBe('06:40–25:00');
+        expect(timingOf(app, 'Gottesdienst')).toBe('06:40–25:00');
         expect(dirtyText(app)).toBe('Ungespeicherte Änderungen');
     });
 
@@ -899,7 +930,7 @@ describe('editor page: discard, reload and leaving', () => {
         buttonNamed(app, 'Ja, verwerfen').click();
         await waitFor(() => statusOf(app).textContent === 'Gespeicherten Stand neu geladen.', 'the reload');
 
-        expect(timingOf(app, 'Predigt')).toBe('fehlt');
+        expect(timingOf(app, 'Gottesdienst')).toBe('fehlt');
         expect(timingOf(app, 'FJ5, 126')).toBe('01:40–05:40');
         expect(dirtyText(app)).toBe('Alles gespeichert');
         expect(kv.calls.some((call) => !call.startsWith('GET'))).toBe(false);
@@ -928,7 +959,7 @@ describe('editor page: discard, reload and leaving', () => {
         await waitFor(() => statusOf(app).textContent === 'Gespeicherten Stand neu geladen.', 'the reload');
 
         expect(timingOf(app, 'FJ4, 130')).toBe('26:40–30:00');
-        expect(timingOf(app, 'Predigt')).toBe('fehlt');
+        expect(timingOf(app, 'Gottesdienst')).toBe('fehlt');
         expect(buttonNamed(app, 'Trotzdem speichern').hidden).toBe(true);
     });
 
@@ -981,7 +1012,7 @@ describe('editor page: discard, reload and leaving', () => {
             'Ablaufplan neu geladen: 1 Punkte neu, 1 entfernt. Zeitmarken ohne Ablaufpunkt bitte unten zuordnen.',
         );
         expect(row(app, 'Fürbitte')).toBeTruthy();
-        expect(timingOf(app, 'Predigt')).toBe('06:40–25:00');
+        expect(timingOf(app, 'Gottesdienst')).toBe('06:40–25:00');
         const orphans = app.querySelector<HTMLElement>('.editor-orphans')!;
         expect(orphans.hidden).toBe(false);
         expect(orphans.textContent).toContain('Ablaufpunkt 903: 26:40–30:00');
@@ -1034,7 +1065,7 @@ describe('editor page: keyboard shortcuts', () => {
 
         const values = [...app.querySelectorAll('.editor-mark-value')].map((value) => value.textContent);
         expect(values).toEqual(['01:01,2', '02:05,0']);
-        expect(timingOf(app, 'Predigt')).toBe('01:01–02:05');
+        expect(timingOf(app, 'Gottesdienst')).toBe('01:01–02:05');
     });
 
     /**
@@ -1043,7 +1074,7 @@ describe('editor page: keyboard shortcuts', () => {
      */
     it('arrow up/down move between segments', async () => {
         const { app } = await mount();
-        expect(selectedRowTitle(app)).toBe('Predigt');
+        expect(selectedRowTitle(app)).toBe('Gottesdienst Predigt');
 
         keydown('ArrowDown');
         expect(selectedRowTitle(app)).toBe('FJ4, 130 - Heilig, heilig das Lamm Gottes');

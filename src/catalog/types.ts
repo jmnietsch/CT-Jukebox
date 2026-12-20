@@ -43,6 +43,8 @@ export interface SegmentOverride {
     without?: number[];
     /** Left out of the catalog (e.g. sound problems); timing and data stay. */
     hidden?: boolean;
+    /** Title for listeners set by the admin (e.g. a sermon's topic); else the automatic one. */
+    title?: string;
 }
 
 export interface CatalogPerson {
@@ -153,6 +155,8 @@ export interface RecordingEntry {
     /** Segments added by hand, by key "m1", "m2", …; their timings are in `timings` too. */
     manual?: Record<string, ManualSegment>;
     updatedAt: string;
+    /** Title of the YouTube video, when known: the sermon's name if nothing better is entered. */
+    videoTitle?: string;
     /** Who saved last, for the "changed by someone else" warning. */
     updatedBy?: { personId: number; name: string };
 }

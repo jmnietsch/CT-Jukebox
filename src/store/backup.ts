@@ -100,6 +100,7 @@ function parseOverride(value: unknown, path: string): SegmentOverride {
     }
     if (value.without !== undefined) override.without = parsePersonIds(value.without, path);
     if (value.hidden === true) override.hidden = true;
+    if (typeof value.title === 'string' && value.title.trim()) override.title = value.title.trim();
     return override;
 }
 
@@ -172,6 +173,7 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
     if (isRecord(by) && typeof by.personId === 'number' && typeof by.name === 'string') {
         entry.updatedBy = { personId: by.personId, name: by.name };
     }
+    if (typeof value.videoTitle === 'string' && value.videoTitle.trim()) entry.videoTitle = value.videoTitle.trim();
     return entry;
 }
 
