@@ -713,6 +713,9 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     publishButton.addEventListener('click', () =>
         void run('Veröffentlichen', async () => {
+            // Time marks may have been saved in the editor (another tab, another admin) since
+            // this page loaded: publish what is stored now, not the copy from page load.
+            recordings = await readRecordings(requireStore());
             preview = await build();
             renderRows();
             const result = await publishCatalog(requireStore(), preview);

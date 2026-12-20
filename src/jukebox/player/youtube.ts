@@ -243,6 +243,9 @@ export class YouTubeController {
   play(): void {
     const song = this.activeSong;
     if (!this.player || !this.ready || !song) return;
+    // A song without time marks is never played (the player was stopped when it was chosen);
+    // playVideo() would resume whatever video was loaded before.
+    if (song.startSec === null || song.endSec === null) return;
     if (this.pendingAutoplay || this.endedHandled) {
       // Not started yet, or the segment finished: (re)start at the song start.
       this.playActiveSong();

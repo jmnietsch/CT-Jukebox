@@ -85,8 +85,17 @@ export class KvStore {
 
     /** The category's id, or null if it doesn't exist (and `create` isn't set). */
     async categoryId(shorty: CategoryShorty, create = false): Promise<number | null> {
-        const map = await this.categoryMap();
-        const existing = map.get(shorty);
+        const cached = this.categories !== null;
+        let map = await this.categoryMap();
+        let existing = map.get(shorty);
+        if (existing === undefined && cached) {
+            // The list was cached earlier; another editor may have created the category since
+            // (fresh install). Re-read it once, so a conflict check sees their entries and no
+            // second category with the same shorty is created.
+            this.categories = null;
+            map = await this.categoryMap();
+            existing = map.get(shorty);
+        }
         if (existing !== undefined) return existing;
         if (!create) return null;
         const created = await this.client.post<CategoryDto>(this.base(), {
