@@ -49,8 +49,10 @@ describe("createTransport", () => {
     expect([el<HTMLInputElement>("song-seek").min, el<HTMLInputElement>("song-seek").max]).toEqual(["60", "180"]);
     expect(el("song-length").textContent).toBe("02:00");
     expect(el("song-time").textContent).toBe("00:30");
+    expect(el<HTMLInputElement>("song-seek").value).toBe("90");
     transport.updateProgress(SONG, progress({ time: 30 }));
     expect(el("song-time").textContent).toBe("00:00");
+    expect(el<HTMLInputElement>("song-seek").value).toBe("60");
     transport.updateProgress(SONG, progress({ time: 500 }));
     expect(el("song-time").textContent).toBe("02:00");
     expect(el<HTMLInputElement>("song-seek").value).toBe("180");
@@ -79,7 +81,8 @@ describe("createTransport", () => {
   /**
    * Claim: The play button shows "Pausieren" while playing and "Abspielen" otherwise; muted or
    * zero volume shows the "Ton an" state with the slider at 0.
-   * Checks: aria-labels of play and mute buttons, mute aria-pressed, and slider value.
+   * Checks: aria-labels of play and mute buttons, mute aria-pressed, and slider value for
+   * muted (volume 70), unmuted volume 70, and unmuted volume 0.
    */
   it("reflects playing and muted state", () => {
     const transport = setup();
@@ -92,7 +95,12 @@ describe("createTransport", () => {
     transport.updateProgress(SONG, progress({ playing: false, volume: 70 }));
     expect(el("play-toggle").getAttribute("aria-label")).toBe("Abspielen");
     expect(el("mute-toggle").getAttribute("aria-label")).toBe("Ton aus");
+    expect(el("mute-toggle").getAttribute("aria-pressed")).toBe("false");
     expect(el<HTMLInputElement>("volume-slider").value).toBe("70");
+    transport.updateProgress(SONG, progress({ muted: false, volume: 0 }));
+    expect(el("mute-toggle").getAttribute("aria-label")).toBe("Ton an");
+    expect(el("mute-toggle").getAttribute("aria-pressed")).toBe("true");
+    expect(el<HTMLInputElement>("volume-slider").value).toBe("0");
   });
 
   /**

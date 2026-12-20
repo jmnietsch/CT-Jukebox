@@ -11,16 +11,22 @@ const body = () => root.querySelector("#description-body")!;
 
 describe("createDescription", () => {
   /**
-   * Claim: The description card is hidden when there is no (or only blank) description.
-   * Checks: root.hidden for null and whitespace-only text, and an empty body.
+   * Claim: The description card is hidden when there is no (or only blank) description, and
+   * a blank description after a real one hides the card and removes the old text.
+   * Checks: root.hidden for null; then after rendering real text (visible, one paragraph) and
+   * then whitespace-only text: root.hidden true, body has no children and no text.
    */
   it("hides itself without a description", () => {
     const description = createDescription(root);
     description.render(null);
     expect(root.hidden).toBe(true);
+    description.render({ title: "t", description: "Echter Text" });
+    expect(root.hidden).toBe(false);
+    expect(body().querySelectorAll("p")).toHaveLength(1);
     description.render({ title: "t", description: "  \n " });
     expect(root.hidden).toBe(true);
     expect(body().children).toHaveLength(0);
+    expect(body().textContent).toBe("");
   });
 
   /**

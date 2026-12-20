@@ -333,7 +333,7 @@ describe('editor page: loading a service', () => {
 
     /**
      * Claim: A service without any recording shows every segment as missing, an empty video field, and keeps marking and suggesting disabled until a video is entered.
-     * Checks: the video input value, the "fehlt" timing of all four segments, the progress text, and the disabled state of "Setzen (S)", "Setzen (E)" and "Zeitmarken vorschlagen" after the player is ready.
+     * Checks: the video input value, the "fehlt" timing of all four segments, the progress text, and the disabled state of "Setzen (S)", "Setzen (E)" and "Zeitmarken vorschlagen" after the player is ready; then, after entering a valid YouTube link, the same three buttons being enabled.
      */
     it('without a recording: all segments missing, marking and suggestions disabled', async () => {
         const { app, player } = await mount({ recording: null });
@@ -345,6 +345,11 @@ describe('editor page: loading a service', () => {
         expect(buttonNamed(app, 'Setzen (S)').disabled).toBe(true);
         expect(buttonNamed(app, 'Setzen (E)').disabled).toBe(true);
         expect(buttonNamed(app, 'Zeitmarken vorschlagen').disabled).toBe(true);
+
+        setField(app.querySelector<HTMLInputElement>('#editor-video')!, `https://youtu.be/${VIDEO}`);
+        expect(buttonNamed(app, 'Setzen (S)').disabled).toBe(false);
+        expect(buttonNamed(app, 'Setzen (E)').disabled).toBe(false);
+        expect(buttonNamed(app, 'Zeitmarken vorschlagen').disabled).toBe(false);
     });
 
     /**
@@ -473,6 +478,7 @@ describe('editor page: editing and saving', () => {
     it('"Kein Abschnitt" drops the item from progress and catalog', async () => {
         const { app, kv } = await mount();
 
+        expect(app.querySelector('.editor-progress')?.textContent).toBe('1 von 4 markiert');
         selectRow(app, 'Predigt');
         setField(app.querySelector<HTMLSelectElement>('#editor-kind')!, 'none');
         expect(app.querySelector('.editor-progress')?.textContent).toBe('1 von 3 markiert');
@@ -607,7 +613,7 @@ describe('editor page: editing and saving', () => {
 
     /**
      * Claim: A hand-added segment ("Abschnitt hinzufügen") with a title and marks is saved as a manual segment and published.
-     * Checks: the new row under "Eigene Abschnitte (nicht im Ablauf)", entry.manual.m1 and entry.timings.m1 in the store, and a catalog segment with manualKey m1.
+     * Checks: the "Eigene Abschnitte (nicht im Ablauf)" header and the new row (is-manual) coming after it in the list, entry.manual.m1 and entry.timings.m1 in the store, and a catalog segment with manualKey m1.
      */
     it('hand-added segment is saved and published', async () => {
         const { app, kv, player } = await mount();
@@ -620,6 +626,12 @@ describe('editor page: editing and saving', () => {
             'Eigene Abschnitte (nicht im Ablauf)',
         );
         expect(row(app, 'Spontanes Lied').classList.contains('is-manual')).toBe(true);
+        const ownHeader = [...app.querySelectorAll('.editor-item-header')].find(
+            (li) => li.textContent === 'Eigene Abschnitte (nicht im Ablauf)',
+        )!;
+        expect(
+            ownHeader.compareDocumentPosition(row(app, 'Spontanes Lied')) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
         await save(app);
 
         const stored = recordings(kv)[0];
@@ -804,7 +816,7 @@ describe('editor page: save conflicts and failures', () => {
 
     /**
      * Claim: When the recording is saved but publishing the catalog fails, the page reports the failure, stays unsaved, and a retry publishes without a false conflict.
-     * Checks: the error status, the dirty marker, the empty catalog after the failure; after retry the success status and the published catalog entry.
+     * Checks: the error status, the dirty marker, the stored 902 timing (proving the recording was written) and the empty catalog after the failure; after retry the success status and the published catalog entry.
      */
     it('publish failure after the recording was written: retry publishes without conflict', async () => {
         let writes = 0;
@@ -843,6 +855,7 @@ describe('editor page: save conflicts and failures', () => {
 
         expect(statusOf(app).textContent).toBe('Speichern fehlgeschlagen: Katalog nicht erreichbar');
         expect(dirtyText(app)).toBe('Ungespeicherte Änderungen');
+        expect(recordings(kv)[0].timings['902']).toEqual({ startSec: 400, endSec: 1500, gainDb: 0 });
         expect(catalog(kv)).toEqual([]);
 
         await save(app);
@@ -1025,7 +1038,7 @@ describe('editor page: keyboard shortcuts', () => {
 
     /**
      * Claim: ↓ and ↑ move the selection to the next and previous segment, skipping section headers.
-     * Checks: the aria-current row title after ArrowDown (Predigt -> FJ4, 130) and ArrowUp twice (-> FJ5, 126).
+     * Checks: the aria-current row title after ArrowDown (Predigt -> FJ4, 130) and ArrowUp twice (-> FJ5, 126); a further ArrowUp at FJ5, 126 (the only row above it is the header "Ankommen") keeps the selection on FJ5, 126 rather than selecting the header.
      */
     it('arrow up/down move between segments', async () => {
         const { app } = await mount();
@@ -1036,6 +1049,9 @@ describe('editor page: keyboard shortcuts', () => {
         keydown('ArrowUp');
         keydown('ArrowUp');
         expect(selectedRowTitle(app)).toBe('FJ5, 126 - Ich folge dir');
+        keydown('ArrowUp');
+        expect(selectedRowTitle(app)).toBe('FJ5, 126 - Ich folge dir');
+        expect(app.querySelector('.editor-items [aria-current="true"]')?.closest('li')?.classList.contains('editor-item-header')).toBe(false);
     });
 
     /**

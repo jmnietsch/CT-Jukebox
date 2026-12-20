@@ -235,16 +235,23 @@ describe("mountJukebox: rendering", () => {
 
 describe("mountJukebox: initial selection and URL state", () => {
   /**
-   * Claim: Without a song in the URL, the first playable song is selected (cued, not playing)
-   * and written to the URL.
-   * Checks: the player's only setSong call (id 101, play false), #current-title, the
-   * is-current row, and location.hash "#song=101".
+   * Claim: Without a song in the URL, the first song with time marks is selected (cued, not
+   * playing) and written to the URL; a leading song without time marks is passed over.
+   * Checks: with SONGS, the player's only setSong call (id 101, play false), #current-title,
+   * the is-current row, and location.hash "#song=101"; in a second mount whose first song is
+   * the untimed 103 (order 103, 101, 102), again setSong(101, false) and "#song=101".
    */
-  it("selects the first playable song and writes it to the hash", () => {
+  it("selects the first song with time marks and writes it to the hash", () => {
     const { app, player } = mount();
     expect(player.songs).toEqual([{ id: 101, play: false }]);
     expect(currentTitle(app)).toBe("Way Maker");
     expect(q(app, ".song-row.is-current .song-title").textContent).toBe("Way Maker");
+    expect(window.location.hash).toBe("#song=101");
+
+    window.history.replaceState(null, "", "/");
+    const untimedFirst = mount({ songs: [SONGS[2], SONGS[0], SONGS[1]] });
+    expect(untimedFirst.player.songs).toEqual([{ id: 101, play: false }]);
+    expect(currentTitle(untimedFirst.app)).toBe("Way Maker");
     expect(window.location.hash).toBe("#song=101");
   });
 
@@ -261,13 +268,14 @@ describe("mountJukebox: initial selection and URL state", () => {
   });
 
   /**
-   * Claim: An unknown song id in the hash falls back to the first playable song and the URL is
-   * corrected.
-   * Checks: setSong id 101 and location.hash "#song=101".
+   * Claim: An unknown song id in the hash falls back to the first song with time marks (passing
+   * over a leading untimed song) and the URL is corrected.
+   * Checks: with #song=999 and songs ordered 103 (untimed), 101, 102: setSong(101, false) and
+   * location.hash "#song=101".
    */
-  it("falls back to the first playable song for an unknown id", () => {
+  it("falls back to the first song with time marks for an unknown id", () => {
     window.history.replaceState(null, "", "/#song=999");
-    const { player } = mount();
+    const { player } = mount({ songs: [SONGS[2], SONGS[0], SONGS[1]] });
     expect(player.songs).toEqual([{ id: 101, play: false }]);
     expect(window.location.hash).toBe("#song=101");
   });
@@ -361,7 +369,8 @@ describe("mountJukebox: choosing and playing songs", () => {
   /**
    * Claim: "Next" and "previous" stay within the filtered list.
    * Checks: with the 22 Nov date filter, next from 201 goes to 202 and next again wraps to
-   * 201 (never to a 15 Nov song).
+   * 201; previous from 201 wraps to 202 (the last song of the filtered list, not the 15 Nov
+   * songs before it in the full list).
    */
   it("next/previous respect the active filter", () => {
     window.history.replaceState(null, "", "/#song=201&date=2026-11-22");
@@ -370,6 +379,8 @@ describe("mountJukebox: choosing and playing songs", () => {
     expect(lastSong(player).id).toBe(202);
     q(app, "#next-button").click();
     expect(lastSong(player).id).toBe(201);
+    q(app, "#previous-button").click();
+    expect(lastSong(player).id).toBe(202);
   });
 
   /**
@@ -519,13 +530,16 @@ describe("mountJukebox: search and filters", () => {
 
   /**
    * Claim: Search also matches team names and ignores case, umlauts and ß.
-   * Checks: "clara" lists both 22 Nov songs; "GROSSER" finds "Großer Gott".
+   * Checks: "clara" lists both 22 Nov songs; "GROSSER" finds "Großer Gott"; "GRÖSSER" (umlaut
+   * in the query) also finds "Großer Gott".
    */
-  it("search matches team names and ignores case and ß", () => {
+  it("search matches team names and ignores case, umlauts and ß", () => {
     const { app } = mount();
     typeSearch(app, "clara");
     expect(rowTitles(app)).toEqual(["Way Maker", "Großer Gott"]);
     typeSearch(app, "GROSSER");
+    expect(rowTitles(app)).toEqual(["Großer Gott"]);
+    typeSearch(app, "GRÖSSER");
     expect(rowTitles(app)).toEqual(["Großer Gott"]);
   });
 
@@ -732,6 +746,7 @@ describe("mountJukebox: keyboard shortcuts and theme", () => {
     expect(button.getAttribute("aria-label")).toBe("Darstellung: Hell");
     button.click();
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(button.getAttribute("aria-label")).toBe("Darstellung: Dunkel");
     expect(localStorage.getItem("theme")).toBe("dark");
     button.click();
     expect(document.documentElement.dataset.theme).toBeUndefined();

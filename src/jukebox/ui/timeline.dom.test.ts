@@ -64,8 +64,10 @@ describe("createTimeline", () => {
 
   /**
    * Claim: Without a current song the timeline is empty, and a current song without marks says
-   * "Noch keine Zeitmarke".
-   * Checks: segment count and range text in both cases.
+   * "Noch keine Zeitmarke" while the timed songs of its service and video stay visible, none
+   * marked current.
+   * Checks: segment count and range text in both cases (no song: 0 segments, ""; untimed song:
+   * 2 segments, "Noch keine Zeitmarke"), and no .is-current segment for the untimed song.
    */
   it("handles no current song and an untimed current song", () => {
     const timeline = createTimeline(root, vi.fn());
@@ -75,6 +77,8 @@ describe("createTimeline", () => {
     expect(root.querySelector("#timeline-range")!.textContent).toBe("");
     timeline.render(ALL, UNTIMED, 0);
     expect(root.querySelector("#timeline-range")!.textContent).toBe("Noch keine Zeitmarke");
+    expect(segments()).toHaveLength(2);
+    expect(segments().filter((s) => s.classList.contains("is-current"))).toHaveLength(0);
   });
 
   /**

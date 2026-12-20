@@ -501,11 +501,21 @@ describe('admin page: publishing', () => {
 
     /**
      * Claim: While an action runs, all action buttons are disabled so it cannot be started twice.
-     * Checks: right after clicking publish every button of the action list (publish, reload, settings, backup, YouTube) is disabled; after it finishes they are enabled again.
+     * Checks: right after clicking publish all nine action buttons (publish, reload, settings, prototype import, backup download, backup "Import ausführen", YouTube save, search, and "Alle sicheren Vorschläge übernehmen" -- the last two of which are hidden at that moment) are disabled; after it finishes they are enabled again.
      */
     it('disables the action buttons while publishing', async () => {
         const page = await mountPage();
-        const labels = ['Katalog veröffentlichen', 'Neu laden', 'Einstellungen speichern', 'Sicherung herunterladen', 'Speichern', 'Aufnahmen suchen'];
+        const labels = [
+            'Katalog veröffentlichen',
+            'Neu laden',
+            'Einstellungen speichern',
+            'Zeitmarken aus dem Prototyp importieren',
+            'Sicherung herunterladen',
+            'Import ausführen',
+            'Speichern',
+            'Aufnahmen suchen',
+            'Alle sicheren Vorschläge übernehmen',
+        ];
         page.button('Katalog veröffentlichen').click();
         for (const label of labels) expect(page.button(label).disabled, label).toBe(true);
         await page.settled();
@@ -666,17 +676,26 @@ describe('admin page: settings', () => {
 
     /**
      * Claim: Settings without a date or without any calendar are refused and nothing is stored.
-     * Checks: the settings status shows the validation message and the KV saw no write.
+     * Checks: with only blank calendar names, and then (calendars restored) with an empty start date, the settings status shows the validation message each time and the KV saw no write.
      */
-    it('refuses settings without calendar', async () => {
+    it('refuses settings without a date or without calendar', async () => {
         const kv = seededKv();
         const page = await mountPage(kv);
+        const message = 'Einstellungen speichern fehlgeschlagen: Bitte ein Datum und mindestens einen Kalender angeben.';
+
         page.input('calendars').value = ' , ';
         page.button('Einstellungen speichern').click();
         await page.settled();
-        expect(page.sectionStatus('Einstellungen')).toBe(
-            'Einstellungen speichern fehlgeschlagen: Bitte ein Datum und mindestens einen Kalender angeben.',
-        );
+        expect(page.sectionStatus('Einstellungen')).toBe(message);
+        expect(writes(kv)).toEqual([]);
+
+        page.input('calendars').value = 'Gottesdienst';
+        page.input('from-date').value = '';
+        // Blank the status so the message below must come from this second attempt.
+        page.section('Einstellungen').querySelector(':scope > .admin-log')!.textContent = '';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(page.sectionStatus('Einstellungen')).toBe(message);
         expect(writes(kv)).toEqual([]);
     });
 
@@ -857,36 +876,56 @@ describe('admin page: backup import', () => {
 
     /**
      * Claim: A file that is not JSON is rejected with a clear message and nothing is written.
-     * Checks: the backup status "Die Datei ist kein gültiges JSON.", the apply button hidden, and no KV write.
+     * Checks: starting from a chosen valid file (apply button visible), choosing the broken file shows "Die Datei ist kein gültiges JSON." and hides the apply button; clicking "Import ausführen" anyway reports that no file is chosen, and the KV saw no write.
      */
     it('rejects a file that is not JSON', async () => {
         const kv = seededKv();
         const page = await mountPage(kv);
+        chooseFile(page, backupFile([recording(NONE, 'ccccccccccc', {})]));
+        await vi.waitFor(() => expect(page.button('Import ausführen').hidden).toBe(false));
+
         chooseFile(page, '{ das ist kaputt');
-        await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).not.toBe(''));
-        expect(page.sectionStatus('Sicherung')).toBe('Die Datei ist kein gültiges JSON.');
+        await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toBe('Die Datei ist kein gültiges JSON.'));
         expect(page.button('Import ausführen').hidden).toBe(true);
+
+        page.button('Import ausführen').click();
+        await page.settled();
+        expect(page.sectionStatus('Sicherung')).toBe('Import fehlgeschlagen: Bitte zuerst eine Sicherungsdatei wählen.');
         expect(writes(kv)).toEqual([]);
     });
 
     /**
      * Claim: A JSON file that is not a jukebox backup (foreign or damaged) is rejected with the reason and nothing is written.
-     * Checks: for a foreign JSON object the status names it as not a jukebox backup; for a backup with a broken timing the status names the field; both leave the apply button hidden and the KV without writes.
+     * Checks: each case starts from a chosen valid file (apply button visible); a foreign JSON object then makes the status name it as not a jukebox backup, a backup with a broken timing makes it name the field; each hides the apply button, clicking "Import ausführen" anyway reports that no file is chosen, and the KV saw no write.
      */
     it('rejects foreign or damaged backup files', async () => {
         const kv = seededKv();
         const page = await mountPage(kv);
+        const valid = backupFile([recording(NONE, 'ccccccccccc', {})]);
+        const noFile = 'Import fehlgeschlagen: Bitte zuerst eine Sicherungsdatei wählen.';
+
+        chooseFile(page, valid);
+        await vi.waitFor(() => expect(page.button('Import ausführen').hidden).toBe(false));
         chooseFile(page, JSON.stringify({ songs: [1, 2, 3] }));
-        await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).not.toBe(''));
+        await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toContain('Sicherung ungültig'));
         expect(page.sectionStatus('Sicherung')).toBe('Sicherung ungültig: das ist keine Sicherung der Lobpreis-Jukebox');
         expect(page.button('Import ausführen').hidden).toBe(true);
+        page.button('Import ausführen').click();
+        await page.settled();
+        expect(page.sectionStatus('Sicherung')).toBe(noFile);
+        expect(writes(kv)).toEqual([]);
 
+        chooseFile(page, valid);
+        await vi.waitFor(() => expect(page.button('Import ausführen').hidden).toBe(false));
         const damaged = JSON.parse(backupFile([doneRecording])) as JukeboxBackup;
         damaged.recordings[0].timings['901'] = { startSec: 50, endSec: 10, gainDb: 0 };
         chooseFile(page, JSON.stringify(damaged));
         await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toContain('timings.901'));
         expect(page.sectionStatus('Sicherung')).toBe('Sicherung ungültig: recordings[0].timings.901: Ende liegt nicht nach dem Start');
         expect(page.button('Import ausführen').hidden).toBe(true);
+        page.button('Import ausführen').click();
+        await page.settled();
+        expect(page.sectionStatus('Sicherung')).toBe(noFile);
         expect(writes(kv)).toEqual([]);
     });
 

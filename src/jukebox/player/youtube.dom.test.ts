@@ -197,17 +197,31 @@ describe('YouTubeController: starting a song at its start second', () => {
     });
 
     /**
-     * Claim: A song without timing (not yet marked in the recording) is not played; the player is stopped instead.
-     * Checks: setSong with startSec/endSec null and autoplay sends one stopVideo, and neither that nor a following play() sends any loadVideoById or cueVideoById.
+     * Claim: Selecting a song without timing (not yet marked in the recording) does not load or cue it; the player is stopped instead.
+     * Checks: setSong with startSec/endSec null and autoplay sends exactly one more stopVideo and no loadVideoById, cueVideoById or playVideo.
      */
-    it('does not play a song without timing', () => {
+    it('does not load a song without timing and stops the player', () => {
         h.ready();
         const before = h.commands('stopVideo').length;
         h.controller.setSong(song({ startSec: null, endSec: null }), true);
-        h.controller.play();
         expect(h.commands('stopVideo').length).toBe(before + 1);
         expect(h.commands('loadVideoById')).toHaveLength(0);
         expect(h.commands('cueVideoById')).toHaveLength(0);
+        expect(h.commands('playVideo')).toHaveLength(0);
+    });
+
+    /**
+     * Claim: Pressing play on a song without timing does not start the player in any way.
+     * Checks: after setSong with startSec/endSec null, play() sends no loadVideoById, cueVideoById or playVideo.
+     * Known bug: YouTubeController.play() falls through to player.playVideo() when the active song has no timing (pendingAutoplay is false and endedHandled is false), so the stopped player is resumed with whatever video it had. Remove it.fails once play() returns early for songs without startSec/endSec.
+     */
+    it.fails('play() on a song without timing sends no playVideo', () => {
+        h.ready();
+        h.controller.setSong(song({ startSec: null, endSec: null }), true);
+        h.controller.play();
+        expect(h.commands('loadVideoById')).toHaveLength(0);
+        expect(h.commands('cueVideoById')).toHaveLength(0);
+        expect(h.commands('playVideo')).toHaveLength(0);
     });
 });
 
@@ -263,16 +277,19 @@ describe('YouTubeController: stopping at the end second', () => {
     });
 
     /**
-     * Claim: If playback is found more than a second before the song's start while playing, it is moved back to the start second.
-     * Checks: a poll with currentTime 10 and state playing sends seekTo(30, true); a poll at 29.5 s sends no further seekTo.
+     * Claim: If playback is found more than a second before the song's start while playing, it is moved back to the start second; within one second of the start it is left alone.
+     * Checks: with start 30 s and state playing: a poll at 10 s sends seekTo(30, true); a poll at 28.9 s (1.1 s early) sends a second seekTo(30, true); polls at 29.0 s (exactly 1 s early) and 29.5 s send no further seekTo.
      */
     it('moves playback back to the start when it is before the song', () => {
         h.ready();
         h.controller.setSong(song(), true);
         h.tick({ currentTime: 10, playerState: 1 });
         expect(h.commands('seekTo')).toEqual([[30, true]]);
+        h.tick({ currentTime: 28.9, playerState: 1 });
+        expect(h.commands('seekTo')).toEqual([[30, true], [30, true]]);
+        h.tick({ currentTime: 29, playerState: 1 });
         h.tick({ currentTime: 29.5, playerState: 1 });
-        expect(h.commands('seekTo')).toHaveLength(1);
+        expect(h.commands('seekTo')).toHaveLength(2);
     });
 });
 
@@ -354,15 +371,20 @@ describe('YouTubeController: per-song volume (only quieter, never louder)', () =
 
     /**
      * Claim: The listener's volume slider is clamped to 0-100, combined with the song trim, and raising it lifts a mute.
-     * Checks: with a gainDb -6 song: setVolume(150) sends 50 (100 trimmed); toggleMute() sends a mute command, then setVolume(30) sends 15 and an unMute command.
+     * Checks: with a gainDb -6 song: setVolume(150) sends 50 (100 trimmed) and setVolume(-20) sends 0 (clamped to 0); toggleMute() sends a mute command, setVolume(0) while muted sends 0 and no unMute, then setVolume(30) sends 15 and exactly one unMute command.
      */
     it('clamps the listener volume, trims it and unmutes on raise', () => {
         h.ready();
         h.controller.setSong(song({ gainDb: -6 }), true);
         h.controller.setVolume(150);
         expect(h.commands('setVolume').at(-1)).toEqual([50]);
+        h.controller.setVolume(-20);
+        expect(h.commands('setVolume').at(-1)).toEqual([0]);
         h.controller.toggleMute();
         expect(h.commands('mute')).toHaveLength(1);
+        h.controller.setVolume(0);
+        expect(h.commands('setVolume').at(-1)).toEqual([0]);
+        expect(h.commands('unMute')).toHaveLength(0);
         h.controller.setVolume(30);
         expect(h.commands('setVolume').at(-1)).toEqual([15]);
         expect(h.commands('unMute')).toHaveLength(1);

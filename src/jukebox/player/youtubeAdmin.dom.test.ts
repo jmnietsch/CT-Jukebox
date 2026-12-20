@@ -6,6 +6,7 @@
  * https://www.youtube.com with the iframe as source). Nothing is loaded from the network.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EmbedPlayer } from './embedPlayer';
 import { YouTubeAdminPlayer } from './youtubeAdmin';
 
 interface Harness {
@@ -79,9 +80,13 @@ describe('YouTubeAdminPlayer', () => {
 
     /**
      * Claim: A video and gain chosen before the player is ready are applied once it is ready: the video is cued at the chosen second and the trimmed volume set, then the page is told it is ready.
-     * Checks: no command before onReady; after onReady: setVolume(50) for gain -6 dB, cueVideoById({videoId:"rec1", startSeconds:95}), and onReady called once.
+     * Checks: no command before onReady; after onReady: setVolume(50) for gain -6 dB, cueVideoById({videoId:"rec1", startSeconds:95}), and onReady called once; at the moment the page's onReady callback runs, both setVolume(50) and the cue have already been sent and no command follows the callback.
      */
     it('applies video and gain chosen before ready', () => {
+        let atReady: { setVolume: unknown[][]; cue: unknown[][]; total: number } | undefined;
+        h.onReady.mockImplementation(() => {
+            atReady = { setVolume: h.commands('setVolume'), cue: h.commands('cueVideoById'), total: h.commands().length };
+        });
         h.admin.setVideo('rec1', 95);
         h.admin.setGain(-6);
         expect(h.commands()).toHaveLength(0);
@@ -89,6 +94,11 @@ describe('YouTubeAdminPlayer', () => {
         expect(h.commands('setVolume')).toEqual([[50]]);
         expect(h.commands('cueVideoById')).toEqual([[{ videoId: 'rec1', startSeconds: 95 }]]);
         expect(h.onReady).toHaveBeenCalledTimes(1);
+        expect(atReady).toEqual({
+            setVolume: [[50]],
+            cue: [[{ videoId: 'rec1', startSeconds: 95 }]],
+            total: h.commands().length,
+        });
     });
 
     /**
@@ -148,9 +158,11 @@ describe('YouTubeAdminPlayer', () => {
 
     /**
      * Claim: Before the player is ready, position and playing state answer "unknown"/"not playing" and seeks are ignored.
-     * Checks: before onReady currentTime() is null, isPlaying() is false, seekTo/seekBy send no seekTo command.
+     * Checks: even after the embed reports playing (onStateChange 1) and a position of 42 s before onReady, currentTime() is null and isPlaying() is false; seekTo/seekBy send no seekTo command.
      */
     it('answers safely before ready', () => {
+        h.fromPlayer('onStateChange', 1);
+        h.fromPlayer('infoDelivery', { currentTime: 42, playerState: 1 });
         expect(h.admin.currentTime()).toBeNull();
         expect(h.admin.isPlaying()).toBe(false);
         h.admin.seekTo(10);
@@ -186,15 +198,27 @@ describe('YouTubeAdminPlayer', () => {
     });
 
     /**
-     * Claim: Destroying the admin player removes the iframe and makes later calls harmless.
-     * Checks: after destroy the iframe is not in the document, currentTime() is null, duration() is 0, and play() does not throw.
+     * Claim: Destroying the admin player destroys the embed player, removes the iframe and releases the player, so later calls no longer reach it and report nothing.
+     * Checks: with the embed having reported duration 600 and position 42: after destroy EmbedPlayer.destroy was called once, the iframe is not in the document, currentTime() is null, duration() is 0 (not the 600 still held by the embed player), and play()/pause()/seekTo() after destroy call none of EmbedPlayer's playVideo/pauseVideo/seekTo.
      */
     it('removes the iframe on destroy', () => {
         h.fromPlayer('onReady');
+        h.fromPlayer('infoDelivery', { duration: 600, currentTime: 42 });
+        expect(h.admin.duration()).toBe(600);
+        const destroy = vi.spyOn(EmbedPlayer.prototype, 'destroy');
+        const playVideo = vi.spyOn(EmbedPlayer.prototype, 'playVideo');
+        const pauseVideo = vi.spyOn(EmbedPlayer.prototype, 'pauseVideo');
+        const seekTo = vi.spyOn(EmbedPlayer.prototype, 'seekTo');
         h.admin.destroy();
+        expect(destroy).toHaveBeenCalledTimes(1);
         expect(document.contains(h.iframe)).toBe(false);
         expect(h.admin.currentTime()).toBeNull();
         expect(h.admin.duration()).toBe(0);
-        expect(() => h.admin.play()).not.toThrow();
+        h.admin.play();
+        h.admin.pause();
+        h.admin.seekTo(10);
+        expect(playVideo).not.toHaveBeenCalled();
+        expect(pauseVideo).not.toHaveBeenCalled();
+        expect(seekTo).not.toHaveBeenCalled();
     });
 });

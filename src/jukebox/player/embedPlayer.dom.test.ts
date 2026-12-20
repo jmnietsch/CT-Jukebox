@@ -70,9 +70,12 @@ function setup(): Harness {
 }
 
 let h: Harness;
+/** Spy on window.addEventListener (calls through), installed before the player is created. */
+let addListenerSpy: { mock: { calls: unknown[][] } };
 
 beforeEach(() => {
     vi.useFakeTimers();
+    addListenerSpy = vi.spyOn(window, 'addEventListener');
     h = setup();
 });
 
@@ -286,32 +289,47 @@ describe('EmbedPlayer: messages that are not for this player', () => {
 
     /**
      * Claim: Junk messages (not JSON, no event name) are ignored without errors and do not count as the embed answering.
-     * Checks: dispatching "not json" and {type:"webpackOk"} after load does not throw, calls no handler, and "listening" is still repeated 250 ms later.
+     * Checks: dispatching "not json" and {type:"webpackOk"} after load raises no uncaught listener error (no window "error" event, no console.error) and calls none of onReady/onStateChange/onError; "listening" is still repeated 250 ms later.
      */
     it('ignores junk messages and keeps the handshake going', () => {
+        // jsdom never rethrows listener exceptions from dispatchEvent; it reports them as a
+        // window "error" event and via console.error, so those are what we watch.
+        const uncaught = vi.fn();
+        window.addEventListener('error', uncaught);
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         h.iframe.dispatchEvent(new Event('load'));
-        expect(() => {
-            h.fromPlayer('not json');
-            h.fromPlayer({ type: 'webpackOk' });
-        }).not.toThrow();
+        h.fromPlayer('not json');
+        h.fromPlayer({ type: 'webpackOk' });
+        window.removeEventListener('error', uncaught);
+        expect(uncaught).not.toHaveBeenCalled();
+        expect(consoleError).not.toHaveBeenCalled();
+        expect(h.events.onReady).not.toHaveBeenCalled();
+        expect(h.events.onStateChange).not.toHaveBeenCalled();
+        expect(h.events.onError).not.toHaveBeenCalled();
         const before = h.sent.length;
         vi.advanceTimersByTime(250);
         expect(h.sent.length).toBe(before + 1);
         expect(h.sent.at(-1)!.message.event).toBe('listening');
-        expect(h.events.onReady).not.toHaveBeenCalled();
     });
 });
 
 describe('EmbedPlayer: destroy', () => {
     /**
-     * Claim: Destroying the player removes the iframe, stops the handshake and stops reacting to messages.
-     * Checks: after destroy the iframe is not in the document, advancing 1 s posts nothing, and an onStateChange message from the old iframe's window does not call the handler.
+     * Claim: Destroying the player removes the iframe, stops the handshake timer and unsubscribes its window "message" listener.
+     * Checks: after destroy the iframe is not in the document; no fake timer is left pending (vi.getTimerCount() is 0) and advancing 1 s posts nothing; window.removeEventListener was called with "message" and the very handler the player registered with window.addEventListener; an onStateChange message from the old iframe's window does not call the handler.
      */
     it('removes the iframe and stops listening', () => {
+        const added = addListenerSpy.mock.calls.filter(([type]) => type === 'message');
+        expect(added).toHaveLength(1);
+        const handler = added[0][1];
+        const removeSpy = vi.spyOn(window, 'removeEventListener');
         h.iframe.dispatchEvent(new Event('load'));
+        expect(vi.getTimerCount()).toBe(1);
         const source = h.iframe.contentWindow;
         h.player.destroy();
         expect(document.contains(h.iframe)).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(removeSpy).toHaveBeenCalledWith('message', handler);
         const before = h.sent.length;
         vi.advanceTimersByTime(1000);
         expect(h.sent.length).toBe(before);

@@ -80,14 +80,22 @@ describe("createFilters", () => {
   });
 
   /**
-   * Claim: Without active filters there is no reset button; with any filter (including only a
-   * search query) "Filter zurücksetzen" appears and calls onReset.
-   * Checks: #active-filters content for no filters and query-only, and onReset after click.
+   * Claim: Without active filters there is no reset button; with any single filter (date,
+   * team, song title or only a search query) "Filter zurücksetzen" appears and calls onReset.
+   * Checks: #active-filters is empty for no filters; a .filter-reset exists for each of
+   * {date}, {team}, {title} and {query} set alone; reset text and onReset after click.
    */
   it("offers reset only when a filter is active", () => {
     const { handlers, filters } = setup();
     filters.update(SONGS, NONE);
     expect(root.querySelector("#active-filters")!.children).toHaveLength(0);
+    const single: Array<Partial<SongFilters>> = [
+      { date: "2026-01-04" }, { team: "Zoe" }, { title: "Lied 1" }, { query: "gott" },
+    ];
+    for (const filter of single) {
+      filters.update(SONGS, { ...NONE, ...filter });
+      expect(root.querySelector("#active-filters .filter-reset"), JSON.stringify(filter)).not.toBeNull();
+    }
     filters.update(SONGS, { ...NONE, query: "gott" });
     const reset = root.querySelector<HTMLButtonElement>("#active-filters .filter-reset")!;
     expect(reset.textContent).toBe("Filter zurücksetzen");
