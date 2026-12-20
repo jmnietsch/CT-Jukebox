@@ -57,7 +57,11 @@ das sind Vorschläge, die geprüft werden.
 
 - **Art:** Lied, Instrumental, Vortragslied, Predigt, Lesung, oder „Kein Abschnitt“, um einen
   Ablaufpunkt auszulassen. Meist erkennt die Jukebox die Art selbst.
-- **Titel:** nur nötig, wenn der Ablaufpunkt keinen brauchbaren Namen hat (z. B. bei Predigten).
+- **Titel:** nur nötig, wenn der Ablaufpunkt keinen brauchbaren Namen hat (z. B. „Lobpreis“
+  statt eines Liedtitels, oder bei Predigten). Leer = Titel aus dem Ablauf (steht grau im Feld).
+- **Lied verknüpfen:** ein Lied aus der Liederdatenbank suchen und wählen; dann kommen Name,
+  Liederbuch und CCLI von dort. Geht für jeden Abschnitt, auch für Ablaufpunkte, und ersetzt
+  die Verknüpfung aus dem Ablauf. „Verknüpfung lösen“ nimmt sie zurück.
 - **Tags** (Komma-getrennt), z. B. „ostern, taufe“, für spätere Filter.
 - **Mitwirkende:** Häkchen weg bei allen aus dem Dienst „Musik“, die bei diesem Lied nicht
   gespielt haben. Der Personenfilter der Jukebox lässt das Lied dann bei ihnen weg.
@@ -66,8 +70,9 @@ das sind Vorschläge, die geprüft werden.
   - **„In der Jukebox ausblenden“**, z. B. bei Tonproblemen. Die Zeitmarken bleiben erhalten;
     Häkchen weg holt das Lied zurück.
   - **„Teilen: weiteren Teil anlegen“**, wenn ein Ablaufpunkt mehrere Lieder enthält
-    (Medley). Der neue Teil beginnt am Ende des vorigen; Ende und Titel setzen, oder mit
-    **„Lied verknüpfen“** ein Lied aus der Datenbank wählen.
+    (Medley, oder ein Block „Lobpreis“ mit mehreren Liedern). Der neue Teil beginnt am Ende des
+    vorigen; Ende setzen und Titel eingeben oder mit **„Lied verknüpfen“** ein Lied wählen. Auch
+    der erste Teil (der Ablaufpunkt selbst) bekommt so seinen eigenen Titel oder sein Lied.
 
 **Lied fehlt im Ablauf** (z. B. spontan gesungen): **„Abschnitt hinzufügen“** (unter „Mehr“),
 Titel eingeben oder Lied verknüpfen, markieren wie oben.

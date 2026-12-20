@@ -493,13 +493,47 @@ describe('editor page: editing and saving', () => {
     });
 
     /**
-     * Claim: The title field is only offered for sermons and hand-added segments, not for songs from the Ablauf.
-     * Checks: the label around #editor-title is hidden when a song row is selected.
+     * Claim: Every segment from the Ablauf can get its own title (e.g. a block the Ablauf only
+     * calls "Lobpreis"); empty means the automatic title, which the field shows as placeholder.
+     * Checks: the visible #editor-title with the automatic title as placeholder, entry.segments["901"].title
+     * and the catalog segment's title after saving.
      */
-    it('no title field for songs from the Ablauf', async () => {
-        const { app } = await mount();
-        selectRow(app, 'Großer Gott');
-        expect(app.querySelector<HTMLInputElement>('#editor-title')!.closest('label')?.hidden).toBe(true);
+    it('own title for a song from the Ablauf', async () => {
+        const { app, kv } = await mount();
+        selectRow(app, 'FJ5, 126');
+        const title = app.querySelector<HTMLInputElement>('#editor-title')!;
+        expect(title.closest('label')?.hidden).toBe(false);
+        expect(title.placeholder).toContain('Ich folge dir');
+        setField(title, 'Mein Titel', 'input');
+        await save(app);
+
+        expect(recordings(kv)[0].segments?.['901']).toEqual({ title: 'Mein Titel' });
+        expect(catalog(kv)[0].segments.find((segment) => segment.agendaItemId === 901)?.title).toBe('Mein Titel');
+    });
+
+    /**
+     * Claim: A segment from the Ablauf can be linked to a song from the database; the link wins
+     * over the Ablauf's and names the segment, and unlinking goes back to the Ablauf's song.
+     * Checks: "Im Ablauf verknüpft" before, "Verknüpft:" after picking, entry.segments["901"].songId = 80,
+     * the catalog segment's songId and title, and no songId after "Verknüpfung lösen".
+     */
+    it('song link for a segment from the Ablauf', async () => {
+        const { app, kv } = await mount();
+        selectRow(app, 'FJ5, 126');
+        expect(app.querySelector('.editor-song-linked')?.textContent).toContain('Im Ablauf verknüpft');
+        setField(app.querySelector<HTMLInputElement>('#editor-song-search')!, 'großer', 'input');
+        await waitFor(() => Boolean(app.querySelector('.editor-song-pick')), 'song results');
+        buttonNamed(app, 'Großer Gott, wir loben dich').click();
+        expect(app.querySelector('.editor-song-linked')?.textContent).toContain('Verknüpft: Großer Gott, wir loben dich');
+        await save(app);
+
+        expect(recordings(kv)[0].segments?.['901']).toEqual({ songId: 80 });
+        const segment = catalog(kv)[0].segments.find((entry) => entry.agendaItemId === 901);
+        expect(segment).toMatchObject({ songId: 80, title: 'Großer Gott, wir loben dich', fromTextItem: false });
+
+        buttonNamed(app, 'Verknüpfung lösen').click();
+        await save(app);
+        expect(recordings(kv)[0].segments?.['901']).toBeUndefined();
     });
 
     /**

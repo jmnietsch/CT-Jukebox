@@ -283,6 +283,7 @@ export const EN: Readonly<Record<string, string>> = {
     "Ungeprüfte Vorschläge verwerfen": "Discard unchecked suggestions",
     "Ungespeicherte Änderungen": "Unsaved changes",
     "Verknüpft: {name}": "Linked: {name}",
+    "Im Ablauf verknüpft: {name}": "Linked in the service plan: {name}",
     "Verknüpfung lösen": "Unlink",
     "Version {version} wird nicht unterstützt (erwartet {expected})": "version {version} is not supported (expected {expected})",
     "Version {version} wird nicht unterstützt.": "version {version} is not supported.",

@@ -281,11 +281,12 @@ export function catalogSegments(
         const override = overrides[String(item.id)];
         const kind = effectiveSegmentKind(item, override, sermonNames);
         if (!kind || override?.hidden) continue;
+        const chosenSong = override?.songId !== undefined ? songsById.get(override.songId) : undefined;
         const automatic = kind === 'sermon' ? sermonTitle(item, sermonNames) : itemTitle(item, songsById);
-        const title = override?.title?.trim().normalize('NFC') || automatic;
+        const title = (override?.title?.trim() || chosenSong?.name?.trim() || automatic).normalize('NFC');
         if (!title) continue;
-        const linked = isLinkedSong(item);
-        const song = linked ? songsById.get(item.song!.songId!) : undefined;
+        const linked = !chosenSong && isLinkedSong(item);
+        const song = chosenSong ?? (linked ? songsById.get(item.song!.songId!) : undefined);
         placed.push({
             anchor: order.get(item.id)!,
             rank: 0,
@@ -294,11 +295,11 @@ export function catalogSegments(
                 kind,
                 position: 0,
                 title,
-                songId: linked ? item.song!.songId! : null,
+                songId: chosenSong ? override!.songId! : linked ? item.song!.songId! : null,
                 arrangementId: linked ? (item.song!.arrangementId ?? null) : null,
                 ccli: song?.ccli || null,
-                ...musicFields(kind, title),
-                fromTextItem: kind === 'song' && !linked,
+                ...musicFields(kind, chosenSong?.name || title),
+                fromTextItem: kind === 'song' && !linked && !chosenSong,
                 tags: [...(override?.tags ?? [])],
                 ...teamFor(kind, override?.without),
                 timing: timings[String(item.id)] ?? null,
@@ -393,12 +394,18 @@ export function buildCatalogService(input: BuildInput): CatalogService {
 }
 
 /** Song ids an agenda (and the admin's hand-added segments) link to, to fetch them in one go. */
-export function linkedSongIds(agenda: CtAgendaLike, recording?: Pick<RecordingEntry, 'manual'> | null): number[] {
+export function linkedSongIds(
+    agenda: CtAgendaLike,
+    recording?: Partial<Pick<RecordingEntry, 'manual' | 'segments'>> | null,
+): number[] {
     const ids = agenda.items
         .filter((item) => item.type === 'song' && item.song?.songId !== undefined)
         .map((item) => item.song!.songId!);
     for (const manual of Object.values(recording?.manual ?? {})) {
         if (manual.songId !== undefined) ids.push(manual.songId);
+    }
+    for (const override of Object.values(recording?.segments ?? {})) {
+        if (override.songId !== undefined) ids.push(override.songId);
     }
     return [...new Set(ids)];
 }

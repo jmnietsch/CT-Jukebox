@@ -83,6 +83,7 @@ export function makeOverride(
     without: number[] = [],
     hidden = false,
     title = '',
+    songId?: number,
 ): SegmentOverride | undefined {
     const override: SegmentOverride = {};
     if (chosen !== 'auto' && chosen !== (autoKind ?? 'none')) override.kind = chosen;
@@ -90,6 +91,7 @@ export function makeOverride(
     if (without.length > 0) override.without = [...new Set(without)].sort((a, b) => a - b);
     if (hidden) override.hidden = true;
     if (title.trim()) override.title = title.trim();
+    if (songId !== undefined) override.songId = songId;
     return Object.keys(override).length > 0 ? override : undefined;
 }
 

@@ -773,9 +773,17 @@ class Editor {
         }
         const item = this.item(key);
         if (!item) return t('Ablaufpunkt {id}', { id: key });
-        if (this.kindOf(key) === 'sermon') return this.overrides.get(item.id)?.title || sermonTitle(item, this.data.settings.sermonServiceNames) || t('(ohne Titel)');
-        return itemTitle(item, this.data.songsById) || t('(ohne Titel)');
+        const override = this.overrides.get(item.id);
+        const chosen = override?.songId !== undefined ? this.data.songsById.get(override.songId)?.name : undefined;
+        return override?.title || chosen || this.automaticTitle(item) || t('(ohne Titel)');
     };
+
+    /** The title an agenda item gets without the admin's title or song link. */
+    private automaticTitle(item: CtAgendaItemLike): string {
+        return this.kindOf(String(item.id)) === 'sermon'
+            ? sermonTitle(item, this.data.settings.sermonServiceNames)
+            : itemTitle(item, this.data.songsById);
+    }
 
     /** Fetches the video's YouTube title once (needs the API key in Verwaltung); offered as sermon title. */
     private async loadVideoTitle(): Promise<void> {
@@ -1024,8 +1032,9 @@ class Editor {
             const auto = autoSegmentKind(item, this.data.settings.sermonServiceNames);
             const chosen = this.kindSelect.value as KindChoice;
             const kind = chosen === 'auto' ? auto : chosen === 'none' ? null : chosen;
-            const title = kind === 'sermon' ? this.titleInput.value : '';
-            const override = makeOverride(auto, chosen, tags, without, hidden, title);
+            const title = kind ? this.titleInput.value : '';
+            const songId = kind ? this.overrides.get(item.id)?.songId : undefined;
+            const override = makeOverride(auto, chosen, tags, without, hidden, title, songId);
             if (override) this.overrides.set(item.id, override);
             else this.overrides.delete(item.id);
         }
@@ -1150,6 +1159,19 @@ class Editor {
 
     private linkSong(song: CtSongLike | null): void {
         const key = this.selectedKey;
+        const item = key !== null && !this.isManual(key) ? this.item(key) : undefined;
+        if (item) {
+            // Agenda item: the link lives in its override; the title field stays the admin's own.
+            const { songId: _old, ...rest } = this.overrides.get(item.id) ?? {};
+            const next = { ...rest, ...(song?.id !== undefined ? { songId: song.id } : {}) };
+            if (Object.keys(next).length > 0) this.overrides.set(item.id, next);
+            else this.overrides.delete(item.id);
+            this.songResults.replaceChildren();
+            this.songSearch.value = '';
+            this.markDirty();
+            this.renderAll();
+            return;
+        }
         const manual = this.isManual(key) ? this.manual.get(key) : undefined;
         if (!manual || key === null) return;
         const { songId: _old, ...rest } = manual;
@@ -1410,7 +1432,10 @@ class Editor {
         try {
             const agenda = await getAgenda(this.options.api, this.options.eventId);
             if (!agenda) throw new Error(t('Der Gottesdienst hat keinen Ablaufplan mehr.'));
-            const songIds = linkedSongIds(agenda, { manual: Object.fromEntries(this.manual) });
+            const songIds = linkedSongIds(agenda, {
+                manual: Object.fromEntries(this.manual),
+                segments: Object.fromEntries([...this.overrides].map(([id, override]) => [String(id), override])),
+            });
             const missing = songIds.filter((id) => !this.data.songsById.has(id));
             for (const [id, song] of await getSongs(this.options.api, missing)) this.data.songsById.set(id, song);
             const before = this.itemIds;
@@ -1512,10 +1537,10 @@ class Editor {
         const item = this.item(key);
         const manual = key !== null ? this.manual.get(key) : undefined;
         const draft = this.draft();
-        const sermon = !manual && key !== null && item !== undefined && this.kindOf(key) === 'sermon';
-        this.titleField.hidden = !manual && !sermon;
-        this.titleInput.placeholder = sermon && item ? sermonTitle(item, this.data.settings.sermonServiceNames) : '';
-        this.songBlock.hidden = !manual;
+        const segmentItem = !manual && key !== null && item !== undefined && this.kindOf(key) !== null;
+        this.titleField.hidden = !manual && !segmentItem;
+        this.titleInput.placeholder = segmentItem && item ? this.automaticTitle(item) : '';
+        this.songBlock.hidden = !manual && !segmentItem;
         this.splitButton.hidden = !item;
         this.deleteManualButton.hidden = !manual;
         for (const option of this.kindSelect.options) {
@@ -1550,6 +1575,16 @@ class Editor {
             this.kindSelect.value = override?.kind ?? 'auto';
             if (document.activeElement !== this.titleInput) this.titleInput.value = override?.title ?? '';
             if (document.activeElement !== this.tagsInput) this.tagsInput.value = (override?.tags ?? []).join(', ');
+            const chosen = override?.songId;
+            const fromAgenda = item.type === 'song' ? item.song?.songId : undefined;
+            const name = (id: number) => this.data.songsById.get(id)?.name ?? t('Lied {id}', { id });
+            this.songLinked.textContent =
+                chosen !== undefined
+                    ? t('Verknüpft: {name}', { name: name(chosen) })
+                    : fromAgenda !== undefined
+                      ? t('Im Ablauf verknüpft: {name}', { name: name(fromAgenda) })
+                      : t('Kein Lied verknüpft.');
+            this.songUnlink.hidden = chosen === undefined;
         }
         const autoOption = this.kindSelect.querySelector<HTMLOptionElement>('option[value="auto"]');
         if (autoOption) {

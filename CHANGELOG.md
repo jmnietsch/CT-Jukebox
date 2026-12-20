@@ -7,6 +7,10 @@ First production release.
 - Install guide rewritten for production: zips and keys, rights, first setup, YouTube API key
   and quota, updates, backups, troubleshooting ([INSTALL.md](INSTALL.md)).
 - Editor guide in German ([docs/anleitung-redaktion.md](docs/anleitung-redaktion.md)).
+- Editor: every segment from the Ablauf can get its own title and a song from the song
+  database (name, songbook, CCLI), e.g. each part of a block the Ablauf only calls by a generic
+  name. Stored as `title` / `songId` in the segment's override; backups carry them.
+- Verwaltung: entering a recording keeps time marks saved elsewhere.
 - Accessibility: song buttons are named by their visible text (voice control works), muted
   text in the light theme meets 4.5:1. axe reports no violations on desktop and phone sizes,
   light and dark.
