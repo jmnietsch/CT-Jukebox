@@ -27,6 +27,10 @@ area shows a placeholder; in ChurchTools it is the embedded YouTube player.
 
 ![Timing editor: service plan beside the recording, start and end marks per song](docs/screenshots/editor.png)
 
+With the sermon focus, the editor pre-fills a sermon's title from the YouTube video's title, to shorten as needed:
+
+![Timing editor with a sermon selected and its title pre-filled from the video](docs/screenshots/sermon-editor.png)
+
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
 (commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
 separate `Youtube_Jukebox` project and is only copied from, never changed.
