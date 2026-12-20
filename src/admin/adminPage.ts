@@ -1,4 +1,12 @@
-import { buildCatalog, findCalendarIds, type CtApi } from '../catalog/ctSource';
+import {
+    addDays,
+    assembleCatalog,
+    findCalendarIds,
+    readSource,
+    type CatalogSource,
+    type CtApi,
+    type SourceSnapshot,
+} from '../catalog/ctSource';
 import type { CatalogService, RecordingEntry } from '../catalog/types';
 import {
     diffCatalog,
@@ -44,6 +52,9 @@ export interface AdminOptions {
     editorHref: (eventId: number) => string;
 }
 
+/** Ablaufpläne of services this recent are read again on every visit; older ones on "Neu laden" and on publishing. */
+const RECENT_DAYS = 30;
+
 function today(): string {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
 }
@@ -79,7 +90,15 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const calendarsInput = el('input', { type: 'text', class: 'field-control', id: 'calendars' });
     const saveSettingsButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Einstellungen speichern');
     const settingsStatus = el('p', { class: 'admin-log', role: 'status' });
-    const reloadButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Neu laden');
+    const reloadButton = el(
+        'button',
+        {
+            type: 'button',
+            class: 'button button-secondary',
+            title: `Liest alle Abläufe neu aus ChurchTools. Sonst werden nur die der letzten ${RECENT_DAYS} Tage neu gelesen.`,
+        },
+        'Neu laden',
+    );
     const publishButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Katalog veröffentlichen');
     const exportButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Sicherung herunterladen');
     const importFile = el('input', { type: 'file', accept: 'application/json,.json', class: 'field-control', id: 'backup-file' });
@@ -243,6 +262,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     let recordingsLoaded = false;
     /** The list of the last visit, shown until this visit's own build is done. */
     let cached = readPreviewCache(options.extensionKey);
+    /** Ablaufpläne and songs of the last build, so older services are not asked for every time. */
+    let snapshot: SourceSnapshot | null = cached?.snapshot ?? null;
     let pendingBackup: JukeboxBackup | null = null;
 
     function requireStore(): KvStore {
@@ -258,17 +279,28 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         return settings?.data ?? DEFAULT_JUKEBOX_SETTINGS;
     }
 
-    async function build(): Promise<CatalogService[]> {
+    /**
+     * Asks ChurchTools for the services and Ablaufpläne. On an ordinary visit only the
+     * Ablaufpläne of the last RECENT_DAYS days and unknown ones are read; `full` reads all.
+     */
+    function startSource(config: Pick<JukeboxSettings, 'fromDate' | 'calendarNames'>, full: boolean): Promise<CatalogSource> {
+        const calendarIds = findCalendarIds(options.api, config.calendarNames).then((ids) => {
+            if (ids.length === 0) throw new Error(`Kalender nicht gefunden: ${config.calendarNames.join(', ')}`);
+            return ids;
+        });
+        return readSource(options.api, {
+            from: config.fromDate,
+            until: today(),
+            calendarIds,
+            reuse: full || !snapshot ? undefined : { snapshot, refreshFrom: addDays(today(), -RECENT_DAYS) },
+        });
+    }
+
+    async function build(full: boolean, started?: Promise<CatalogSource>): Promise<CatalogService[]> {
         const config = currentSettings();
-        const calendarIds = await findCalendarIds(options.api, config.calendarNames);
-        if (calendarIds.length === 0) {
-            throw new Error(`Kalender nicht gefunden: ${config.calendarNames.join(', ')}`);
-        }
-        const result = await buildCatalog(
-            options.api,
-            { from: config.fromDate, until: today(), calendarIds },
-            (eventId) => recordings.get(eventId)?.data ?? null,
-        );
+        const source = await (started ?? startSource(config, full));
+        const result = await assembleCatalog(options.api, source, (eventId) => recordings.get(eventId)?.data ?? null);
+        snapshot = result.snapshot;
         const missing = result.withoutAgenda.length;
         summary.textContent =
             `Mit Ablaufplan seit ${formatDate(config.fromDate)}` +
@@ -280,6 +312,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             calendarNames: config.calendarNames,
             summary: summary.textContent ?? '',
             services,
+            snapshot: result.snapshot,
         });
         return services;
     }
@@ -331,8 +364,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         publishButton.className = `button ${count ? 'button-primary' : 'button-secondary'}`;
     }
 
-    async function refreshPublishState(): Promise<void> {
-        unpublished = unpublishedEventIds(diffCatalog(await readPublished(requireStore()), preview));
+    async function refreshPublishState(published?: ReturnType<typeof readPublished>): Promise<void> {
+        unpublished = unpublishedEventIds(diffCatalog(await (published ?? readPublished(requireStore())), preview));
         changedHere.clear();
         updatePublishState();
     }
@@ -592,15 +625,24 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }
     }
 
-    async function load(): Promise<string> {
+    async function load(full = false): Promise<string> {
+        // With the last visit's settings ChurchTools can be asked at once, next to the store.
+        const guess = cached && !full ? cached : null;
+        const early = guess ? startSource(guess, false) : null;
+        early?.catch(() => undefined);
         store ??= await KvStore.open(options.kv, options.extensionKey);
-        settings = await readSettings(store);
+        const published = readPublished(store);
+        published.catch(() => undefined);
+        [settings, recordings] = await Promise.all([readSettings(store), readRecordings(store)]);
         fromInput.value = currentSettings().fromDate;
         calendarsInput.value = currentSettings().calendarNames.join(', ');
         channelInput.value = currentSettings().youtubeChannel ?? '';
         apiKeyInput.value = currentSettings().youtubeApiKey ?? '';
         youtubeSection.open = !youtubeReady();
-        recordings = await readRecordings(store);
+        const started =
+            early && guess && cacheMatches(guess, currentSettings().fromDate, currentSettings().calendarNames)
+                ? early
+                : undefined;
         recordingsLoaded = true;
         tableBody.removeAttribute('inert');
         if (cached && !cacheMatches(cached, currentSettings().fromDate, currentSettings().calendarNames)) {
@@ -614,7 +656,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         else renderRows();
         table.setAttribute('aria-busy', 'true');
         try {
-            preview = await build();
+            preview = await build(full, started);
         } catch (error) {
             if (preview.length === 0) tableBody.replaceChildren(messageRow('Gottesdienste konnten nicht geladen werden.'));
             throw error;
@@ -623,7 +665,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }
         renderRows();
         // Rendered again with the unpublished marks once the published catalog is read.
-        await refreshPublishState();
+        await refreshPublishState(published);
         renderRows();
         if (youtubeReady() && servicesWithoutRecording().length > 0) {
             // Not awaited: the page is usable while YouTube answers; the buttons stay free.
@@ -653,7 +695,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }, settingsStatus),
     );
 
-    reloadButton.addEventListener('click', () => void run('Laden', load));
+    // The button reads every Ablaufplan again, also the older ones an ordinary visit takes over.
+    reloadButton.addEventListener('click', () => void run('Laden', () => load(true)));
 
     saveYouTubeButton.addEventListener('click', () =>
         void runYouTube('Speichern', async () => {
@@ -711,7 +754,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             // Time marks may have been saved in the editor (another tab, another admin) since
             // this page loaded: publish what is stored now, not the copy from page load.
             recordings = await readRecordings(requireStore());
-            preview = await build();
+            // Publishing always works on every Ablaufplan as it is in ChurchTools now.
+            preview = await build(true);
             renderRows();
             const result = await publishCatalog(requireStore(), preview);
             await refreshPublishState();
@@ -814,7 +858,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }, backupStatus),
     );
 
-    void run('Laden', load);
+    void run('Laden', () => load());
     if (cached) {
         // Last visit's list at once; nothing in it can be changed until the store is read.
         preview = cached.services;

@@ -1,10 +1,12 @@
+import type { SourceSnapshot } from '../catalog/ctSource';
 import { CATALOG_VERSION, type CatalogService } from '../catalog/types';
 
 /**
  * The Verwaltung's last built service list, kept in the browser so the table can be shown at
- * once while ChurchTools is asked again (about 100 requests for a year of services). It is
- * only a picture of the last visit: the page always rebuilds and replaces it.
- * It holds what the published catalog holds (services, songs, first names), nothing more.
+ * once while ChurchTools is asked again. It is only a picture of the last visit: the page
+ * always rebuilds and replaces it. With it comes the snapshot of the Ablaufpläne and songs
+ * ChurchTools answered, so older services need not be asked for on every visit.
+ * Only people who may read the Ablaufpläne get this page, and it stays in their browser.
  */
 export interface PreviewCache {
     /** ISO time of the build. */
@@ -14,9 +16,11 @@ export interface PreviewCache {
     calendarNames: string[];
     summary: string;
     services: CatalogService[];
+    /** Missing when the browser had no room for it. */
+    snapshot?: SourceSnapshot;
 }
 
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -49,7 +53,17 @@ export function readPreviewCache(extensionKey: string, storage: Storage | null =
         ) {
             return null;
         }
+        const snapshot = parsed.snapshot;
+        const snapshotOk =
+            typeof snapshot === 'object' &&
+            snapshot !== null &&
+            typeof snapshot.agendas === 'object' &&
+            snapshot.agendas !== null &&
+            typeof snapshot.songs === 'object' &&
+            snapshot.songs !== null &&
+            Object.values(snapshot.agendas).every((agenda) => agenda === null || Array.isArray(agenda?.items));
         return {
+            ...(snapshotOk ? { snapshot } : {}),
             savedAt: parsed.savedAt,
             fromDate: parsed.fromDate,
             calendarNames: parsed.calendarNames,
@@ -63,16 +77,24 @@ export function readPreviewCache(extensionKey: string, storage: Storage | null =
 
 /** Best effort: a full or blocked storage only means the next visit starts empty. */
 export function writePreviewCache(extensionKey: string, cache: PreviewCache, storage: Storage | null = browserStorage()): void {
-    try {
+    const write = (value: PreviewCache): void =>
         storage?.setItem(
             cacheKey(extensionKey),
-            JSON.stringify({ version: CACHE_VERSION, catalogVersion: CATALOG_VERSION, ...cache }),
+            JSON.stringify({ version: CACHE_VERSION, catalogVersion: CATALOG_VERSION, ...value }),
         );
+    try {
+        write(cache);
     } catch {
         try {
-            storage?.removeItem(cacheKey(extensionKey));
+            // No room for the Ablaufpläne: keep at least the list.
+            const { snapshot: _dropped, ...list } = cache;
+            write(list);
         } catch {
-            // Nothing else to do.
+            try {
+                storage?.removeItem(cacheKey(extensionKey));
+            } catch {
+                // Nothing else to do.
+            }
         }
     }
 }

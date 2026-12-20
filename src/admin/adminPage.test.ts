@@ -1172,6 +1172,27 @@ describe('cached service list', () => {
     });
 
     /**
+     * Claim: Publishing and "Neu laden" read every Ablaufplan from ChurchTools again, also those an ordinary visit takes over from the last visit.
+     * Checks: the first visit (nothing cached) asks for N Ablaufpläne; after it, "Katalog veröffentlichen" asks for the same N again, and so does "Neu laden".
+     */
+    it('reads every Ablaufplan again when publishing or reloading', async () => {
+        const page = await mountPage();
+        const agendaCalls = () => page.api.calls.filter((call) => call.uri.endsWith('/agenda')).length;
+        const all = agendaCalls();
+        expect(all).toBeGreaterThan(0);
+
+        page.api.calls.length = 0;
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+        expect(agendaCalls()).toBe(all);
+
+        page.api.calls.length = 0;
+        page.button('Neu laden').click();
+        await page.settled();
+        expect(agendaCalls()).toBe(all);
+    });
+
+    /**
      * Claim: A list cached for another extension key is not shown.
      * Checks: after a full load under one key, a mount under another key starts with the loading state, not with rows.
      */
