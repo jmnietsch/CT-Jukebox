@@ -30,6 +30,24 @@ npm run deploy:folder  # same, but files inside a dist/ folder in the zip
 npm run seed:test -- --songs-backup <dir>   # fill the TEST instance (see the script's header)
 ```
 
+## Tests
+
+`npm test` runs all Vitest tests: unit tests in Node, page tests (`// @vitest-environment jsdom`)
+for the jukebox, the editor, the Verwaltung and the YouTube player. Page tests use the fakes in
+`src/test-support/fakes.ts` (ChurchTools API, KV store) and a stubbed player, so they need no
+network. Every test states what it guarantees in a JSDoc block above it:
+
+```ts
+/**
+ * Claim: <the behaviour this test guarantees>
+ * Checks: <what the assertions look at>
+ */
+```
+
+Known bugs are kept as `it.fails(...)` with a `Known bug:` line; when one is fixed, the test
+starts failing and is turned into a normal `it`. The segment finder has its own tests:
+`cd tools/segment-finder && python -m pytest tests`.
+
 ## Layout
 
 - `src/main.ts`: picks the view (jukebox, admin, diagnose).

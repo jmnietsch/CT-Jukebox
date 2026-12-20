@@ -501,7 +501,7 @@ describe('admin page: publishing', () => {
 
     /**
      * Claim: While an action runs, all action buttons are disabled so it cannot be started twice.
-     * Checks: right after clicking publish all nine action buttons (publish, reload, settings, prototype import, backup download, backup "Import ausführen", YouTube save, search, and "Alle sicheren Vorschläge übernehmen" -- the last two of which are hidden at that moment) are disabled; after it finishes they are enabled again.
+     * Checks: right after clicking publish all nine action buttons (publish, reload, settings, prototype import, backup download, backup "Import ausführen", YouTube save, search, "Alle sicheren Vorschläge übernehmen"; of these "Import ausführen" and "Alle sicheren Vorschläge übernehmen" are hidden at that moment, which is asserted too) are disabled; after it finishes they are enabled again.
      */
     it('disables the action buttons while publishing', async () => {
         const page = await mountPage();
@@ -516,6 +516,8 @@ describe('admin page: publishing', () => {
             'Aufnahmen suchen',
             'Alle sicheren Vorschläge übernehmen',
         ];
+        expect(page.button('Import ausführen').hidden).toBe(true);
+        expect(page.button('Alle sicheren Vorschläge übernehmen').hidden).toBe(true);
         page.button('Katalog veröffentlichen').click();
         for (const label of labels) expect(page.button(label).disabled, label).toBe(true);
         await page.settled();
