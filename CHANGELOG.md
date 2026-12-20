@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0
+## 1.0.1
 
 - Verwaltung: an eye next to „Bearbeiten“ hides a service (e.g. one without a recording, or one
   that should not be listed). Hidden services are left out of the published catalog, the counts,
