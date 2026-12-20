@@ -2,6 +2,7 @@ import type { Song } from "../data/types";
 import { effectiveVolume } from "../lib/gain";
 import { clampToSegment, hasReachedEnd, isBeforeStart } from "../lib/segment";
 import { embedNamespace } from "./embedPlayer";
+import { t } from "../../i18n/i18n";
 
 export interface YouTubePlayer {
   cueVideoById(options: { videoId: string; startSeconds: number }): void;
@@ -92,7 +93,7 @@ export function loadYouTubeApi(useOfficialApi = false): Promise<void> {
     const script = document.createElement("script");
     script.src = "https://www.youtube.com/iframe_api";
     script.async = true;
-    script.onerror = () => reject(new Error("Der YouTube-Player konnte nicht geladen werden."));
+    script.onerror = () => reject(new Error(t("Der YouTube-Player konnte nicht geladen werden.")));
     document.head.append(script);
   });
   return apiPromise;
@@ -184,11 +185,11 @@ export class YouTubeController {
             this.queueActiveSong();
           },
           onStateChange: (event) => this.handleStateChange(event.data),
-          onError: (event) => this.onError(`YouTube-Fehler ${event.data}. Bitte Video-ID prüfen.`),
+          onError: (event) => this.onError(t("YouTube-Fehler {code}. Bitte Video-ID prüfen.", { code: event.data })),
         },
       });
     } catch (error) {
-      this.onError(error instanceof Error ? error.message : "Der YouTube-Player konnte nicht geladen werden.");
+      this.onError(error instanceof Error ? error.message : t("Der YouTube-Player konnte nicht geladen werden."));
     }
   }
 

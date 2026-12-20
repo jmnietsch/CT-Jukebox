@@ -3,9 +3,12 @@ import type { CtApi } from './catalog/ctSource';
 import { catalogToSongs } from './catalog/toJukebox';
 import type { KvClient } from './store/kv';
 import { KvStore, ModuleNotFoundError } from './store/kv';
-import { readCatalog } from './store/jukeboxData';
+import { readListenerCatalog } from './store/jukeboxData';
+import { focusWords } from './jukebox/lib/focus';
 import { isPlayable } from './jukebox/lib/songs';
+import { appName } from './utils/appName';
 import { DEFAULT_THEME, isThemeChoice } from './jukebox/ui/theme';
+import { chooseLanguage, setLanguage, t } from './i18n/i18n';
 
 /*
  * Entry point. Based on src/main.ts of churchtools/extension-boilerplate (aaddfe6): base URL
@@ -30,6 +33,31 @@ declare const window: Window &
     };
 
 const KEY: string = import.meta.env.VITE_KEY;
+
+/**
+ * Language before anything is drawn: ChurchTools' own page (when the extension runs in a frame
+ * of it, its <html lang> follows the user's ChurchTools language), a language ChurchTools may
+ * pass in window.settings, then the browser. German when nothing is known. VITE_LANGUAGE
+ * forces one for a build or for tests.
+ */
+function ctPageLanguage(): string | null {
+    try {
+        if (window.top && window.top !== window) return window.top.document.documentElement.lang || null;
+    } catch {
+        // Other origin: no signal.
+    }
+    return null;
+}
+const ctSettings = window.settings as { language?: string; locale?: string } | undefined;
+setLanguage(
+    chooseLanguage([
+        import.meta.env.VITE_LANGUAGE,
+        ctPageLanguage(),
+        ctSettings?.language,
+        ctSettings?.locale,
+        ...(navigator.languages ?? [navigator.language]),
+    ]),
+);
 
 // Theme before the first paint (an inline script in index.html might be blocked by CSP).
 try {
@@ -87,18 +115,21 @@ async function canBuildCatalog(): Promise<boolean> {
 
 async function startJukebox(): Promise<void> {
     const [catalog, isAdmin] = await Promise.all([
-        KvStore.open(kv, KEY).then(readCatalog),
+        KvStore.open(kv, KEY).then(readListenerCatalog),
         canBuildCatalog(),
     ]);
+    const words = focusWords(catalog.focus);
+    const songs = catalogToSongs(catalog.services, words.kinds);
     const { mountJukebox } = await import('./jukebox/app');
     mountJukebox(app, {
         // Listeners only see what they can play; the admin view shows what's still missing.
-        songs: catalogToSongs(catalog).filter(isPlayable),
+        songs: songs.filter(isPlayable),
         homeHref: viewHref(null),
         adminHref: isAdmin ? viewHref('admin') : null,
+        words,
         emptyMessage: isAdmin
-            ? 'Sobald Aufnahmen eingetragen und die Lieder markiert sind, in der Verwaltung den Katalog veröffentlichen.'
-            : 'Hier erscheinen die Lieder, sobald die ersten Aufnahmen veröffentlicht sind.',
+            ? t('Sobald Aufnahmen eingetragen und die {many} markiert sind, in der Verwaltung den Katalog veröffentlichen.', { many: words.many })
+            : t('Hier erscheinen die {many}, sobald die ersten Aufnahmen veröffentlicht sind.', { many: words.many }),
     });
 }
 
@@ -112,7 +143,7 @@ async function start(): Promise<void> {
 
     const me = await api.get<Whoami>('/whoami');
     if (!me || me.id === -1) {
-        message('Bitte in ChurchTools anmelden, um die Jukebox zu nutzen.');
+        message(t('Bitte in ChurchTools anmelden, um „{name}“ zu nutzen.', { name: appName() }));
         return;
     }
 
@@ -125,13 +156,14 @@ async function start(): Promise<void> {
             jukeboxHref: viewHref(null),
             diagnoseHref: viewHref('diagnose'),
             editorHref: (eventId) => viewHref('editor', { event: String(eventId) }),
+            ctBase: apiBase,
         });
         return;
     }
     if (view === 'editor') {
         const eventId = Number(new URLSearchParams(window.location.search).get('event'));
         if (!Number.isSafeInteger(eventId) || eventId <= 0) {
-            message('Kein Gottesdienst gewählt. Bitte aus der Verwaltung heraus öffnen.');
+            message(t('Kein Gottesdienst gewählt. Bitte aus der Verwaltung heraus öffnen.'));
             return;
         }
         const { mountEditor } = await import('./admin/editorPage');
@@ -152,13 +184,13 @@ async function start(): Promise<void> {
 start().catch((error: unknown) => {
     console.error(error);
     if (error instanceof ModuleNotFoundError) {
-        message(`${error.message} Bitte die Erweiterung in ChurchTools installieren oder den Schlüssel prüfen.`);
+        message(`${error.message} ${t('Bitte die Erweiterung in ChurchTools installieren oder den Schlüssel prüfen.')}`);
         return;
     }
     const status = (error as { response?: { status?: number } })?.response?.status;
     message(
         status === 403
-            ? 'Keine Berechtigung für die Jukebox-Daten. Bitte die Rechte der Erweiterung prüfen.'
-            : `Die Jukebox konnte nicht geladen werden: ${error instanceof Error ? error.message : String(error)}`,
+            ? t('Keine Berechtigung für die Daten der Erweiterung. Bitte die Rechte der Erweiterung prüfen.')
+            : t('Die Seite konnte nicht geladen werden: {error}', { error: error instanceof Error ? error.message : String(error) }),
     );
 });

@@ -283,6 +283,20 @@ describe('admin page: loading', () => {
     });
 
     /**
+     * Claim: With the sermon focus the pill counts the sermon, not the songs, and an unmarked
+     * song gets no note.
+     * Checks: pill text of the half-timed service (sermon 902 not marked) and of the done one,
+     * and no note on the half-timed one.
+     */
+    it('counts the sermon in the sermon focus', async () => {
+        const page = await mountPage(seededKv({ ...baseSettings, focus: 'sermons' }));
+        expect(text(page.pillOf(OPEN))).toBe('Predigt nicht markiert');
+        expect(text(page.pillOf(DONE))).toBe('Fertig');
+        expect(page.notesOf(OPEN)).not.toContain('Predigt ohne Zeitmarke');
+        expect(page.notesOf(OPEN).filter((note) => note.includes('Zeitmarke'))).toEqual([]);
+    });
+
+    /**
      * Claim: A row shows the stored recording in its input, links to the video on YouTube and to the editor of that service.
      * Checks: input value, the YouTube link's href and hidden state for a row with and without recording, and the "Bearbeiten" link's href.
      */
@@ -669,11 +683,68 @@ describe('admin page: settings', () => {
                 calendarNames: ['Gottesdienst', 'Abendgottesdienst'],
                 youtubeChannel: '@gemeinde',
                 youtubeApiKey: 'AIza-secret',
+                focus: 'songs',
             },
         ]);
         expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert.');
         expect(api.calls.find((call) => call.uri === '/events')?.params?.from).toBe('2026-10-04');
         expect(page.rowIds()).toEqual([NONE, OPEN, DONE, OTHER_CALENDAR]);
+    });
+
+    /**
+     * Claim: Choosing "Predigten" as Schwerpunkt stores it and publishes it for listeners at once,
+     * and the step list then speaks of sermons.
+     * Checks: the stored settings' focus, the site info in the catalog category, the status
+     * text, and the step label; a second save with the same focus writes no second site info.
+     */
+    it('saves the main focus and publishes it for listeners', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        const focus = page.app.querySelector<HTMLSelectElement>('#focus')!;
+        expect(focus.value).toBe('songs');
+        focus.value = 'sermons';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+
+        expect((kv.dump().settings[0] as { focus: string }).focus).toBe('sermons');
+        expect(kv.dump().catalog.filter((value) => (value as { type?: string }).type === 'site')).toEqual([
+            { type: 'site', version: 1, focus: 'sermons' },
+        ]);
+        expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert. Hörer sehen jetzt Predigten.');
+        expect(page.app.querySelector('.admin-steps')?.textContent).toContain('Predigten markieren');
+
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert.');
+        expect(kv.dump().catalog.filter((value) => (value as { type?: string }).type === 'site')).toHaveLength(1);
+    });
+
+    /**
+     * Claim: The Dienste for band and sermon are set in the Einstellungen; the defaults
+     * ("Musik", "Predigt") are not stored, other names are, and the list is built with them.
+     * Checks: the fields show the defaults, the stored settings after entering "Band" and
+     * "Predigt", and that the band then comes from the Dienst "Band" (no one in the fixture, so
+     * the done service lists no team in its catalog preview after publishing).
+     */
+    it('saves the Dienste for band and sermon', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        expect(page.input('music-services').value).toBe('Musik');
+        expect(page.input('sermon-services').value).toBe('Predigt');
+        page.input('music-services').value = ' Band , Musik ';
+        page.input('sermon-services').value = 'Predigt';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'songs', musicServices: ['Band', 'Musik'] }]);
+        expect(page.input('music-services').value).toBe('Band, Musik');
+
+        page.input('music-services').value = 'Band';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+        const done = kv.dump().catalog.find((value) => (value as { eventId?: number }).eventId === DONE) as { team: unknown[] };
+        expect(done.team).toEqual([]);
     });
 
     /**
@@ -712,7 +783,9 @@ describe('admin page: settings', () => {
         page.input('from-date').value = '2026-11-01';
         page.button('Einstellungen speichern').click();
         await page.settled();
-        expect(kv.dump().settings).toEqual([{ version: 1, fromDate: '2026-11-01', calendarNames: ['Gottesdienst'] }]);
+        expect(kv.dump().settings).toEqual([
+            { version: 1, fromDate: '2026-11-01', calendarNames: ['Gottesdienst'], focus: 'songs' },
+        ]);
     });
 });
 
@@ -730,7 +803,7 @@ async function exportBackup(page: Page): Promise<{ backup: JukeboxBackup; raw: s
 
 function backupFile(recordings: RecordingEntry[], settings: JukeboxSettings | null = baseSettings): string {
     const backup: JukeboxBackup = {
-        format: 'lobpreis-jukebox-backup',
+        format: 'jukebox-backup',
         version: 1,
         exportedAt: '2026-12-19T20:00:00.000Z',
         source: { host: 'gemeinde.church.tools', extensionKey: 'lobpreis-jukebox' },
@@ -743,7 +816,7 @@ function backupFile(recordings: RecordingEntry[], settings: JukeboxSettings | nu
 describe('admin page: backup export', () => {
     /**
      * Claim: "Sicherung herunterladen" downloads one JSON file with all recordings and the settings, but without the YouTube API key.
-     * Checks: one download named lobpreis-jukebox-backup-YYYY-MM-DD.json; its JSON has the backup format, both stored recordings (equal to the KV entries), the settings with calendar, date and channel; neither the key field nor the key value appear anywhere in the file; the status reports 2 services.
+     * Checks: one download named lobpreis-jukebox-backup-YYYY-MM-DD.json; its JSON has the backup format "jukebox-backup", both stored recordings (equal to the KV entries), the settings with calendar, date and channel; neither the key field nor the key value appear anywhere in the file; the status reports 2 services.
      */
     it('exports recordings and settings without the API key', async () => {
         const kv = seededKv({ ...baseSettings, youtubeChannel: '@gemeinde', youtubeApiKey: 'AIza-secret' });
@@ -751,7 +824,7 @@ describe('admin page: backup export', () => {
         const { backup, raw, name } = await exportBackup(page);
 
         expect(name).toMatch(/^lobpreis-jukebox-backup-\d{4}-\d{2}-\d{2}\.json$/);
-        expect(backup.format).toBe('lobpreis-jukebox-backup');
+        expect(backup.format).toBe('jukebox-backup');
         expect(backup.version).toBe(1);
         expect(backup.source.extensionKey).toBe('lobpreis-jukebox');
         expect(backup.recordings).toEqual([doneRecording, openRecording]);
@@ -910,7 +983,7 @@ describe('admin page: backup import', () => {
         await vi.waitFor(() => expect(page.button('Import ausführen').hidden).toBe(false));
         chooseFile(page, JSON.stringify({ songs: [1, 2, 3] }));
         await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toContain('Sicherung ungültig'));
-        expect(page.sectionStatus('Sicherung')).toBe('Sicherung ungültig: das ist keine Sicherung der Lobpreis-Jukebox');
+        expect(page.sectionStatus('Sicherung')).toBe('Sicherung ungültig: das ist keine Sicherung dieser Erweiterung');
         expect(page.button('Import ausführen').hidden).toBe(true);
         page.button('Import ausführen').click();
         await page.settled();

@@ -1,12 +1,15 @@
 import { normalizeGainDb } from '../jukebox/lib/gain';
+import { t } from '../i18n/i18n';
 
 /*
  * The result file of the local segment finder (tools/segment-finder, out/<date>_<video>.segments.json,
- * format "lobpreis-jukebox-segments" v1). The editor loads it with „Vorschläge aus Datei laden“
+ * format "jukebox-segments" v1). The editor loads it with „Vorschläge aus Datei laden“
  * and fills its marks in as suggestions to check; nothing is stored until the admin saves.
  */
 
-export const SEGMENTS_FORMAT = 'lobpreis-jukebox-segments';
+export const SEGMENTS_FORMAT = 'jukebox-segments';
+/** Written by the segment finder before the extension got its generic name; still read. */
+const LEGACY_SEGMENTS_FORMATS = ['lobpreis-jukebox-segments'];
 
 export interface AudioMark {
     kind: string;
@@ -28,7 +31,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function fail(message: string): never {
-    throw new Error(`Datei nicht verwendbar: ${message}`);
+    throw new Error(t('Datei nicht verwendbar: {reason}', { reason: message }));
 }
 
 /**
@@ -36,16 +39,16 @@ function fail(message: string): never {
  * the Ablauf from ChurchTools) the same event. Broken marks are skipped.
  */
 export function parseSegmentsFile(value: unknown, eventId: number, videoId: string | null): AudioSuggestions {
-    if (!isRecord(value) || value.format !== SEGMENTS_FORMAT) fail('keine Ergebnisdatei des Segment-Finders (…segments.json).');
-    if (value.version !== 1) fail(`Version ${String(value.version)} wird nicht unterstützt.`);
-    if (typeof value.youtubeVideoId !== 'string') fail('Video-ID fehlt.');
-    if (!videoId) fail('erst die YouTube-Aufnahme des Gottesdienstes eintragen.');
+    if (!isRecord(value) || !(value.format === SEGMENTS_FORMAT || LEGACY_SEGMENTS_FORMATS.includes(value.format as string))) fail(t('keine Ergebnisdatei des Segment-Finders (…segments.json).'));
+    if (value.version !== 1) fail(t('Version {version} wird nicht unterstützt.', { version: String(value.version) }));
+    if (typeof value.youtubeVideoId !== 'string') fail(t('Video-ID fehlt.'));
+    if (!videoId) fail(t('erst die YouTube-Aufnahme des Gottesdienstes eintragen.'));
     if (value.youtubeVideoId !== videoId) {
-        fail(`sie gehört zum Video ${value.youtubeVideoId}, hier ist ${videoId} eingetragen.`);
+        fail(t('sie gehört zum Video {file}, hier ist {here} eingetragen.', { file: value.youtubeVideoId, here: videoId }));
     }
     const event = isRecord(value.event) ? value.event : null;
     if (event?.source === 'churchtools' && Number.isSafeInteger(event.eventId) && event.eventId !== eventId) {
-        fail(`sie gehört zum Gottesdienst ${String(event.eventId)}, nicht zu diesem (${eventId}).`);
+        fail(t('sie gehört zum Gottesdienst {file}, nicht zu diesem ({here}).', { file: String(event.eventId), here: eventId }));
     }
     const items: Record<string, AudioMark> = {};
     for (const raw of Array.isArray(value.suggestions) ? value.suggestions : []) {
@@ -60,7 +63,7 @@ export function parseSegmentsFile(value: unknown, eventId: number, videoId: stri
             confidence: raw.confidence === 'high' || raw.confidence === 'medium' ? raw.confidence : 'low',
         };
     }
-    if (Object.keys(items).length === 0) fail('sie enthält keine Abschnitte aus dem Ablauf.');
+    if (Object.keys(items).length === 0) fail(t('sie enthält keine Abschnitte aus dem Ablauf.'));
     return {
         youtubeVideoId: value.youtubeVideoId,
         createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',

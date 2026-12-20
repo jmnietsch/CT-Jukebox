@@ -1,13 +1,15 @@
 import type { Song } from "../data/types";
 import { isPlayable } from "../lib/songs";
 import { $ } from "./dom";
-import { displayName, formatDuration } from "./format";
+import { displayName, escapeHtml, formatDuration } from "./format";
+import { focusWords, type FocusWords } from "../lib/focus";
+import { t } from "../../i18n/i18n";
 
 /** Overview of the service video; each song segment selects that song when clicked. */
-export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void) {
+export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void, words: FocusWords = focusWords("songs")) {
   root.innerHTML = `
     <div class="timeline-heading-row">
-      <h2 id="timeline-heading">Lieder in diesem Gottesdienst</h2>
+      <h2 id="timeline-heading">${escapeHtml(words.inService)}</h2>
       <p id="timeline-range" class="timeline-range"></p>
     </div>
     <div id="timeline" class="timeline-track" role="group"></div>
@@ -33,8 +35,8 @@ export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void
       const index = sameVideo.findIndex((song) => song.agendaItemId === current.agendaItemId);
       range.textContent =
         index >= 0 && current.startSec !== null && current.endSec !== null
-          ? `Lied ${index + 1} von ${sameVideo.length} · ${formatDuration(current.startSec)}–${formatDuration(current.endSec)}`
-          : "Noch keine Zeitmarke";
+          ? t("{one} {index} von {count} · {start}–{end}", { one: words.one, index: index + 1, count: sameVideo.length, start: formatDuration(current.startSec), end: formatDuration(current.endSec) })
+          : t("Noch keine Zeitmarke");
       const duration = playerDuration || Math.max(...sameVideo.map((song) => song.endSec ?? 0), 0);
       durationLabel.textContent = duration > 0 ? formatDuration(duration) : "";
       if (duration <= 0) return;
@@ -55,7 +57,7 @@ export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void
         segment.addEventListener("click", () => onSelect(song));
         track.append(segment);
       }
-      track.setAttribute("aria-label", `Songpositionen im Video von 00:00 bis ${formatDuration(duration)}`);
+      track.setAttribute("aria-label", t("{positions} im Video von 00:00 bis {end}", { positions: words.positions, end: formatDuration(duration) }));
     },
   };
 }

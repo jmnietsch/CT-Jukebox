@@ -46,8 +46,8 @@ describe("renderSongList", () => {
   /**
    * Claim: Rows are grouped by service with one header (date, team) per service, and a row only
    * repeats the team when it differs from the service's team.
-   * Checks: sequence of li classes, header texts, and each row's .song-meta (songbook reference
-   * plus differing team for A2, none for A1).
+   * Checks: sequence of li classes, header texts, and each row's .song-meta (the
+    * differing team for A2, none for A1).
    */
   it("groups rows by service and only repeats a differing team", () => {
     renderSongList(list, state(), handlers());
@@ -55,8 +55,8 @@ describe("renderSongList", () => {
     expect([...list.querySelectorAll(".song-group")].map((h) => h.textContent)).toEqual(["15. November 2026Anna", "22. November 2026"]);
     const rows = [...list.querySelectorAll(".song-row")];
     expect(rows[0].querySelector(".song-meta")).toBeNull();
-    expect(rows[1].querySelector(".song-title")?.textContent).toBe("Ich folge dir");
-    expect(rows[1].querySelector(".song-meta")?.textContent).toBe("FJ5, 126 · Anna, Gast");
+    expect(rows[1].querySelector(".song-title")?.textContent).toBe("FJ5, 126 - Ich folge dir");
+    expect(rows[1].querySelector(".song-meta")?.textContent).toBe("Anna, Gast");
     expect(list.classList.contains("is-grouped")).toBe(true);
   });
 

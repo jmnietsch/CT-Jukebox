@@ -84,7 +84,7 @@ Ausgabe (in `out/`):
 
 - `<Datum>_<Video>.segments.json`: alle Vorschläge (Ablauf-Punkt, Start, Ende, gainDb,
   Sicherheit `high`/`medium`/`low`), nicht gefundene Lieder, übrige Musik und die erkannte
-  Zeitleiste (Sprache/Musik). Format `lobpreis-jukebox-segments`, Version 1.
+  Zeitleiste (Sprache/Musik). Format `jukebox-segments`, Version 1.
 - `<Datum>_<Video>.timings.json`: nur die Lieder, im Format der `timings.json` des Prototyps
   (Ablauf-Punkt-ID → `youtubeVideoId`, `startSec`, `endSec`, `gainDb`).
 

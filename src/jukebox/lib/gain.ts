@@ -1,3 +1,5 @@
+import { locale } from "../../i18n/i18n";
+
 /**
  * Per-song loudness trim. The YouTube embed only accepts a volume of 0-100, so a
  * song can be made quieter but never louder than the player's full volume. The
@@ -30,5 +32,5 @@ export function effectiveVolume(userVolume: number, gainDb: number): number {
 export function formatGainDb(gainDb: number): string {
   const value = normalizeGainDb(gainDb);
   if (value === 0) return "0 dB";
-  return `−${Math.abs(value).toLocaleString("de-DE", { minimumFractionDigits: 1 })} dB`;
+  return `−${Math.abs(value).toLocaleString(locale(), { minimumFractionDigits: 1 })} dB`;
 }

@@ -6,6 +6,9 @@
  * Values have no key of their own, so each JSON value carries the id it belongs to
  * (e.g. `eventId`) and lookups read the whole category.
  */
+import { setAppName } from '../utils/appName';
+import { t } from '../i18n/i18n';
+
 export interface KvClient {
     get<T>(uri: string, params?: Record<string, unknown>): Promise<T>;
     post<T>(uri: string, body?: Record<string, unknown>): Promise<T>;
@@ -16,6 +19,8 @@ export interface KvClient {
 interface ModuleDto {
     id: number;
     shorty: string;
+    /** The name the ChurchTools admin gave the extension (shown in the top menu). */
+    name?: string | null;
 }
 
 interface CategoryDto {
@@ -38,7 +43,7 @@ export class ModuleNotFoundError extends Error {
     readonly key: string;
 
     constructor(key: string) {
-        super(`Die Erweiterung „${key}“ ist in ChurchTools nicht installiert.`);
+        super(t('Die Erweiterung „{key}“ ist in ChurchTools nicht installiert.', { key }));
         this.key = key;
     }
 }
@@ -59,17 +64,23 @@ export class KvStore {
     private categoriesLoading: Promise<Map<string, number>> | null = null;
     private readonly client: KvClient;
     readonly moduleId: number;
+    /** The extension's name in ChurchTools, or null if it has none. */
+    readonly moduleName: string | null;
 
-    private constructor(client: KvClient, moduleId: number) {
+    private constructor(client: KvClient, moduleId: number, moduleName: string | null) {
         this.client = client;
         this.moduleId = moduleId;
+        this.moduleName = moduleName;
     }
 
     static async open(client: KvClient, key: string): Promise<KvStore> {
         const modules = await client.get<ModuleDto[]>('/custommodules');
         const module = modules.find((entry) => entry.shorty === key);
         if (!module) throw new ModuleNotFoundError(key);
-        return new KvStore(client, module.id);
+        const name = typeof module.name === 'string' && module.name.trim() ? module.name.trim() : null;
+        // Every view opens the store first, so this is where the shown name follows ChurchTools.
+        setAppName(name);
+        return new KvStore(client, module.id, name);
     }
 
     private base(): string {
@@ -104,7 +115,9 @@ export class KvStore {
         const created = await this.client.post<CategoryDto>(this.base(), {
             customModuleId: this.moduleId,
             shorty,
-            ...CATEGORIES[shorty],
+            // Shown in ChurchTools' permissions; in the language of whoever creates them.
+            name: t(CATEGORIES[shorty].name),
+            description: t(CATEGORIES[shorty].description),
         });
         map.set(shorty, created.id);
         return created.id;
@@ -131,7 +144,7 @@ export class KvStore {
         const categoryId = (await this.categoryId(shorty, true))!;
         const value = JSON.stringify(data);
         if (value.length > MAX_VALUE_LENGTH) {
-            throw new Error(`Eintrag zu groß für den Datenspeicher (${value.length} von ${MAX_VALUE_LENGTH} Zeichen).`);
+            throw new Error(t('Eintrag zu groß für den Datenspeicher ({length} von {max} Zeichen).', { length: value.length, max: MAX_VALUE_LENGTH }));
         }
         const path = `${this.base()}/${categoryId}/customdatavalues`;
         if (valueId !== undefined) {

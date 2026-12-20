@@ -1,0 +1,17 @@
+{
+    "key": "jukebox",
+    "name": "Jukebox",
+    "focus": "songs",
+    "flavours": [
+        {
+            "key": "jukebox",
+            "name": "Jukebox",
+            "focus": "songs"
+        },
+        {
+            "key": "jukebox-sermon",
+            "name": "Sermon Jukebox",
+            "focus": "sermons"
+        }
+    ]
+}

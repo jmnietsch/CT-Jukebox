@@ -1,8 +1,8 @@
-import { parseSongName } from "../../catalog/songName";
 
+import { locale } from "../../i18n/i18n";
 export function formatDate(date: string): string {
   const value = new Date(`${date}T12:00:00`);
-  return new Intl.DateTimeFormat("de-DE", {
+  return new Intl.DateTimeFormat(locale(), {
     day: "2-digit",
     month: "long",
     year: "numeric",
@@ -23,17 +23,20 @@ export interface DisplayName {
 }
 
 /**
- * Splits a stored song title for display only. Search, filters and URLs keep using the full
- * stored title.
+ * The title as listeners see it: exactly the name in ChurchTools' song database (or the
+ * Ablaufpunkt), including a songbook prefix such as "FJ5, 126 - …". No church-specific
+ * naming convention is parsed. `reference` stays for callers and is always null.
  */
 export function displayName(raw: string): DisplayName {
-  const parsed = parseSongName(raw);
-  if (!parsed.book || !parsed.number) return { title: parsed.title, reference: null };
-  const language = parsed.language ? ` (${parsed.language})` : "";
-  return { title: parsed.title, reference: `${parsed.book}, ${parsed.number}${language}` };
+  return { title: raw.normalize("NFC").trim(), reference: null };
 }
 
 /** Team names, or null when the service has none (nothing is shown then). */
 export function teamText(team: string[]): string | null {
   return team.length > 0 ? team.join(", ") : null;
+}
+
+/** For text put into innerHTML templates (names from settings or ChurchTools). */
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 }

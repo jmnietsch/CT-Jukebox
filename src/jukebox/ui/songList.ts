@@ -1,7 +1,9 @@
 import type { Song } from "../data/types";
+import { focusWords, type FocusWords } from "../lib/focus";
 import { isPlayable, normalizeText } from "../lib/songs";
 import { textElement } from "./dom";
 import { displayName, formatDate, formatDuration, teamText } from "./format";
+import { t } from "../../i18n/i18n";
 
 export interface SongListHandlers {
   onPlay(song: Song): void;
@@ -16,6 +18,8 @@ export interface SongListState {
   hasFilters: boolean;
   /** Number of services per song (keyed by normalizeText(title)), over all songs. */
   versionCounts: Map<string, number>;
+  /** Wording for the main focus; songs when left out. */
+  words?: FocusWords;
 }
 
 /** Counts in how many entries each song title occurs, for the versions chip. */
@@ -51,9 +55,9 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
   if (state.songs.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty-state";
-    empty.append(textElement("p", "Keine Lieder für diese Auswahl gefunden."));
+    empty.append(textElement("p", (state.words ?? focusWords("songs")).noneFound));
     if (state.hasFilters) {
-      const reset = textElement("button", "Filter zurücksetzen", "filter-reset");
+      const reset = textElement("button", t("Filter zurücksetzen"), "filter-reset");
       reset.type = "button";
       reset.addEventListener("click", handlers.onReset);
       empty.append(reset);
@@ -87,7 +91,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
     main.dataset.focusKey = `play-${song.agendaItemId}`;
     main.disabled = !playable;
     if (isCurrent) main.setAttribute("aria-current", "true");
-    main.setAttribute("aria-label", playable ? `${song.title} abspielen` : `${song.title}, noch keine Zeitmarke`);
+    main.setAttribute("aria-label", playable ? t("{title} abspielen", { title: song.title }) : t("{title}, noch keine Zeitmarke", { title: song.title }));
 
     const text = document.createElement("span");
     text.className = "song-text";
@@ -105,7 +109,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
       main.append(textElement("span", formatDuration(song.endSec - song.startSec), "song-duration"));
       main.addEventListener("click", () => handlers.onPlay(song));
     } else {
-      main.append(textElement("span", "Keine Zeitmarke", "no-timing"));
+      main.append(textElement("span", t("Keine Zeitmarke"), "no-timing"));
     }
     row.append(main);
 
@@ -116,7 +120,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
       versions.type = "button";
       versions.dataset.focusKey = `versions-${song.agendaItemId}`;
       versions.setAttribute("aria-pressed", String(isActive));
-      const label = isActive ? "Wieder alle Lieder anzeigen" : `Alle ${count} Versionen anzeigen`;
+      const label = isActive ? (state.words ?? focusWords("songs")).showAll : t("Alle {count} Versionen anzeigen", { count });
       versions.setAttribute("aria-label", `${label}: ${song.title}`);
       versions.title = label;
       versions.addEventListener("click", () => handlers.onToggleVersions(song));

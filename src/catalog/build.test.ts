@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildCatalogService, catalogSegments, isSermonItem, linkedSongIds, localDate, musicTeam, DEFAULT_SETTINGS } from './build';
+import {
+    buildCatalogService,
+    catalogSegments,
+    isSermonItem,
+    linkedSongIds,
+    localDate,
+    musicTeam,
+    sermonTitle,
+    DEFAULT_SETTINGS,
+} from './build';
 import { agenda, event, songs } from './fixtures/ct';
 
 const songsById = new Map(songs.map((song) => [song.id!, song]));
@@ -176,5 +185,62 @@ describe('buildCatalogService', () => {
 
     it('lists linked song ids once', () => {
         expect(linkedSongIds(agenda)).toEqual([47, 65]);
+    });
+});
+
+describe('sermons', () => {
+    const person = (id: number, firstName: string) => ({ domainIdentifier: String(id), domainAttributes: { firstName } });
+    const withPreacher = {
+        items: agenda.items.map((item) =>
+            item.id === 902
+                ? {
+                      ...item,
+                      responsible: {
+                          text: '[Predigt]',
+                          persons: [{ service: 'Predigt', accepted: true, person: person(21, 'Paul') }],
+                      },
+                  }
+                : item,
+        ),
+    };
+
+    /**
+     * Claim: The Dienst names for sermons are configurable: an Ablaufpunkt titled with one of
+     * them, or with that Dienst responsible, is a sermon; the default "Predigt" no longer counts then.
+     */
+    it('recognises sermons by the configured names', () => {
+        const names = ['Message'];
+        expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Message: Hope' }, names)).toBe(true);
+        expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Talk', responsible: { text: '[message]' } }, names)).toBe(true);
+        expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Predigt' }, names)).toBe(false);
+        expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Messages from the team' }, names)).toBe(false);
+    });
+
+    /**
+     * Claim: A sermon is named after its topic ("Predigt: Lukas 15" → "Lukas 15"), or after the
+     * service when the Ablaufpunkt is only "Predigt"; other titles stay.
+     */
+    it('takes the title from the topic or the service', () => {
+        const item = (title: string) => ({ id: 1, type: 'text', position: 1, title });
+        expect(sermonTitle(item('Predigt: Lukas 15'), 'Gottesdienst')).toBe('Lukas 15');
+        expect(sermonTitle(item('Predigt – Hoffnung'), 'Gottesdienst')).toBe('Hoffnung');
+        expect(sermonTitle(item('Predigt'), 'Advent: Warten lernen')).toBe('Advent: Warten lernen');
+        expect(sermonTitle(item('Wort'), 'Gottesdienst')).toBe('Wort');
+    });
+
+    /**
+     * Claim: In the published service a sermon carries the preacher (Dienst Predigt) as its
+     * people, never the band, and the service title as its name; songs keep the band.
+     * Checks: segment 902's title and team with and without a preacher in the Ablaufplan,
+     * and a song's team (none set, so the service team applies).
+     */
+    it('publishes the preacher, not the band, and the service title', () => {
+        const build = (a: typeof agenda) =>
+            buildCatalogService({ event: { ...event, name: 'Erntedank' }, agenda: a, songsById, now: new Date(0) });
+        const sermon = build(withPreacher).segments.find((segment) => segment.agendaItemId === 902)!;
+        expect(sermon).toMatchObject({ kind: 'sermon', title: 'Erntedank', team: [{ personId: 21, firstName: 'Paul' }] });
+        expect(build(agenda).segments.find((segment) => segment.agendaItemId === 902)!.team).toEqual([]);
+        expect(build(withPreacher).segments.find((segment) => segment.agendaItemId === 901)!.team).toBeUndefined();
+        expect(build(withPreacher).team.map((p) => p.firstName)).toEqual(['Anna', 'Miriam']);
     });
 });

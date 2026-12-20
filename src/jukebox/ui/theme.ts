@@ -1,4 +1,5 @@
 import { icon, type IconName } from "./icons";
+import { t } from "../../i18n/i18n";
 
 export type ThemeChoice = "system" | "light" | "dark";
 
@@ -10,6 +11,7 @@ const LABELS: Record<ThemeChoice, string> = {
   system: "Darstellung: System",
   light: "Darstellung: Hell",
   dark: "Darstellung: Dunkel",
+  // Translated when shown (t below), so the language chosen at start applies.
 };
 const ICONS: Record<ThemeChoice, IconName> = { system: "auto", light: "sun", dark: "moon" };
 
@@ -42,8 +44,8 @@ export function initThemeToggle(button: HTMLButtonElement): void {
   const render = (): void => {
     applyTheme(choice);
     button.innerHTML = icon(ICONS[choice]);
-    button.setAttribute("aria-label", LABELS[choice]);
-    button.title = LABELS[choice];
+    button.setAttribute("aria-label", t(LABELS[choice]));
+    button.title = t(LABELS[choice]);
   };
 
   button.addEventListener("click", () => {

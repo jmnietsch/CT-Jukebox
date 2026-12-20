@@ -1,6 +1,7 @@
 import { MANUAL_KEY, type ManualSegment, type RecordingEntry, type SegmentKind, type SegmentOverride, type SegmentTiming } from '../catalog/types';
 import { normalizeGainDb } from '../jukebox/lib/gain';
 import type { TimingDraft } from '../jukebox/editor/timings';
+import { t } from '../i18n/i18n';
 
 /*
  * The timing editor's state, kept apart from the DOM so it can be tested: drafts per agenda
@@ -44,7 +45,7 @@ export function nextManualKey(keys: Iterable<string>): string {
         const match = MANUAL_KEY.exec(key);
         if (match) max = Math.max(max, Number(match[1]));
     }
-    if (max >= 999) throw new Error('Höchstens 999 eigene Abschnitte pro Gottesdienst.');
+    if (max >= 999) throw new Error(t('Höchstens 999 eigene Abschnitte pro Gottesdienst.'));
     return `m${max + 1}`;
 }
 
@@ -81,12 +82,14 @@ export function makeOverride(
     tags: string[],
     without: number[] = [],
     hidden = false,
+    title = '',
 ): SegmentOverride | undefined {
     const override: SegmentOverride = {};
     if (chosen !== 'auto' && chosen !== (autoKind ?? 'none')) override.kind = chosen;
     if (tags.length > 0) override.tags = tags;
     if (without.length > 0) override.without = [...new Set(without)].sort((a, b) => a - b);
     if (hidden) override.hidden = true;
+    if (title.trim()) override.title = title.trim();
     return Object.keys(override).length > 0 ? override : undefined;
 }
 
@@ -98,6 +101,8 @@ export interface EntryInput {
     manual: ReadonlyMap<string, ManualSegment>;
     now: Date;
     by?: { personId: number; name: string };
+    /** The recording's YouTube title, when known (see RecordingEntry.videoTitle). */
+    videoTitle?: string | null;
 }
 
 /** Problems that keep the editor from saving, one per item, in German. */
@@ -106,11 +111,11 @@ export function draftProblems(drafts: ReadonlyMap<string, TimingDraft>, titleOf:
     for (const [id, draft] of drafts) {
         if (draft.startSec === null && draft.endSec === null) continue;
         if (draft.startSec === null || draft.endSec === null) {
-            problems.push(`„${titleOf(id)}“: ${draft.startSec === null ? 'Start' : 'Ende'} fehlt.`);
+            problems.push(draft.startSec === null ? t('„{title}“: Start fehlt.', { title: titleOf(id) }) : t('„{title}“: Ende fehlt.', { title: titleOf(id) }));
         } else if (!(draft.endSec > draft.startSec) || draft.startSec < 0) {
-            problems.push(`„${titleOf(id)}“: das Ende liegt nicht nach dem Start.`);
+            problems.push(t('„{title}“: das Ende liegt nicht nach dem Start.', { title: titleOf(id) }));
         } else if (!draft.youtubeVideoId) {
-            problems.push(`„${titleOf(id)}“: kein Video.`);
+            problems.push(t('„{title}“: kein Video.', { title: titleOf(id) }));
         }
     }
     return problems;
@@ -145,6 +150,7 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
         timings,
         updatedAt: input.now.toISOString(),
     };
+    if (input.videoTitle?.trim()) entry.videoTitle = input.videoTitle.trim();
     const overrideIds = [...input.overrides.keys()].sort((a, b) => a - b);
     if (overrideIds.length > 0) {
         entry.segments = Object.fromEntries(overrideIds.map((id) => [String(id), input.overrides.get(id)!]));

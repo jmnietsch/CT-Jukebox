@@ -187,3 +187,63 @@ or click „Vorschlag passt“. „Ungeprüfte Vorschläge verwerfen“ removes 
 file (it must belong to the recording entered for the service, and to this event when the script
 read the Ablauf from ChurchTools) and fills its marks in as suggestions to check. Nothing is
 stored until the admin saves; segments that already have a mark are not touched. No new rights.
+
+# Generic name, key "jukebox" and main focus (v0.6.x)
+
+**Name.** The page shows the name the extension has in ChurchTools (Admin → Erweiterungen,
+the one in the top menu): header, browser tab, start heading. Rename it there; no rebuild.
+The build's fallback name and the key are in `extension.config.json` (see README).
+
+**Key changed to `jukebox`.** Releases are now named `jukebox-v<version>-<hash>.zip` and run
+at `/ccm/jukebox/`. ChurchTools treats a new key as a new extension with an empty data store,
+so moving an existing installation (e.g. the test instance under `lobpreis-jukebox`) goes:
+
+1. In the old installation: Verwaltung → Sicherung → „Sicherung herunterladen“.
+2. Install the new zip with key `jukebox` (name as you like). Keep or remove the old one.
+3. Grant the rights again for the new extension (see Phase 1/2: view, „Kategorien sehen“ and
+   „Daten in Kategorie sehen“ for Katalog for members; admins as before).
+4. Open the new Verwaltung once (creates the categories), import the backup, re-enter the
+   YouTube API key (it is never in a backup), then „Katalog veröffentlichen“.
+
+Older backups (`lobpreis-jukebox-backup-….json`) and segment-finder files import as before.
+To keep the old key instead, build with `VITE_KEY=lobpreis-jukebox npm run deploy`.
+
+**Main focus.** Verwaltung → Einstellungen → **Schwerpunkt**: *Lieder* (default) or
+*Predigten*. With *Predigten*, listeners see only the sermon segments, the page speaks of
+„Predigten“, and instead of the band it shows who preached. The choice reaches listeners at
+once on „Einstellungen speichern“; sermons need time marks in the editor like songs. No new rights.
+
+**Dienste.** Einstellungen → **Dienst Musik** (default „Musik“) and **Dienst Predigt** (default
+„Predigt“), comma-separated if there are several. The band is taken from the first; an
+Ablaufpunkt is a sermon when its title starts with the second („Predigt: Lukas 15“) or that
+Dienst is responsible for it („[Predigt]“), and its people are the preacher, never the band.
+
+**Sermon titles.** „Predigt: Lukas 15“ is shown as „Lukas 15“. For a point called only
+„Predigt“, set the title in the editor (select the sermon, field **Titel**). Without one it gets
+the YouTube video's title (stored when a suggestion is accepted, or fetched by the editor when
+the YouTube API key is set), and as last resort the service's name.
+
+**Song names** are shown exactly as in ChurchTools' song database, songbook prefix included.
+In the Verwaltung the service name links to the service in ChurchTools' Dienstplan; the editor
+has „Ablaufplan in ChurchTools ↗“.
+
+# Languages, two flavours, GitHub releases (v0.7.x)
+
+**Language.** The page speaks English or German, following the language ChurchTools is shown
+in (the page's `lang`), else the browser's language. Other languages get English; when nothing
+is known, German. The Diagnose page stays German. A build can force one: `VITE_LANGUAGE=en`.
+
+**Two flavours.** Releases come as two zips that differ only in key, fallback name and the
+default main focus (Verwaltung can still switch it):
+
+| Zip | Key | Default focus |
+| --- | --- | --- |
+| `jukebox-v<version>.zip` | `jukebox` | Lieder (songs) |
+| `jukebox-sermon-v<version>.zip` | `jukebox-sermon` | Predigten (sermons) |
+
+Install the zip under its key. Both can run side by side on one instance, each with its own data.
+
+**Release workflow** (`.github/workflows/release.yml`, public repository): set `version` in
+`package.json`, push, then publish a GitHub release with tag `v<version>`. The workflow runs the
+tests, builds both flavours (`npm run release`) and attaches the zips to the release. „Run
+workflow“ by hand builds them as a downloadable workflow artifact without a release.

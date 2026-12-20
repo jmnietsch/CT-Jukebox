@@ -7,7 +7,8 @@ import {
     type SegmentTiming,
 } from '../catalog/types';
 import { normalizeGainDb } from '../jukebox/lib/gain';
-import type { JukeboxSettings } from './settings';
+import { isFocus, type JukeboxSettings } from './settings';
+import { t } from '../i18n/i18n';
 
 /*
  * Export and import of everything the extension owns and ChurchTools can't rebuild:
@@ -19,7 +20,9 @@ import type { JukeboxSettings } from './settings';
  * admin installs the extension again, imports the file and publishes.
  */
 
-export const BACKUP_FORMAT = 'lobpreis-jukebox-backup';
+export const BACKUP_FORMAT = 'jukebox-backup';
+/** Backups from before the extension got its generic name; still imported. */
+const LEGACY_BACKUP_FORMATS: readonly string[] = ['lobpreis-jukebox-backup'];
 export const BACKUP_VERSION = 1;
 
 export interface JukeboxBackup {
@@ -55,9 +58,10 @@ function withoutApiKey(settings: JukeboxSettings | null): JukeboxSettings | null
     return rest;
 }
 
-/** File name like lobpreis-jukebox-backup-2026-12-19.json. */
+/** File name like jukebox-backup-2026-12-19.json (named after the extension key). */
 export function backupFileName(backup: JukeboxBackup): string {
-    return `${BACKUP_FORMAT}-${backup.exportedAt.slice(0, 10)}.json`;
+    const key = /^[a-z0-9-]+$/.test(backup.source.extensionKey) ? backup.source.extensionKey : 'jukebox';
+    return `${key}-backup-${backup.exportedAt.slice(0, 10)}.json`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,60 +69,61 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function fail(message: string): never {
-    throw new Error(`Sicherung ungültig: ${message}`);
+    throw new Error(t('Sicherung ungültig: {reason}', { reason: message }));
 }
 
 function parseTiming(value: unknown, path: string): SegmentTiming {
-    if (!isRecord(value)) fail(`${path} ist kein Objekt`);
+    if (!isRecord(value)) fail(t('{path} ist kein Objekt', { path }));
     const { startSec, endSec, youtubeVideoId } = value;
     if (typeof startSec !== 'number' || typeof endSec !== 'number' || !Number.isFinite(startSec) || !Number.isFinite(endSec)) {
-        fail(`${path}: Start/Ende fehlen`);
+        fail(t('{path}: Start/Ende fehlen', { path }));
     }
-    if (startSec < 0 || endSec <= startSec) fail(`${path}: Ende liegt nicht nach dem Start`);
+    if (startSec < 0 || endSec <= startSec) fail(t('{path}: Ende liegt nicht nach dem Start', { path }));
     const timing: SegmentTiming = { startSec, endSec, gainDb: normalizeGainDb(value.gainDb) };
     if (youtubeVideoId !== undefined && youtubeVideoId !== null) {
-        if (typeof youtubeVideoId !== 'string' || !youtubeVideoId) fail(`${path}: Video-ID ungültig`);
+        if (typeof youtubeVideoId !== 'string' || !youtubeVideoId) fail(t('{path}: Video-ID ungültig', { path }));
         timing.youtubeVideoId = youtubeVideoId;
     }
     return timing;
 }
 
 function parseOverride(value: unknown, path: string): SegmentOverride {
-    if (!isRecord(value)) fail(`${path} ist kein Objekt`);
+    if (!isRecord(value)) fail(t('{path} ist kein Objekt', { path }));
     const override: SegmentOverride = {};
     if (value.kind !== undefined) {
-        if (value.kind !== 'none' && !isSegmentKind(value.kind)) fail(`${path}: unbekannte Art „${String(value.kind)}“`);
+        if (value.kind !== 'none' && !isSegmentKind(value.kind)) fail(t('{path}: unbekannte Art „{kind}“', { path, kind: String(value.kind) }));
         override.kind = value.kind;
     }
     if (value.tags !== undefined) {
-        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(`${path}: Tags ungültig`);
+        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(t('{path}: Tags ungültig', { path }));
         override.tags = value.tags as string[];
     }
     if (value.without !== undefined) override.without = parsePersonIds(value.without, path);
     if (value.hidden === true) override.hidden = true;
+    if (typeof value.title === 'string' && value.title.trim()) override.title = value.title.trim();
     return override;
 }
 
 function parsePersonIds(value: unknown, path: string): number[] {
     if (!Array.isArray(value) || !value.every((id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0)) {
-        fail(`${path}: Personen-IDs ungültig`);
+        fail(t('{path}: Personen-IDs ungültig', { path }));
     }
     return value as number[];
 }
 
 function parseManual(value: unknown, path: string): ManualSegment {
-    if (!isRecord(value)) fail(`${path} ist kein Objekt`);
-    if (typeof value.title !== 'string') fail(`${path}: Titel fehlt`);
-    if (!isSegmentKind(value.kind)) fail(`${path}: unbekannte Art „${String(value.kind)}“`);
+    if (!isRecord(value)) fail(t('{path} ist kein Objekt', { path }));
+    if (typeof value.title !== 'string') fail(t('{path}: Titel fehlt', { path }));
+    if (!isSegmentKind(value.kind)) fail(t('{path}: unbekannte Art „{kind}“', { path, kind: String(value.kind) }));
     const manual: ManualSegment = { title: value.title, kind: value.kind };
     for (const field of ['songId', 'parentAgendaItemId'] as const) {
         const id = value[field];
         if (id === undefined) continue;
-        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) fail(`${path}: ${field} ungültig`);
+        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) fail(t('{path}: {field} ungültig', { path, field }));
         manual[field] = id;
     }
     if (value.tags !== undefined) {
-        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(`${path}: Tags ungültig`);
+        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(t('{path}: Tags ungültig', { path }));
         manual.tags = value.tags as string[];
     }
     if (value.without !== undefined) manual.without = parsePersonIds(value.without, path);
@@ -128,17 +133,17 @@ function parseManual(value: unknown, path: string): ManualSegment {
 
 function parseRecording(value: unknown, index: number): RecordingEntry {
     const path = `recordings[${index}]`;
-    if (!isRecord(value)) fail(`${path} ist kein Objekt`);
+    if (!isRecord(value)) fail(t('{path} ist kein Objekt', { path }));
     const eventId = value.eventId;
-    if (typeof eventId !== 'number' || !Number.isSafeInteger(eventId) || eventId <= 0) fail(`${path}: eventId fehlt`);
+    if (typeof eventId !== 'number' || !Number.isSafeInteger(eventId) || eventId <= 0) fail(t('{path}: eventId fehlt', { path }));
     const videoId = value.youtubeVideoId;
     if (videoId !== null && videoId !== undefined && (typeof videoId !== 'string' || !videoId)) {
-        fail(`${path}: youtubeVideoId ungültig`);
+        fail(t('{path}: youtubeVideoId ungültig', { path }));
     }
-    if (!isRecord(value.timings)) fail(`${path}: timings fehlen`);
+    if (!isRecord(value.timings)) fail(t('{path}: timings fehlen', { path }));
     const timings: Record<string, SegmentTiming> = {};
     for (const [key, timing] of Object.entries(value.timings)) {
-        if (!/^\d+$/.test(key) && !MANUAL_KEY.test(key)) fail(`${path}: Schlüssel „${key}“ ist keine Abschnitts-ID`);
+        if (!/^\d+$/.test(key) && !MANUAL_KEY.test(key)) fail(t('{path}: Schlüssel „{key}“ ist keine Abschnitts-ID', { path, key }));
         timings[key] = parseTiming(timing, `${path}.timings.${key}`);
     }
     const entry: RecordingEntry = {
@@ -149,18 +154,18 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
         updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : '',
     };
     if (value.segments !== undefined) {
-        if (!isRecord(value.segments)) fail(`${path}: segments ist kein Objekt`);
+        if (!isRecord(value.segments)) fail(t('{path}: segments ist kein Objekt', { path }));
         entry.segments = {};
         for (const [key, override] of Object.entries(value.segments)) {
-            if (!/^\d+$/.test(key)) fail(`${path}: Schlüssel „${key}“ ist keine Ablaufpunkt-ID`);
+            if (!/^\d+$/.test(key)) fail(t('{path}: Schlüssel „{key}“ ist keine Ablaufpunkt-ID', { path, key }));
             entry.segments[key] = parseOverride(override, `${path}.segments.${key}`);
         }
     }
     if (value.manual !== undefined) {
-        if (!isRecord(value.manual)) fail(`${path}: manual ist kein Objekt`);
+        if (!isRecord(value.manual)) fail(t('{path}: manual ist kein Objekt', { path }));
         entry.manual = {};
         for (const [key, manual] of Object.entries(value.manual)) {
-            if (!MANUAL_KEY.test(key)) fail(`${path}: Schlüssel „${key}“ ist kein eigener Abschnitt`);
+            if (!MANUAL_KEY.test(key)) fail(t('{path}: Schlüssel „{key}“ ist kein eigener Abschnitt', { path, key }));
             entry.manual[key] = parseManual(manual, `${path}.manual.${key}`);
         }
     }
@@ -168,38 +173,46 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
     if (isRecord(by) && typeof by.personId === 'number' && typeof by.name === 'string') {
         entry.updatedBy = { personId: by.personId, name: by.name };
     }
+    if (typeof value.videoTitle === 'string' && value.videoTitle.trim()) entry.videoTitle = value.videoTitle.trim();
     return entry;
 }
 
 function parseSettings(value: unknown): JukeboxSettings | null {
     if (value === null || value === undefined) return null;
-    if (!isRecord(value)) fail('settings ist kein Objekt');
-    const { calendarNames, fromDate, youtubeChannel } = value;
+    if (!isRecord(value)) fail(t('settings ist kein Objekt'));
+    const { calendarNames, fromDate, youtubeChannel, focus, musicServices, sermonServices } = value;
+    const names = (list: unknown) =>
+        Array.isArray(list) && list.length > 0 && list.every((name) => typeof name === 'string' && name.trim())
+            ? (list as string[])
+            : null;
     if (!Array.isArray(calendarNames) || !calendarNames.every((name) => typeof name === 'string')) {
-        fail('settings.calendarNames ungültig');
+        fail(t('settings.calendarNames ungültig'));
     }
-    if (typeof fromDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) fail('settings.fromDate ungültig');
+    if (typeof fromDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) fail(t('settings.fromDate ungültig'));
     return {
         version: 1,
         calendarNames: calendarNames as string[],
         fromDate,
         ...(typeof youtubeChannel === 'string' && youtubeChannel ? { youtubeChannel } : {}),
+        ...(isFocus(focus) ? { focus } : {}),
+        ...(names(musicServices) ? { musicServices: names(musicServices)! } : {}),
+        ...(names(sermonServices) ? { sermonServices: names(sermonServices)! } : {}),
     };
 }
 
 /** Validates a parsed backup file. Throws a German message the admin can act on. */
 export function parseBackup(value: unknown): JukeboxBackup {
-    if (!isRecord(value) || value.format !== BACKUP_FORMAT) {
-        fail('das ist keine Sicherung der Lobpreis-Jukebox');
+    if (!isRecord(value) || !(value.format === BACKUP_FORMAT || LEGACY_BACKUP_FORMATS.includes(value.format as string))) {
+        fail(t('das ist keine Sicherung dieser Erweiterung'));
     }
     if (value.version !== BACKUP_VERSION) {
-        fail(`Version ${String(value.version)} wird nicht unterstützt (erwartet ${BACKUP_VERSION})`);
+        fail(t('Version {version} wird nicht unterstützt (erwartet {expected})', { version: String(value.version), expected: BACKUP_VERSION }));
     }
-    if (!Array.isArray(value.recordings)) fail('recordings fehlt');
+    if (!Array.isArray(value.recordings)) fail(t('recordings fehlt'));
     const recordings = value.recordings.map(parseRecording);
     const seen = new Set<number>();
     for (const entry of recordings) {
-        if (seen.has(entry.eventId)) fail(`Gottesdienst ${entry.eventId} kommt doppelt vor`);
+        if (seen.has(entry.eventId)) fail(t('Gottesdienst {id} kommt doppelt vor', { id: entry.eventId }));
         seen.add(entry.eventId);
     }
     const source = isRecord(value.source) ? value.source : {};

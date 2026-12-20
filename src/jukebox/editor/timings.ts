@@ -1,5 +1,6 @@
 import type { TimingsExport } from "../data/types";
 import { normalizeGainDb } from "../lib/gain";
+import { t } from '../../i18n/i18n';
 
 export const TIMINGS_COMMENT =
   "Hand-maintained song segment timings. Keys are agendaItemId. Optional gainDb (0 to -20) lowers a song's volume to even out loudness between services.";
@@ -70,10 +71,10 @@ export function buildTimingExport(
   for (const [agendaItemId, draft] of drafts) {
     if (draft.startSec === null && draft.endSec === null) continue;
     if (draft.startSec === null || draft.endSec === null) {
-      throw new Error(`Song ${agendaItemId}: bitte Start und Ende markieren.`);
+      throw new Error(t('Song {id}: bitte Start und Ende markieren.', { id: agendaItemId }));
     }
     if (!draft.youtubeVideoId) {
-      throw new Error(`Song ${agendaItemId}: bitte ein Video auswählen.`);
+      throw new Error(t('Song {id}: bitte ein Video auswählen.', { id: agendaItemId }));
     }
     if (
       !Number.isFinite(draft.startSec) ||
@@ -81,7 +82,7 @@ export function buildTimingExport(
       draft.startSec < 0 ||
       draft.endSec <= draft.startSec
     ) {
-      throw new Error(`Song ${agendaItemId}: der Zeitbereich ist ungültig.`);
+      throw new Error(t('Song {id}: der Zeitbereich ist ungültig.', { id: agendaItemId }));
     }
 
     const gainDb = normalizeGainDb(draft.gainDb);

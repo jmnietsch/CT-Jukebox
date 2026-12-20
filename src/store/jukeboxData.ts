@@ -1,11 +1,65 @@
 import { CATALOG_VERSION, type CatalogService, type RecordingEntry } from '../catalog/types';
 import { mapLimit } from '../catalog/mapLimit';
 import type { KvStore, StoredValue } from './kv';
+import { DEFAULT_FOCUS, isFocus, type Focus } from './settings';
+import { locale, t } from '../i18n/i18n';
+
+/**
+ * The one value in the catalog category that is not a service: what listeners need to know
+ * besides the services. Listeners may read the catalog only, not the settings, so the admin's
+ * choice of focus is published here.
+ */
+export interface SiteInfo {
+    type: 'site';
+    version: 1;
+    focus: Focus;
+}
+
+function isSiteInfo(data: unknown): data is SiteInfo {
+    return (data as SiteInfo | null)?.type === 'site';
+}
+
+function isServiceValue(value: StoredValue<unknown>): value is StoredValue<CatalogService> {
+    return !isSiteInfo(value.data) && Number.isSafeInteger((value.data as CatalogService | null)?.eventId);
+}
+
+function currentServices(values: Array<StoredValue<unknown>>): CatalogService[] {
+    return values
+        .filter(isServiceValue)
+        .map((value) => value.data)
+        .filter((service) => service.version === CATALOG_VERSION);
+}
+
+function focusOf(values: Array<StoredValue<unknown>>): Focus {
+    const site = values.find((value) => isSiteInfo(value.data))?.data as SiteInfo | undefined;
+    return isFocus(site?.focus) ? site.focus : DEFAULT_FOCUS;
+}
 
 /** Published services, for listeners. Entries of other catalog versions are ignored. */
 export async function readCatalog(store: KvStore): Promise<CatalogService[]> {
-    const values = await store.list<CatalogService>('catalog');
-    return values.map((value) => value.data).filter((service) => service?.version === CATALOG_VERSION);
+    return currentServices(await store.list<unknown>('catalog'));
+}
+
+/** What the listener page needs: the published services and the focus, in one request. */
+export async function readListenerCatalog(store: KvStore): Promise<{ services: CatalogService[]; focus: Focus }> {
+    const values = await store.list<unknown>('catalog');
+    return { services: currentServices(values), focus: focusOf(values) };
+}
+
+/**
+ * Publishes the focus for listeners if it differs from the published one. Returns true when
+ * something was written. Without a catalog category there is nothing to show yet, but the
+ * category is created so the choice is there once services are published.
+ */
+export async function publishSiteInfo(store: KvStore, focus: Focus): Promise<boolean> {
+    const values = await store.list<unknown>('catalog');
+    const existing = values.find((value) => isSiteInfo(value.data)) as StoredValue<SiteInfo> | undefined;
+    if (existing && existing.data.version === 1 && existing.data.focus === focus) return false;
+    if (!existing && focus === DEFAULT_FOCUS) return false;
+    const info: SiteInfo = { type: 'site', version: 1, focus };
+    await store.categoryId('catalog', true);
+    await store.save('catalog', info, existing?.valueId);
+    return true;
 }
 
 export async function readRecordings(store: KvStore): Promise<Map<number, StoredValue<RecordingEntry>>> {
@@ -30,10 +84,13 @@ export class RecordingConflictError extends Error {
 
     constructor(current: StoredValue<RecordingEntry>) {
         const who = current.data.updatedBy?.name;
-        const when = current.data.updatedAt ? new Date(current.data.updatedAt).toLocaleString('de-DE') : '';
+        const when = current.data.updatedAt ? new Date(current.data.updatedAt).toLocaleString(locale()) : '';
+        const changed = who
+            ? t('Dieser Gottesdienst wurde inzwischen von {who} geändert', { who })
+            : t('Dieser Gottesdienst wurde inzwischen geändert');
         super(
-            `Dieser Gottesdienst wurde inzwischen${who ? ` von ${who}` : ''} geändert${when ? ` (${when})` : ''}. ` +
-                'Neu laden, um die Änderungen zu sehen, oder trotzdem speichern und sie überschreiben.',
+            `${changed}${when ? ` (${when})` : ''}. ` +
+                t('Neu laden, um die Änderungen zu sehen, oder trotzdem speichern und sie überschreiben.'),
         );
         this.current = current;
     }
@@ -59,9 +116,7 @@ export async function saveRecordingChecked(
 
 /** Writes one service's catalog value (after saving in the editor), creating it if needed. */
 export async function publishService(store: KvStore, service: CatalogService): Promise<void> {
-    const existing = (await store.list<CatalogService>('catalog')).find(
-        (value) => value.data?.eventId === service.eventId,
-    );
+    const existing = (await readPublished(store)).find((value) => value.data.eventId === service.eventId);
     await store.save('catalog', service, existing?.valueId);
 }
 
@@ -118,9 +173,9 @@ export function unpublishedEventIds(diff: CatalogDiff<{ data: CatalogService }>)
     ]);
 }
 
-/** The published catalog values with their value ids, for diffCatalog. */
-export function readPublished(store: KvStore): Promise<Array<StoredValue<CatalogService>>> {
-    return store.list<CatalogService>('catalog');
+/** The published service values with their value ids, for diffCatalog (the site info is left out). */
+export async function readPublished(store: KvStore): Promise<Array<StoredValue<CatalogService>>> {
+    return (await store.list<unknown>('catalog')).filter(isServiceValue);
 }
 
 /**

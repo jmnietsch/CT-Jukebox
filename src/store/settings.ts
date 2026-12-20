@@ -1,4 +1,19 @@
+import { DEFAULT_MUSIC_SERVICES, DEFAULT_SERMON_SERVICES } from '../catalog/build';
 import type { KvStore, StoredValue } from './kv';
+
+/**
+ * What the jukebox is about: the songs of the services (default) or the sermons. Decides which
+ * segments listeners see and how the page words things (jukebox/lib/focus.ts).
+ */
+export const FOCUSES = ['songs', 'sermons'] as const;
+export type Focus = (typeof FOCUSES)[number];
+
+export function isFocus(value: unknown): value is Focus {
+    return typeof value === 'string' && (FOCUSES as readonly string[]).includes(value);
+}
+
+/** The build's default (extension.config.json "focus" or VITE_DEFAULT_FOCUS); 'songs' if unset. */
+export const DEFAULT_FOCUS: Focus = isFocus(import.meta.env.VITE_DEFAULT_FOCUS) ? import.meta.env.VITE_DEFAULT_FOCUS : 'songs';
 
 /** Jukebox settings (KV category "settings", one value). */
 export interface JukeboxSettings {
@@ -14,6 +29,20 @@ export interface JukeboxSettings {
      * jukebox admins only; the key is left out of backups.
      */
     youtubeApiKey?: string;
+    /** Main focus; missing means DEFAULT_FOCUS. Published to listeners with the catalog. */
+    focus?: Focus;
+    /** Dienst names of the band (who played); missing means "Musik". */
+    musicServices?: string[];
+    /** Dienst names of the sermon (who preached, and Ablaufpunkte called so); missing means "Predigt". */
+    sermonServices?: string[];
+}
+
+/** The Dienst names to build the catalog with. */
+export function serviceNames(settings: JukeboxSettings): { musicServiceNames: string[]; sermonServiceNames: string[] } {
+    return {
+        musicServiceNames: settings.musicServices?.length ? [...settings.musicServices] : [...DEFAULT_MUSIC_SERVICES],
+        sermonServiceNames: settings.sermonServices?.length ? [...settings.sermonServices] : [...DEFAULT_SERMON_SERVICES],
+    };
 }
 
 export const DEFAULT_JUKEBOX_SETTINGS: JukeboxSettings = {

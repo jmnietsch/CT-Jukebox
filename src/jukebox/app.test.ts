@@ -159,12 +159,12 @@ describe("mountJukebox: rendering", () => {
   /**
    * Claim: Every given song appears in the list, grouped under one header per service, and the
    * result counter shows how many songs are listed.
-   * Checks: titles of all .song-row entries (display titles, songbook prefix split off), the
+   * Checks: titles of all .song-row entries (exactly as stored, songbook prefix included), the
    * number of .song-group headers and their date/team text, and #result-count.
    */
   it("lists all songs grouped by service with a result count", () => {
     const { app } = mount();
-    expect(rowTitles(app)).toEqual(["Way Maker", "Du bist heilig", "Ohne Zeitmarke", "Way Maker", "Großer Gott"]);
+    expect(rowTitles(app)).toEqual(["Way Maker", "FJ1, 039 - Du bist heilig", "Ohne Zeitmarke", "Way Maker", "Großer Gott"]);
     const headers = [...app.querySelectorAll("#song-list .song-group")].map((e) => e.textContent);
     expect(headers).toEqual(["15. November 2026Anna, Ben", "22. November 2026Clara"]);
     expect(q(app, "#result-count").textContent).toBe("5");
@@ -311,7 +311,7 @@ describe("mountJukebox: initial selection and URL state", () => {
 describe("mountJukebox: choosing and playing songs", () => {
   /**
    * Claim: Clicking a song in the list starts playing exactly that song and shows it as the
-   * current song, with songbook reference, service date, team and tab title.
+   * current song, with service date, team and tab title.
    * Checks: last setSong (102, play true), #current-title, #current-meta text, the
    * is-current row, document.title, and that the URL was pushed (history entry) with #song=102.
    */
@@ -320,10 +320,10 @@ describe("mountJukebox: choosing and playing songs", () => {
     const push = vi.spyOn(window.history, "pushState");
     playButton(app, "FJ1, 039 - Du bist heilig").click();
     expect(lastSong(player)).toEqual({ id: 102, play: true });
-    expect(currentTitle(app)).toBe("Du bist heilig");
-    expect(q(app, "#current-meta").textContent).toBe("FJ1, 39Gottesdienst 15. November 2026 · Team: Anna, Ben");
-    expect(q(app, ".song-row.is-current .song-title").textContent).toBe("Du bist heilig");
-    expect(document.title).toContain("Du bist heilig");
+    expect(currentTitle(app)).toBe("FJ1, 039 - Du bist heilig");
+    expect(q(app, "#current-meta").textContent).toBe("Gottesdienst 15. November 2026 · Team: Anna, Ben");
+    expect(q(app, ".song-row.is-current .song-title").textContent).toBe("FJ1, 039 - Du bist heilig");
+    expect(document.title).toContain("FJ1, 039 - Du bist heilig");
     expect(push).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe("#song=102");
   });
@@ -385,11 +385,11 @@ describe("mountJukebox: choosing and playing songs", () => {
 
   /**
    * Claim: The "up next" line names the song that will follow.
-   * Checks: #up-next text after mount ("Als Nächstes: Du bist heilig").
+   * Checks: #up-next text after mount ("Als Nächstes: FJ1, 039 - Du bist heilig").
    */
   it("shows the next song", () => {
     const { app } = mount();
-    expect(q(app, "#up-next").textContent).toBe("Als Nächstes: Du bist heilig");
+    expect(q(app, "#up-next").textContent).toBe("Als Nächstes: FJ1, 039 - Du bist heilig");
   });
 
   /**
@@ -460,7 +460,7 @@ describe("mountJukebox: choosing and playing songs", () => {
     const { app, player } = mount();
     q(app, "#autoplay-button").click();
     expect(q(app, "#autoplay-button").getAttribute("aria-pressed")).toBe("true");
-    expect(q(app, "#up-next").textContent).toBe("Danach automatisch: Du bist heilig");
+    expect(q(app, "#up-next").textContent).toBe("Danach automatisch: FJ1, 039 - Du bist heilig");
     expect(localStorage.getItem("autoplay")).toBe("true");
     player.onEnded();
     expect(lastSong(player)).toEqual({ id: 102, play: true });
@@ -523,7 +523,7 @@ describe("mountJukebox: search and filters", () => {
   it("search filters by title and updates the hash", () => {
     const { app } = mount();
     typeSearch(app, "heilig");
-    expect(rowTitles(app)).toEqual(["Du bist heilig"]);
+    expect(rowTitles(app)).toEqual(["FJ1, 039 - Du bist heilig"]);
     expect(q(app, "#result-count").textContent).toBe("1");
     expect(new URLSearchParams(window.location.hash.slice(1)).get("q")).toBe("heilig");
   });
@@ -584,7 +584,7 @@ describe("mountJukebox: search and filters", () => {
     const options = [...q<HTMLSelectElement>(app, "#team-filter").options].map((o) => o.value);
     expect(options).toEqual(["", "Anna", "Ben", "Clara"]);
     choose(app, "#team-filter", "Anna");
-    expect(rowTitles(app)).toEqual(["Way Maker", "Du bist heilig", "Ohne Zeitmarke"]);
+    expect(rowTitles(app)).toEqual(["Way Maker", "FJ1, 039 - Du bist heilig", "Ohne Zeitmarke"]);
     q(app, "#active-filters .filter-reset").click();
     expect(rowTitles(app)).toHaveLength(5);
     expect(q<HTMLSelectElement>(app, "#team-filter").value).toBe("");
@@ -645,7 +645,7 @@ describe("mountJukebox: timeline", () => {
     const segments = [...app.querySelectorAll<HTMLButtonElement>("#timeline .timeline-segment")];
     expect(segments.map((s) => s.getAttribute("aria-label"))).toEqual([
       "Way Maker · 01:00–05:00",
-      "Du bist heilig · 06:40–10:50",
+      "FJ1, 039 - Du bist heilig · 06:40–10:50",
     ]);
     expect(q(app, "#timeline-range").textContent).toBe("Lied 1 von 2 · 01:00–05:00");
     expect(q(app, "#timeline .is-current").getAttribute("aria-label")).toBe("Way Maker · 01:00–05:00");
@@ -664,7 +664,7 @@ describe("mountJukebox: timeline", () => {
     expect(player.songs).toHaveLength(1);
     app.querySelectorAll<HTMLButtonElement>("#timeline .timeline-segment")[1].click();
     expect(lastSong(player)).toEqual({ id: 102, play: false });
-    expect(currentTitle(app)).toBe("Du bist heilig");
+    expect(currentTitle(app)).toBe("FJ1, 039 - Du bist heilig");
   });
 
   /**
@@ -752,5 +752,84 @@ describe("mountJukebox: keyboard shortcuts and theme", () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(localStorage.getItem("theme")).toBe("system");
     expect(button.getAttribute("aria-label")).toBe("Darstellung: System");
+  });
+});
+
+describe("mountJukebox: name and main focus", () => {
+  /**
+   * Claim: The header shows the extension's name as ChurchTools has it, also when that name
+   * arrives after the page was drawn.
+   * Checks: .brand text and aria-label after setAppName("Predigtarchiv").
+   */
+  it("shows the extension's name from ChurchTools in the header", async () => {
+    const { setAppName } = await import("../utils/appName");
+    const { app } = mount();
+    setAppName("Predigtarchiv");
+    expect(q(app, ".brand").textContent).toBe("Predigtarchiv");
+    expect(q(app, ".brand").getAttribute("aria-label")).toBe("Predigtarchiv Startseite");
+  });
+
+  /**
+   * Claim: With the sermon focus the page speaks of sermons, not songs, and its people filter
+   * is about the preacher; without any preacher there is no empty filter.
+   * Checks: list heading, search placeholder, previous/next labels, timeline heading, the
+   * filter label "Predigt von" and the meta line of the current sermon, empty list text after
+   * a search without hits; in a second mount without preachers the team field is hidden.
+   */
+  it("words the page for sermons with the sermon focus", async () => {
+    const { SERMON_WORDS } = await import("./lib/focus");
+    const sermons = [
+      song({ agendaItemId: 301, title: "Predigt: Gnade", kind: "sermon", team: ["Paul"], startSec: 900, endSec: 2700 }),
+      song({ agendaItemId: 302, title: "Predigt: Hoffnung", kind: "sermon", team: [], date: "2026-11-22", eventId: 2, startSec: 800, endSec: 2500 }),
+    ];
+    const { app } = mount({ songs: sermons, words: SERMON_WORDS });
+    expect(q(app, "#list-heading").textContent).toBe("Alle Predigten");
+    expect(q<HTMLInputElement>(app, "#song-search").placeholder).toBe("Predigt oder Name suchen");
+    expect(q(app, "#previous-button").getAttribute("aria-label")).toBe("Vorherige Predigt");
+    expect(q(app, "#next-button").getAttribute("aria-label")).toBe("Nächste Predigt");
+    expect(q(app, "#timeline-heading").textContent).toBe("Predigt in diesem Gottesdienst");
+    expect(q(app, "#timeline-range").textContent).toMatch(/^Predigt 1 von 1 · /);
+    expect(q(app, "#team-field").hidden).toBe(false);
+    expect(q(app, "#team-field .filter-label").textContent).toBe("Predigt von");
+    choose(app, "#team-filter", "Paul");
+    expect(rowTitles(app)).toEqual(["Predigt: Gnade"]);
+    playButton(app, "Predigt: Gnade").click();
+    expect(q(app, "#current-meta").textContent).toBe("Gottesdienst 15. November 2026 · Predigt von: Paul");
+    typeSearch(app, "gibt es nicht");
+    expect(q(app, "#song-list .empty-state").textContent).toContain("Keine Predigten für diese Auswahl gefunden.");
+    window.history.replaceState(null, "", "/");
+    const without = mount({ songs: sermons.map((entry) => ({ ...entry, team: [] })), words: SERMON_WORDS }).app;
+    expect(q(without, "#team-field").hidden).toBe(true);
+  });
+
+  /**
+   * Claim: With the sermon focus and nothing published, the empty card says so for sermons.
+   * Checks: .empty-catalog heading.
+   */
+  it("shows the sermon empty state", async () => {
+    const { SERMON_WORDS } = await import("./lib/focus");
+    const { app } = mount({ songs: [], words: SERMON_WORDS });
+    expect(q(app, ".empty-catalog h2").textContent).toBe("Noch keine Predigten");
+  });
+});
+
+describe("mountJukebox: English", () => {
+  /**
+   * Claim: With English chosen at start, the listener page is in English.
+   * Checks: list heading, search placeholder, previous button label and the date format.
+   */
+  it("renders in English", async () => {
+    const { setLanguage } = await import("../i18n/i18n");
+    const { focusWords } = await import("./lib/focus");
+    setLanguage("en");
+    try {
+      const { app } = mount({ words: focusWords("songs") });
+      expect(q(app, "#list-heading").textContent).toBe("All Songs");
+      expect(q<HTMLInputElement>(app, "#song-search").placeholder).toBe("Search song or team");
+      expect(q(app, "#previous-button").getAttribute("aria-label")).toBe("Previous song");
+      expect(q(app, "#current-meta").textContent).toContain("Service 15 November 2026");
+    } finally {
+      setLanguage("de");
+    }
   });
 });
