@@ -217,28 +217,28 @@ describe('sermons', () => {
     });
 
     /**
-     * Claim: A sermon is named after its topic ("Predigt: Lukas 15" → "Lukas 15"), or after the
-     * service when the Ablaufpunkt is only "Predigt"; other titles stay.
+     * Claim: A sermon is named after its topic ("Predigt: Lukas 15" → "Lukas 15"), else after the
+     * Ablaufpunkt itself ("Predigt", "Wort"); never after the service.
      */
-    it('takes the title from the topic or the service', () => {
+    it('takes the title from the topic or the Ablaufpunkt', () => {
         const item = (title: string) => ({ id: 1, type: 'text', position: 1, title });
-        expect(sermonTitle(item('Predigt: Lukas 15'), 'Gottesdienst')).toBe('Lukas 15');
-        expect(sermonTitle(item('Predigt – Hoffnung'), 'Gottesdienst')).toBe('Hoffnung');
-        expect(sermonTitle(item('Predigt'), 'Advent: Warten lernen')).toBe('Advent: Warten lernen');
-        expect(sermonTitle(item('Wort'), 'Gottesdienst')).toBe('Wort');
+        expect(sermonTitle(item('Predigt: Lukas 15'))).toBe('Lukas 15');
+        expect(sermonTitle(item('Predigt – Hoffnung'))).toBe('Hoffnung');
+        expect(sermonTitle(item('Predigt'))).toBe('Predigt');
+        expect(sermonTitle(item('Wort'))).toBe('Wort');
     });
 
     /**
      * Claim: In the published service a sermon carries the preacher (Dienst Predigt) as its
-     * people, never the band, and the service title as its name; songs keep the band.
+     * people, never the band, and the Ablaufpunkt's title (not the service's) as its name; songs keep the band.
      * Checks: segment 902's title and team with and without a preacher in the Ablaufplan,
      * and a song's team (none set, so the service team applies).
      */
-    it('publishes the preacher, not the band, and the service title', () => {
+    it('publishes the preacher, not the band, and the Ablaufpunkt title', () => {
         const build = (a: typeof agenda) =>
             buildCatalogService({ event: { ...event, name: 'Erntedank' }, agenda: a, songsById, now: new Date(0) });
         const sermon = build(withPreacher).segments.find((segment) => segment.agendaItemId === 902)!;
-        expect(sermon).toMatchObject({ kind: 'sermon', title: 'Erntedank', team: [{ personId: 21, firstName: 'Paul' }] });
+        expect(sermon).toMatchObject({ kind: 'sermon', title: 'Predigt', team: [{ personId: 21, firstName: 'Paul' }] });
         expect(build(agenda).segments.find((segment) => segment.agendaItemId === 902)!.team).toEqual([]);
         expect(build(withPreacher).segments.find((segment) => segment.agendaItemId === 901)!.team).toBeUndefined();
         expect(build(withPreacher).team.map((p) => p.firstName)).toEqual(['Anna', 'Miriam']);

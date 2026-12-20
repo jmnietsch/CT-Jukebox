@@ -414,4 +414,5 @@ export const EN: Readonly<Record<string, string>> = {
     "„{title}“: das Ende liegt nicht nach dem Start.": "“{title}”: the end is not after the start.",
     "„{title}“: kein Video.": "“{title}”: no video.",
     "‹ Verwaltung": "‹ Admin",
+    "Titel aus dem YouTube-Video vorbelegt. Bitte kürzen; leer = Titel aus dem Ablauf.": "Title pre-filled from the YouTube video. Shorten it as needed; empty = title from the service plan.",
 };

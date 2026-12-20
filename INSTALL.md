@@ -218,10 +218,13 @@ once on „Einstellungen speichern“; sermons need time marks in the editor lik
 Ablaufpunkt is a sermon when its title starts with the second („Predigt: Lukas 15“) or that
 Dienst is responsible for it („[Predigt]“), and its people are the preacher, never the band.
 
-**Sermon titles.** „Predigt: Lukas 15“ is shown as „Lukas 15“. For a point called only
-„Predigt“, set the title in the editor (select the sermon, field **Titel**). Without one it gets
-the YouTube video's title (stored when a suggestion is accepted, or fetched by the editor when
-the YouTube API key is set), and as last resort the service's name.
+**Sermon titles.** Without a title of its own, a sermon is named after its Ablaufpunkt:
+„Predigt: Lukas 15“ becomes „Lukas 15“, a point called just „Predigt“ stays „Predigt“. In the
+editor, selecting a sermon without its own title pre-fills the **Titel** field with the YouTube
+video's title, as a starting point to shorten (an unsaved change; „Speichern“ keeps it). Empty
+the field to go back to the Ablaufpunkt's title. The video title is stored when a suggestion is
+accepted in the Verwaltung; otherwise the editor fetches it when it opens or when a video link
+is entered, which needs the YouTube API key in Einstellungen.
 
 **Song names** are shown exactly as in ChurchTools' song database, songbook prefix included.
 In the Verwaltung the service name links to the service in ChurchTools' Dienstplan; the editor
