@@ -32,6 +32,7 @@ import {
 import '../jukebox/styles/base.css';
 import './admin.css';
 import { el, errorText } from './dom';
+import { cacheMatches, readPreviewCache, writePreviewCache } from './previewCache';
 import { setPageTitle } from '../utils/pageTitle';
 
 export interface AdminOptions {
@@ -238,6 +239,10 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         acceptAllButton,
     ];
     let suggestions = new Map<number, RecordingSuggestion>();
+    /** False until the recordings are read from the store; until then the cached list is read-only. */
+    let recordingsLoaded = false;
+    /** The list of the last visit, shown until this visit's own build is done. */
+    let cached = readPreviewCache(options.extensionKey);
     let pendingBackup: JukeboxBackup | null = null;
 
     function requireStore(): KvStore {
@@ -268,7 +273,15 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         summary.textContent =
             `Mit Ablaufplan seit ${formatDate(config.fromDate)}` +
             (missing ? `; ${missing} ohne Ablaufplan fehlen im Katalog.` : '.');
-        return result.services.sort((a, b) => b.startDate.localeCompare(a.startDate));
+        const services = result.services.sort((a, b) => b.startDate.localeCompare(a.startDate));
+        writePreviewCache(options.extensionKey, {
+            savedAt: new Date().toISOString(),
+            fromDate: config.fromDate,
+            calendarNames: config.calendarNames,
+            summary: summary.textContent ?? '',
+            services,
+        });
+        return services;
     }
 
     type ServiceState = 'none' | 'open' | 'done';
@@ -280,6 +293,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const changedHere = new Set<number>();
 
     function videoIdOf(service: CatalogService): string | null {
+        // Before the store is read, the cached list is shown with the video it was built with.
+        if (!recordingsLoaded) return service.youtubeVideoId;
         return recordings.get(service.eventId)?.data.youtubeVideoId ?? null;
     }
 
@@ -352,7 +367,22 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         return el('tr', { class: 'admin-message-row' }, el('td', { colspan: '5' }, text));
     }
 
+    /** Re-renders the table; a recording field that is being typed in keeps its text and focus. */
     function renderRows(): void {
+        const active = document.activeElement;
+        const typing =
+            active instanceof HTMLInputElement && tableBody.contains(active)
+                ? { eventId: active.closest('tr')?.dataset.event, value: active.value }
+                : null;
+        renderAllRows();
+        if (!typing?.eventId) return;
+        const input = tableBody.querySelector<HTMLInputElement>(`tr[data-event="${typing.eventId}"] input`);
+        if (!input) return;
+        input.value = typing.value;
+        input.focus({ preventScroll: true });
+    }
+
+    function renderAllRows(): void {
         renderFilters();
         const visible = preview.filter((service) => filter === 'all' || serviceState(service).state === filter);
         if (visible.length === 0) {
@@ -382,7 +412,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }, '↗');
         const statusCell = el('td', { class: 'admin-status' });
         const edit = el('a', { href: options.editorHref(service.eventId) }, 'Bearbeiten');
-        const row = el('tr', {});
+        const row = el('tr', { 'data-event': String(service.eventId) });
 
         /** Updates status, link and button after a change, without rebuilding the row (keeps focus). */
         function refresh(): void {
@@ -571,7 +601,17 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         apiKeyInput.value = currentSettings().youtubeApiKey ?? '';
         youtubeSection.open = !youtubeReady();
         recordings = await readRecordings(store);
+        recordingsLoaded = true;
+        tableBody.removeAttribute('inert');
+        if (cached && !cacheMatches(cached, currentSettings().fromDate, currentSettings().calendarNames)) {
+            // Built with other settings (changed on another device): not this list.
+            preview = [];
+            summary.textContent = '';
+        }
+        cached = null;
         if (preview.length === 0) tableBody.replaceChildren(messageRow('Lädt Gottesdienste …'));
+        // The last list with the current recordings, usable while ChurchTools is asked again.
+        else renderRows();
         table.setAttribute('aria-busy', 'true');
         try {
             preview = await build();
@@ -775,4 +815,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     );
 
     void run('Laden', load);
+    if (cached) {
+        // Last visit's list at once; nothing in it can be changed until the store is read.
+        preview = cached.services;
+        summary.textContent = cached.summary;
+        tableBody.setAttribute('inert', '');
+        renderRows();
+        const time = new Date(cached.savedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+        status.textContent = `Stand vom ${time}, wird aktualisiert …`;
+    }
 }
