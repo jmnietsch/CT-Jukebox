@@ -469,9 +469,8 @@ describe('admin page: publishing', () => {
     /**
      * Claim: Publishing uses the recordings as they are in the store at publish time, so time marks saved meanwhile (e.g. in the editor in another tab, or by another admin) are not reverted in the published catalog.
      * Checks: after the page loaded, the recording of 2070 is updated directly in the KV with a timing for item 903; after "Katalog veröffentlichen" the published catalog entry of 2070 contains that timing.
-     * Known bug: the publish handler rebuilds the catalog from the `recordings` map read at page load (adminPage.ts, publishButton handler calls build() without readRecordings), so a page left open publishes stale time marks over newer ones. Export and import re-read the store; publish does not.
      */
-    it.fails('publishes time marks saved after the page was loaded', async () => {
+    it('publishes time marks saved after the page was loaded', async () => {
         const kv = seededKv();
         const page = await mountPage(kv);
         const editor = await KvStore.open(kv.client, 'lobpreis-jukebox');

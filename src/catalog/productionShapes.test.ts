@@ -413,19 +413,43 @@ describe('long date ranges and many services', () => {
 
     /**
      * Claim: All services of the range end up in the catalog even when a 60-day window holds more than the 100 events /events returns per call (e.g. many calendars on the production instance).
-     * Checks: with 130 Musik services in one 60-day window and an /events fake that returns at most 100 per call, the build should contain all 130 services.
-     * Known bug: listServices assumes a 60-day window never holds 100 events and does not detect a full page, so events past the cap are silently missing; on publish their already published entries would be deleted.
+     * Checks: with 130 Musik services in one 60-day window and an /events fake that returns at most 100 per call, the build contains all 130 services, each once; the first /events call covers the whole 60-day window 03-01..04-30 (and comes back full), and every later call is a narrower window inside it.
      */
-    it.fails('Known bug: does not lose services when a window has more than 100 events', async () => {
+    it('does not lose services when a window has more than 100 events', async () => {
         const events = Array.from({ length: 130 }, (_, i) =>
             ev(3000 + i, `${addDays('2026-03-01', Math.floor(i / 3))}T${String(8 + (i % 3) * 3).padStart(2, '0')}:00:00Z`),
         );
         const agendas = Object.fromEntries(events.map((e, i) => [e.id!, simpleAgenda(6000 + i)]));
-        const { services } = await build(
+        const { services, api } = await build(
             { events, agendas, eventsCap: 100 },
             { ...OPTIONS, from: '2026-03-01', until: '2026-04-29' },
         );
         expect(services).toHaveLength(130);
+        expect(new Set(services.map((s) => s.eventId)).size).toBe(130);
+        // The range is one 60-day window (03-01..04-30); its full answer was re-read in halves.
+        const windows = api.calls.filter((call) => call.uri === '/events').map((call) => call.params!);
+        expect(windows[0]).toMatchObject({ from: '2026-03-01', to: '2026-04-30' });
+        expect(windows.length).toBeGreaterThan(1);
+        for (const w of windows.slice(1)) {
+            const from = String(w.from);
+            const to = String(w.to);
+            expect(from >= '2026-03-01' && to <= '2026-04-30', `${from}..${to} inside`).toBe(true);
+            expect(from === '2026-03-01' && to === '2026-04-30', `${from}..${to} narrower`).toBe(false);
+        }
+    });
+
+    /**
+     * Claim: If even a single day returns a full page of events, the build fails with a clear German message instead of building a catalog with services missing (which publishing would then delete).
+     * Checks: with 100 events on 2026-03-02 and an /events fake capped at 100, buildCatalog rejects with a message naming that day and the limit; the window was narrowed down to that one day before giving up.
+     */
+    it('fails instead of dropping services when one day holds 100 or more events', async () => {
+        const events = Array.from({ length: 100 }, (_, i) => ev(5000 + i, '2026-03-02T09:00:00Z'));
+        const api = ctApi({ events, agendas: {}, eventsCap: 100 });
+        await expect(
+            buildCatalog(api, { ...OPTIONS, from: '2026-03-01', until: '2026-04-29' }, noRecording),
+        ).rejects.toThrow('Am 2026-03-02 gibt es 100 oder mehr Termine');
+        const windows = api.calls.filter((call) => call.uri === '/events').map((call) => call.params!);
+        expect(windows.some((w) => w.from === '2026-03-02' && w.to === '2026-03-03')).toBe(true);
     });
 });
 

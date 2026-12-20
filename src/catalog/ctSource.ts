@@ -35,18 +35,46 @@ export function addDays(date: string, days: number): string {
     return value.toISOString().slice(0, 10);
 }
 
+/** Most events `/events` returns per call (documented limit). */
+export const EVENTS_PER_CALL = 100;
+
+function daysBetween(from: string, to: string): number {
+    return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
 /**
- * Services in the date range and calendars. `/events` has no pagination meta (the client's
- * getAllPages fails on it) and is documented with at most 100 per call, so the range is read
- * in windows of 60 days, which never hold 100 events of ours.
+ * Events from `from` (inclusive) to `to` (exclusive). `/events` has no pagination meta, so a
+ * full answer (EVENTS_PER_CALL events) may be cut off: then the window is halved and both halves
+ * are read again. A single day that still comes back full is an error rather than a silent gap,
+ * because publishing a catalog with missing services would delete their published entries.
+ */
+async function readEventWindow(api: CtApi, from: string, to: string, out: Map<number, CtEventLike>): Promise<void> {
+    const events = await api.get<CtEventLike[]>('/events', { from, to, include: 'eventServices', limit: EVENTS_PER_CALL });
+    if (events.length >= EVENTS_PER_CALL) {
+        const days = daysBetween(from, to);
+        if (days <= 1) {
+            throw new Error(
+                `Am ${from} gibt es ${EVENTS_PER_CALL} oder mehr Termine; ChurchTools liefert nicht alle. Der Katalog wurde nicht gebaut.`,
+            );
+        }
+        const middle = addDays(from, Math.floor(days / 2));
+        await readEventWindow(api, from, middle, out);
+        await readEventWindow(api, middle, to, out);
+        return;
+    }
+    for (const event of events) if (event.id !== undefined) out.set(event.id, event);
+}
+
+/**
+ * Services in the date range and calendars. The range is read in windows of 60 days; a window
+ * that comes back full is split further (see readEventWindow).
  */
 export async function listServices(api: CtApi, options: SourceOptions): Promise<CtEventLike[]> {
     const end = addDays(options.until, 1);
     const byId = new Map<number, CtEventLike>();
     for (let from = options.from; from < end; from = addDays(from, 60)) {
         const to = addDays(from, 60) < end ? addDays(from, 60) : end;
-        const events = await api.get<CtEventLike[]>('/events', { from, to, include: 'eventServices', limit: 100 });
-        for (const event of events) if (event.id !== undefined) byId.set(event.id, event);
+        await readEventWindow(api, from, to, byId);
     }
     const calendars = new Set(options.calendarIds);
     return [...byId.values()].filter(
