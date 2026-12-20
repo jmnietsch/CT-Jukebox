@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogService } from '../catalog/types';
-import { cacheMatches, readPreviewCache, writePreviewCache, type PreviewCache } from './previewCache';
+import { cacheMatches, previewCacheScope, readPreviewCache, writePreviewCache, type PreviewCache } from './previewCache';
 
 function memoryStorage(initial: Record<string, string> = {}) {
     const data = new Map(Object.entries(initial));
@@ -38,6 +38,19 @@ describe('preview cache', () => {
         writePreviewCache('lobpreis-jukebox', cache, storage);
         expect(readPreviewCache('lobpreis-jukebox', storage)).toEqual(cache);
         expect(readPreviewCache('jbox', storage)).toBeNull();
+    });
+
+    /**
+     * Claim: The cache of one person is not read for another person, nor for another extension key.
+     * Checks: a list written under the scope of key "jukebox" and person 17 is read back under that scope and is null for person 18, for no person, and for the key "jukebox-sermon".
+     */
+    it('is kept per extension key and person', () => {
+        const storage = memoryStorage();
+        writePreviewCache(previewCacheScope('jukebox', 17), cache, storage);
+        expect(readPreviewCache(previewCacheScope('jukebox', 17), storage)).toEqual(cache);
+        expect(readPreviewCache(previewCacheScope('jukebox', 18), storage)).toBeNull();
+        expect(readPreviewCache(previewCacheScope('jukebox', undefined), storage)).toBeNull();
+        expect(readPreviewCache(previewCacheScope('jukebox-sermon', 17), storage)).toBeNull();
     });
 
     it('ignores damaged entries and other versions', () => {

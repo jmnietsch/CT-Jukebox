@@ -149,8 +149,12 @@ export async function serviceIds(api: CtApi, nameLists: ReadonlyArray<readonly s
 export async function withServiceNames(
     api: CtApi,
     source: CatalogSource,
-    names: Pick<CatalogSettings, 'musicServiceNames' | 'sermonServiceNames'>,
+    names: Pick<CatalogSettings, 'musicServiceNames' | 'sermonServiceNames'> & { timeZone?: string },
 ): Promise<CatalogSource> {
+    // The time zone needs no request: it only decides the date of each service when the catalog is assembled.
+    if (names.timeZone && names.timeZone !== source.settings.timeZone) {
+        source = { ...source, settings: { ...source.settings, timeZone: names.timeZone } };
+    }
     const same = (a: readonly string[], b: readonly string[]) => a.join('\n') === b.join('\n');
     if (same(source.settings.musicServiceNames, names.musicServiceNames) && same(source.settings.sermonServiceNames, names.sermonServiceNames)) {
         return source;
@@ -158,7 +162,13 @@ export async function withServiceNames(
     const [musicIds, sermonIds] = await serviceIds(api, [names.musicServiceNames, names.sermonServiceNames]);
     return {
         ...source,
-        settings: { ...source.settings, ...names, musicServiceIds: musicIds, sermonServiceIds: sermonIds },
+        settings: {
+            ...source.settings,
+            musicServiceNames: names.musicServiceNames,
+            sermonServiceNames: names.sermonServiceNames,
+            musicServiceIds: musicIds,
+            sermonServiceIds: sermonIds,
+        },
     };
 }
 

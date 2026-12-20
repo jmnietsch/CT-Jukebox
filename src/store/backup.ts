@@ -6,6 +6,7 @@ import {
     type SegmentOverride,
     type SegmentTiming,
 } from '../catalog/types';
+import { isTimeZone } from '../catalog/build';
 import { normalizeGainDb } from '../jukebox/lib/gain';
 import { isFocus, type JukeboxSettings } from './settings';
 import { t } from '../i18n/i18n';
@@ -186,7 +187,7 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
 function parseSettings(value: unknown): JukeboxSettings | null {
     if (value === null || value === undefined) return null;
     if (!isRecord(value)) fail(t('settings ist kein Objekt'));
-    const { calendarNames, fromDate, youtubeChannel, focus, musicServices, sermonServices } = value;
+    const { calendarNames, fromDate, youtubeChannel, focus, musicServices, sermonServices, timeZone } = value;
     const names = (list: unknown) =>
         Array.isArray(list) && list.length > 0 && list.every((name) => typeof name === 'string' && name.trim())
             ? (list as string[])
@@ -203,6 +204,7 @@ function parseSettings(value: unknown): JukeboxSettings | null {
         ...(isFocus(focus) ? { focus } : {}),
         ...(names(musicServices) ? { musicServices: names(musicServices)! } : {}),
         ...(names(sermonServices) ? { sermonServices: names(sermonServices)! } : {}),
+        ...(isTimeZone(timeZone) ? { timeZone } : {}),
     };
 }
 

@@ -341,6 +341,8 @@ export const EN: Readonly<Record<string, string>> = {
     "Zeitmarken offen": "Time marks missing",
     "Zeitmarken ohne Ablaufpunkt": "Time marks without agenda item",
     "Zeitmarken vorschlagen": "Suggest time marks",
+    "Zeitzone der Gemeinde": "Time zone of the church",
+    "Zeitzone nicht erkannt. Erwartet wird ein Name wie „Europe/Berlin“ oder „America/Chicago“.": "Time zone not recognised. Expected a name like \"Europe/Berlin\" or \"America/Chicago\".",
     "Zufällige Reihenfolge": "Shuffle",
     "Zuordnen zu …": "Assign to …",
     "Zur Jukebox": "Back to the jukebox",

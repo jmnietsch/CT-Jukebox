@@ -5,6 +5,8 @@ import {
     isSermonItem,
     linkedSongIds,
     localDate,
+    isTimeZone,
+    browserTimeZone,
     musicTeam,
     sermonTitle,
     DEFAULT_SETTINGS,
@@ -202,6 +204,21 @@ describe('buildCatalogService', () => {
 
     it('uses the local date for late UTC times', () => {
         expect(localDate('2026-06-27T22:30:00Z', 'Europe/Berlin')).toBe('2026-06-28');
+    });
+
+    /**
+     * Claim: The same moment falls on different local dates in different time zones, and only real zone names are accepted as a setting.
+     * Checks: 2026-06-28 03:00 UTC is the 28th in Berlin and the 27th in Chicago; isTimeZone accepts "America/Chicago" and "UTC" and refuses "Mars/Olympus", an empty string and a number; browserTimeZone returns a name isTimeZone accepts.
+     */
+    it('dates by the given time zone and knows a time zone name', () => {
+        expect(localDate('2026-06-28T03:00:00Z', 'Europe/Berlin')).toBe('2026-06-28');
+        expect(localDate('2026-06-28T03:00:00Z', 'America/Chicago')).toBe('2026-06-27');
+        expect(isTimeZone('America/Chicago')).toBe(true);
+        expect(isTimeZone('UTC')).toBe(true);
+        expect(isTimeZone('Mars/Olympus')).toBe(false);
+        expect(isTimeZone('')).toBe(false);
+        expect(isTimeZone(2)).toBe(false);
+        expect(isTimeZone(browserTimeZone())).toBe(true);
     });
 
     it('lists linked song ids once', () => {
