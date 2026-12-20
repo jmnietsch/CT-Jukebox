@@ -27,6 +27,7 @@ npm test               # Vitest
 npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
 npm run deploy:folder  # same, but files inside a dist/ folder in the zip
+npm run release        # build every flavour (extension.config.json) into releases/<key>-v<version>.zip
 npm run seed:test -- --songs-backup <dir>   # fill the TEST instance (see the script's header)
 ```
 
@@ -64,7 +65,13 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
 **Build settings: `extension.config.json`.**
 
 ```json
-{ "key": "jukebox", "name": "Jukebox" }
+{
+    "key": "jukebox", "name": "Jukebox", "focus": "songs",
+    "flavours": [
+        { "key": "jukebox", "name": "Jukebox", "focus": "songs" },
+        { "key": "jukebox-sermon", "name": "Sermon Jukebox", "focus": "sermons" }
+    ]
+}
 ```
 
 - `key`: the extension's short name ("shorty") in ChurchTools. It must equal the key the
@@ -75,11 +82,21 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
   (what link previews show). In ChurchTools, the name the admin gives the extension (the one
   in the top menu) replaces it everywhere on the page: header, tab title, start heading.
 
-`VITE_KEY` and `VITE_APP_NAME` (environment or `.env`) override both for one build, e.g.
-`VITE_KEY=jbox npm run deploy`.
+- `focus`: the default main focus (`songs` | `sermons`) until the admin picks one in Einstellungen.
+- `flavours`: the builds `npm run release` makes, each with its own key, name and focus. The
+  GitHub workflow `.github/workflows/release.yml` runs it on a published release and attaches
+  the zips (see INSTALL.md).
+
+`VITE_KEY`, `VITE_APP_NAME` and `VITE_DEFAULT_FOCUS` (environment or `.env`) override them for
+one build, e.g. `VITE_KEY=jbox npm run deploy`.
+
+**Language**: English or German, from the ChurchTools page language, else the browser; other
+languages get English, unknown gets German. `VITE_LANGUAGE=en|de` forces one. Texts are written
+in German in the code (`t('…')`); the English ones are in `src/i18n/en.ts`, and a test checks
+that every `t()` text has an English entry with the same `{placeholders}`.
 
 **Main focus** is a runtime setting (Verwaltung → Einstellungen → Schwerpunkt): *Lieder*
-(default) or *Predigten*. It decides which segments listeners see and how the page words
+(default of the `jukebox` build) or *Predigten*. It decides which segments listeners see and how the page words
 things. It is published to listeners as one extra value in the `catalog` category
 (`{ "type": "site", "focus": … }`), since listeners can't read the settings.
 

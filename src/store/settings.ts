@@ -7,11 +7,13 @@ import type { KvStore, StoredValue } from './kv';
  */
 export const FOCUSES = ['songs', 'sermons'] as const;
 export type Focus = (typeof FOCUSES)[number];
-export const DEFAULT_FOCUS: Focus = 'songs';
 
 export function isFocus(value: unknown): value is Focus {
     return typeof value === 'string' && (FOCUSES as readonly string[]).includes(value);
 }
+
+/** The build's default (extension.config.json "focus" or VITE_DEFAULT_FOCUS); 'songs' if unset. */
+export const DEFAULT_FOCUS: Focus = isFocus(import.meta.env.VITE_DEFAULT_FOCUS) ? import.meta.env.VITE_DEFAULT_FOCUS : 'songs';
 
 /** Jukebox settings (KV category "settings", one value). */
 export interface JukeboxSettings {

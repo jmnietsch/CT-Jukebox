@@ -218,9 +218,32 @@ once on „Einstellungen speichern“; sermons need time marks in the editor lik
 Ablaufpunkt is a sermon when its title starts with the second („Predigt: Lukas 15“) or that
 Dienst is responsible for it („[Predigt]“), and its people are the preacher, never the band.
 
-**Sermon titles.** „Predigt: Lukas 15“ is shown as „Lukas 15“. A point called only „Predigt“
-gets the service's title (the event name in ChurchTools), so put the topic there.
+**Sermon titles.** „Predigt: Lukas 15“ is shown as „Lukas 15“. For a point called only
+„Predigt“, set the title in the editor (select the sermon, field **Titel**). Without one it gets
+the YouTube video's title (stored when a suggestion is accepted, or fetched by the editor when
+the YouTube API key is set), and as last resort the service's name.
 
 **Song names** are shown exactly as in ChurchTools' song database, songbook prefix included.
 In the Verwaltung the service name links to the service in ChurchTools' Dienstplan; the editor
 has „Ablaufplan in ChurchTools ↗“.
+
+# Languages, two flavours, GitHub releases (v0.7.x)
+
+**Language.** The page speaks English or German, following the language ChurchTools is shown
+in (the page's `lang`), else the browser's language. Other languages get English; when nothing
+is known, German. The Diagnose page stays German. A build can force one: `VITE_LANGUAGE=en`.
+
+**Two flavours.** Releases come as two zips that differ only in key, fallback name and the
+default main focus (Verwaltung can still switch it):
+
+| Zip | Key | Default focus |
+| --- | --- | --- |
+| `jukebox-v<version>.zip` | `jukebox` | Lieder (songs) |
+| `jukebox-sermon-v<version>.zip` | `jukebox-sermon` | Predigten (sermons) |
+
+Install the zip under its key. Both can run side by side on one instance, each with its own data.
+
+**Release workflow** (`.github/workflows/release.yml`, public repository): set `version` in
+`package.json`, push, then publish a GitHub release with tag `v<version>`. The workflow runs the
+tests, builds both flavours (`npm run release`) and attaches the zips to the release. „Run
+workflow“ by hand builds them as a downloadable workflow artifact without a release.

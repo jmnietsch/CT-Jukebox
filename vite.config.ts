@@ -12,15 +12,19 @@ import { defineConfig, loadEnv } from 'vite';
  */
 /**
  * Build settings: extension.config.json holds the key (ChurchTools "shorty", baked into the
- * asset paths) and the default display name. VITE_KEY / VITE_APP_NAME override them for one
- * build. In ChurchTools the name the admin gives the extension wins at runtime (utils/appName).
+ * asset paths), the default display name and the default main focus (songs | sermons).
+ * VITE_KEY / VITE_APP_NAME / VITE_DEFAULT_FOCUS override them for one build; "flavours" lists
+ * the builds `npm run release` makes. In ChurchTools the name the admin gives the extension
+ * wins at runtime (utils/appName), and the focus chosen in Verwaltung wins over the default.
  */
 const buildConfig = JSON.parse(fs.readFileSync(new URL('./extension.config.json', import.meta.url), 'utf8')) as {
     key: string;
     name: string;
+    focus?: string;
 };
 export const DEFAULT_KEY = buildConfig.key;
 export const DEFAULT_NAME = buildConfig.name;
+export const DEFAULT_BUILD_FOCUS = buildConfig.focus ?? 'songs';
 
 function escapeHtml(text: string): string {
     return text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
@@ -31,6 +35,8 @@ export default ({ mode, command }: { mode: string; command: 'serve' | 'build' })
     const env = loadEnv(mode, process.cwd(), '');
     const key = env.VITE_KEY || DEFAULT_KEY;
     const name = env.VITE_APP_NAME || DEFAULT_NAME;
+    const focus = env.VITE_DEFAULT_FOCUS || DEFAULT_BUILD_FOCUS;
+    if (focus !== 'songs' && focus !== 'sermons') throw new Error(`Invalid default focus "${focus}" (songs | sermons)`);
     if (!/^[a-z0-9][a-z0-9-]*$/.test(key)) throw new Error(`Invalid extension key "${key}" (a-z, 0-9, -)`);
     const target = env.VITE_BASE_URL || env.CT_BASE_URL;
     const token = command === 'serve' ? env.CT_LOGIN_TOKEN : undefined;
@@ -54,6 +60,7 @@ export default ({ mode, command }: { mode: string; command: 'serve' | 'build' })
         define: {
             'import.meta.env.VITE_KEY': JSON.stringify(key),
             'import.meta.env.VITE_APP_NAME': JSON.stringify(name),
+            'import.meta.env.VITE_DEFAULT_FOCUS': JSON.stringify(focus),
             'import.meta.env.VITE_BASE_URL': JSON.stringify(command === 'serve' ? (target ?? '') : ''),
         },
         server: {

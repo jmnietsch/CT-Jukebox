@@ -63,7 +63,9 @@ function collect(dir, prefix, out) {
 
 const files = collect(distDir, layout === 'folder' ? 'dist' : '', {});
 const suffix = layout === 'folder' ? '-folder' : '';
-const archiveName = `${extensionKey}-v${packageJson.version}-${gitHash}${suffix}.zip`;
+// --no-hash: plain <key>-v<version>.zip, for GitHub releases (scripts/release.mjs).
+const hashPart = process.argv.includes('--no-hash') ? '' : `-${gitHash}`;
+const archiveName = `${extensionKey}-v${packageJson.version}${hashPart}${suffix}.zip`;
 const releasesDir = path.join(rootDir, 'releases');
 fs.mkdirSync(releasesDir, { recursive: true });
 const archivePath = path.join(releasesDir, archiveName);
