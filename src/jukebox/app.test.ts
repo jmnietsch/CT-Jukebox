@@ -754,3 +754,52 @@ describe("mountJukebox: keyboard shortcuts and theme", () => {
     expect(button.getAttribute("aria-label")).toBe("Darstellung: System");
   });
 });
+
+describe("mountJukebox: name and main focus", () => {
+  /**
+   * Claim: The header shows the extension's name as ChurchTools has it, also when that name
+   * arrives after the page was drawn.
+   * Checks: .brand text and aria-label after setAppName("Predigtarchiv").
+   */
+  it("shows the extension's name from ChurchTools in the header", async () => {
+    const { setAppName } = await import("../utils/appName");
+    const { app } = mount();
+    setAppName("Predigtarchiv");
+    expect(q(app, ".brand").textContent).toBe("Predigtarchiv");
+    expect(q(app, ".brand").getAttribute("aria-label")).toBe("Predigtarchiv Startseite");
+  });
+
+  /**
+   * Claim: With the sermon focus the page speaks of sermons, not songs, and hides the team
+   * filter when no entry has a team.
+   * Checks: list heading, search placeholder, previous/next labels, timeline heading, empty
+   * list text after a search without hits, and the hidden team field.
+   */
+  it("words the page for sermons with the sermon focus", async () => {
+    const { SERMON_WORDS } = await import("./lib/focus");
+    const sermons = [
+      song({ agendaItemId: 301, title: "Predigt: Gnade", kind: "sermon", team: [], startSec: 900, endSec: 2700 }),
+      song({ agendaItemId: 302, title: "Predigt: Hoffnung", kind: "sermon", team: [], date: "2026-11-22", eventId: 2, startSec: 800, endSec: 2500 }),
+    ];
+    const { app } = mount({ songs: sermons, words: SERMON_WORDS });
+    expect(q(app, "#list-heading").textContent).toBe("Alle Predigten");
+    expect(q<HTMLInputElement>(app, "#song-search").placeholder).toBe("Predigt suchen");
+    expect(q(app, "#previous-button").getAttribute("aria-label")).toBe("Vorherige Predigt");
+    expect(q(app, "#next-button").getAttribute("aria-label")).toBe("Nächste Predigt");
+    expect(q(app, "#timeline-heading").textContent).toBe("Predigt in diesem Gottesdienst");
+    expect(q(app, "#timeline-range").textContent).toMatch(/^Predigt 1 von 1 · /);
+    expect(q(app, "#team-field").hidden).toBe(true);
+    typeSearch(app, "gibt es nicht");
+    expect(q(app, "#song-list .empty-state").textContent).toContain("Keine Predigten für diese Auswahl gefunden.");
+  });
+
+  /**
+   * Claim: With the sermon focus and nothing published, the empty card says so for sermons.
+   * Checks: .empty-catalog heading.
+   */
+  it("shows the sermon empty state", async () => {
+    const { SERMON_WORDS } = await import("./lib/focus");
+    const { app } = mount({ songs: [], words: SERMON_WORDS });
+    expect(q(app, ".empty-catalog h2").textContent).toBe("Noch keine Predigten");
+  });
+});

@@ -19,8 +19,21 @@ describe('backup', () => {
     it('round-trips through JSON', () => {
         const backup = buildBackup(settings, [entry(2), entry(1)], { host: 'x.church.tools', extensionKey: 'jbox' }, new Date('2026-12-19T12:00:00Z'));
         expect(backup.recordings.map((value) => value.eventId)).toEqual([1, 2]);
-        expect(backupFileName(backup)).toBe('lobpreis-jukebox-backup-2026-12-19.json');
+        expect(backupFileName(backup)).toBe('jbox-backup-2026-12-19.json');
         expect(parseBackup(JSON.parse(JSON.stringify(backup)))).toEqual(backup);
+    });
+
+    /**
+     * Claim: Backups made before the generic name (format "lobpreis-jukebox-backup") still import,
+     * and the main focus travels with the settings; an unknown focus is dropped.
+     */
+    it('reads older backups and keeps the focus', () => {
+        const backup = buildBackup({ ...settings, focus: 'sermons' }, [entry(1)], { host: 'x', extensionKey: 'jukebox' });
+        const legacy = parseBackup({ ...JSON.parse(JSON.stringify(backup)), format: 'lobpreis-jukebox-backup' });
+        expect(legacy.format).toBe('jukebox-backup');
+        expect(legacy.settings?.focus).toBe('sermons');
+        const odd = parseBackup({ ...JSON.parse(JSON.stringify(backup)), settings: { ...settings, focus: 'podcasts' } });
+        expect(odd.settings).toEqual(settings);
     });
 
     it('rejects foreign and broken files with a message', () => {

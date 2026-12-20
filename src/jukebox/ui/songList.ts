@@ -1,4 +1,5 @@
 import type { Song } from "../data/types";
+import { SONG_WORDS, type FocusWords } from "../lib/focus";
 import { isPlayable, normalizeText } from "../lib/songs";
 import { textElement } from "./dom";
 import { displayName, formatDate, formatDuration, teamText } from "./format";
@@ -16,6 +17,8 @@ export interface SongListState {
   hasFilters: boolean;
   /** Number of services per song (keyed by normalizeText(title)), over all songs. */
   versionCounts: Map<string, number>;
+  /** Wording for the main focus; songs when left out. */
+  words?: FocusWords;
 }
 
 /** Counts in how many entries each song title occurs, for the versions chip. */
@@ -51,7 +54,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
   if (state.songs.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty-state";
-    empty.append(textElement("p", "Keine Lieder für diese Auswahl gefunden."));
+    empty.append(textElement("p", (state.words ?? SONG_WORDS).noneFound));
     if (state.hasFilters) {
       const reset = textElement("button", "Filter zurücksetzen", "filter-reset");
       reset.type = "button";
@@ -116,7 +119,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
       versions.type = "button";
       versions.dataset.focusKey = `versions-${song.agendaItemId}`;
       versions.setAttribute("aria-pressed", String(isActive));
-      const label = isActive ? "Wieder alle Lieder anzeigen" : `Alle ${count} Versionen anzeigen`;
+      const label = isActive ? (state.words ?? SONG_WORDS).showAll : `Alle ${count} Versionen anzeigen`;
       versions.setAttribute("aria-label", `${label}: ${song.title}`);
       versions.title = label;
       versions.addEventListener("click", () => handlers.onToggleVersions(song));

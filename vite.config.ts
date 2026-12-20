@@ -10,12 +10,28 @@ import { defineConfig, loadEnv } from 'vite';
  *   spec, securityScheme "Login-Token-Header");
  * - optional HTTPS from mkcert files in .cert/ (Safari, see README).
  */
-export const DEFAULT_KEY = 'lobpreis-jukebox';
+/**
+ * Build settings: extension.config.json holds the key (ChurchTools "shorty", baked into the
+ * asset paths) and the default display name. VITE_KEY / VITE_APP_NAME override them for one
+ * build. In ChurchTools the name the admin gives the extension wins at runtime (utils/appName).
+ */
+const buildConfig = JSON.parse(fs.readFileSync(new URL('./extension.config.json', import.meta.url), 'utf8')) as {
+    key: string;
+    name: string;
+};
+export const DEFAULT_KEY = buildConfig.key;
+export const DEFAULT_NAME = buildConfig.name;
+
+function escapeHtml(text: string): string {
+    return text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
+}
 
 export default ({ mode, command }: { mode: string; command: 'serve' | 'build' }) => {
     // '' prefix: also read non-VITE_ variables, but only VITE_* are exposed to the client.
     const env = loadEnv(mode, process.cwd(), '');
     const key = env.VITE_KEY || DEFAULT_KEY;
+    const name = env.VITE_APP_NAME || DEFAULT_NAME;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(key)) throw new Error(`Invalid extension key "${key}" (a-z, 0-9, -)`);
     const target = env.VITE_BASE_URL || env.CT_BASE_URL;
     const token = command === 'serve' ? env.CT_LOGIN_TOKEN : undefined;
     const useProxy = command === 'serve' && (env.VITE_DEV_API ?? 'proxy') !== 'direct' && Boolean(target);
@@ -29,8 +45,15 @@ export default ({ mode, command }: { mode: string; command: 'serve' | 'build' })
 
     return defineConfig({
         base: `/ccm/${key}/`,
+        plugins: [
+            {
+                name: 'app-name-in-html',
+                transformIndexHtml: (html: string) => html.replaceAll('%APP_NAME%', escapeHtml(name)),
+            },
+        ],
         define: {
             'import.meta.env.VITE_KEY': JSON.stringify(key),
+            'import.meta.env.VITE_APP_NAME': JSON.stringify(name),
             'import.meta.env.VITE_BASE_URL': JSON.stringify(command === 'serve' ? (target ?? '') : ''),
         },
         server: {

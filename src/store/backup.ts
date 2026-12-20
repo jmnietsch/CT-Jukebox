@@ -7,7 +7,7 @@ import {
     type SegmentTiming,
 } from '../catalog/types';
 import { normalizeGainDb } from '../jukebox/lib/gain';
-import type { JukeboxSettings } from './settings';
+import { isFocus, type JukeboxSettings } from './settings';
 
 /*
  * Export and import of everything the extension owns and ChurchTools can't rebuild:
@@ -19,7 +19,9 @@ import type { JukeboxSettings } from './settings';
  * admin installs the extension again, imports the file and publishes.
  */
 
-export const BACKUP_FORMAT = 'lobpreis-jukebox-backup';
+export const BACKUP_FORMAT = 'jukebox-backup';
+/** Backups from before the extension got its generic name; still imported. */
+const LEGACY_BACKUP_FORMATS: readonly string[] = ['lobpreis-jukebox-backup'];
 export const BACKUP_VERSION = 1;
 
 export interface JukeboxBackup {
@@ -55,9 +57,10 @@ function withoutApiKey(settings: JukeboxSettings | null): JukeboxSettings | null
     return rest;
 }
 
-/** File name like lobpreis-jukebox-backup-2026-12-19.json. */
+/** File name like jukebox-backup-2026-12-19.json (named after the extension key). */
 export function backupFileName(backup: JukeboxBackup): string {
-    return `${BACKUP_FORMAT}-${backup.exportedAt.slice(0, 10)}.json`;
+    const key = /^[a-z0-9-]+$/.test(backup.source.extensionKey) ? backup.source.extensionKey : 'jukebox';
+    return `${key}-backup-${backup.exportedAt.slice(0, 10)}.json`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -174,7 +177,7 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
 function parseSettings(value: unknown): JukeboxSettings | null {
     if (value === null || value === undefined) return null;
     if (!isRecord(value)) fail('settings ist kein Objekt');
-    const { calendarNames, fromDate, youtubeChannel } = value;
+    const { calendarNames, fromDate, youtubeChannel, focus } = value;
     if (!Array.isArray(calendarNames) || !calendarNames.every((name) => typeof name === 'string')) {
         fail('settings.calendarNames ungültig');
     }
@@ -184,13 +187,14 @@ function parseSettings(value: unknown): JukeboxSettings | null {
         calendarNames: calendarNames as string[],
         fromDate,
         ...(typeof youtubeChannel === 'string' && youtubeChannel ? { youtubeChannel } : {}),
+        ...(isFocus(focus) ? { focus } : {}),
     };
 }
 
 /** Validates a parsed backup file. Throws a German message the admin can act on. */
 export function parseBackup(value: unknown): JukeboxBackup {
-    if (!isRecord(value) || value.format !== BACKUP_FORMAT) {
-        fail('das ist keine Sicherung der Lobpreis-Jukebox');
+    if (!isRecord(value) || !(value.format === BACKUP_FORMAT || LEGACY_BACKUP_FORMATS.includes(value.format as string))) {
+        fail('das ist keine Sicherung dieser Erweiterung');
     }
     if (value.version !== BACKUP_VERSION) {
         fail(`Version ${String(value.version)} wird nicht unterstützt (erwartet ${BACKUP_VERSION})`);

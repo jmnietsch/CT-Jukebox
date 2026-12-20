@@ -187,3 +187,28 @@ or click „Vorschlag passt“. „Ungeprüfte Vorschläge verwerfen“ removes 
 file (it must belong to the recording entered for the service, and to this event when the script
 read the Ablauf from ChurchTools) and fills its marks in as suggestions to check. Nothing is
 stored until the admin saves; segments that already have a mark are not touched. No new rights.
+
+# Generic name, key "jukebox" and main focus (v0.6.x)
+
+**Name.** The page shows the name the extension has in ChurchTools (Admin → Erweiterungen,
+the one in the top menu): header, browser tab, start heading. Rename it there; no rebuild.
+The build's fallback name and the key are in `extension.config.json` (see README).
+
+**Key changed to `jukebox`.** Releases are now named `jukebox-v<version>-<hash>.zip` and run
+at `/ccm/jukebox/`. ChurchTools treats a new key as a new extension with an empty data store,
+so moving an existing installation (e.g. the test instance under `lobpreis-jukebox`) goes:
+
+1. In the old installation: Verwaltung → Sicherung → „Sicherung herunterladen“.
+2. Install the new zip with key `jukebox` (name as you like). Keep or remove the old one.
+3. Grant the rights again for the new extension (see Phase 1/2: view, „Kategorien sehen“ and
+   „Daten in Kategorie sehen“ for Katalog for members; admins as before).
+4. Open the new Verwaltung once (creates the categories), import the backup, re-enter the
+   YouTube API key (it is never in a backup), then „Katalog veröffentlichen“.
+
+Older backups (`lobpreis-jukebox-backup-….json`) and segment-finder files import as before.
+To keep the old key instead, build with `VITE_KEY=lobpreis-jukebox npm run deploy`.
+
+**Main focus.** Verwaltung → Einstellungen → **Schwerpunkt**: *Lieder* (default) or
+*Predigten*. With *Predigten*, listeners see only the sermon segments, the page speaks of
+„Predigten“, and the team (the music team) is not shown. The choice reaches listeners at once
+on „Einstellungen speichern“; sermons need time marks in the editor like songs. No new rights.

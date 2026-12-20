@@ -1,8 +1,8 @@
-# Lobpreis-Jukebox (ChurchTools extension)
+# Jukebox (ChurchTools extension)
 
-A ChurchTools extension that plays single worship songs as segments of the church's public
+A ChurchTools extension that plays single worship songs (or, by setting, the sermons) as segments of the church's public
 YouTube service recordings, using the official embedded YouTube player. Nothing is downloaded
-or re-hosted. It runs at `/ccm/lobpreis-jukebox/` on our ChurchTools instance, with the
+or re-hosted. It runs at `/ccm/jukebox/` on a ChurchTools instance, with the
 visitor's own ChurchTools session.
 
 **Current state: Phase 2, timing editor and backup in the Verwaltung.** Roadmap and open questions: [PLAN.md](PLAN.md).
@@ -22,7 +22,7 @@ Node.js 20.19+ or 22.12+, npm.
 
 ```sh
 npm install
-npm run dev            # dev server, http://localhost:5173/ccm/lobpreis-jukebox/
+npm run dev            # dev server, http://localhost:5173/ccm/jukebox/
 npm test               # Vitest
 npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
@@ -61,9 +61,29 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
 
 ## Configuration
 
-Copy `.env-example` to `.env` (git-ignored). See the comments there. The extension key
-defaults to `lobpreis-jukebox` and must equal the key the extension has in ChurchTools;
-it becomes the URL path and is used to find the extension's key-value module.
+**Build settings: `extension.config.json`.**
+
+```json
+{ "key": "jukebox", "name": "Jukebox" }
+```
+
+- `key`: the extension's short name ("shorty") in ChurchTools. It must equal the key the
+  extension is installed under; it becomes the URL path (`/ccm/<key>/`), is baked into the asset
+  paths, names the release zip and finds the extension's key-value module. Lowercase letters,
+  digits and `-`. A different key is a different extension with its own, empty data store.
+- `name`: the name shown until ChurchTools has answered, and the `<title>` of `index.html`
+  (what link previews show). In ChurchTools, the name the admin gives the extension (the one
+  in the top menu) replaces it everywhere on the page: header, tab title, start heading.
+
+`VITE_KEY` and `VITE_APP_NAME` (environment or `.env`) override both for one build, e.g.
+`VITE_KEY=jbox npm run deploy`.
+
+**Main focus** is a runtime setting (Verwaltung → Einstellungen → Schwerpunkt): *Lieder*
+(default) or *Predigten*. It decides which segments listeners see and how the page words
+things. It is published to listeners as one extra value in the `catalog` category
+(`{ "type": "site", "focus": … }`), since listeners can't read the settings.
+
+Copy `.env-example` to `.env` (git-ignored) for local development. See the comments there.
 
 ## Local development against our instance
 

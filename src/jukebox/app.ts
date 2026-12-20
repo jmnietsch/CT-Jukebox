@@ -11,6 +11,9 @@ import { createTransport } from "./ui/transport";
 import { countVersions, renderSongList } from "./ui/songList";
 import { attachShortcuts, SEEK_STEP_SECONDS } from "./ui/shortcuts";
 import { initThemeToggle } from "./ui/theme";
+import { appName } from "../utils/appName";
+import { escapeHtml } from "./ui/format";
+import { SONG_WORDS, type FocusWords } from "./lib/focus";
 import "./styles/base.css";
 import "./styles/app.css";
 
@@ -22,6 +25,8 @@ export interface JukeboxOptions {
   emptyMessage: string;
   /** Link to the admin view, only for people who may build the catalog. */
   adminHref?: string | null;
+  /** Wording for the main focus (songs or sermons); songs when left out. */
+  words?: FocusWords;
 }
 
 /**
@@ -30,15 +35,17 @@ export interface JukeboxOptions {
  * video description card is left out (no description data in ChurchTools yet).
  */
 export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
+  const words = options.words ?? SONG_WORDS;
+  const appTitle = escapeHtml(appName());
   app.innerHTML = `
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="${options.homeHref}" aria-label="Lobpreis-Jukebox Startseite">Lobpreis-Jukebox</a>
+        <a class="brand" href="${options.homeHref}" aria-label="${appTitle} Startseite" data-app-name data-app-name-label="Startseite">${appTitle}</a>
         <div class="header-actions">
           <label class="search-box">
-            <span class="sr-only">Lieder suchen</span>
+            <span class="sr-only">${escapeHtml(words.searchLabel)}</span>
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-            <input id="song-search" type="search" placeholder="Lied oder Team suchen" autocomplete="off" />
+            <input id="song-search" type="search" placeholder="${escapeHtml(words.searchPlaceholder)}" autocomplete="off" />
           </label>
           <button id="theme-toggle" class="button button-header button-icon" type="button"></button>
           <a id="admin-link" class="button button-header" hidden>Verwaltung</a>
@@ -46,10 +53,10 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
       </div>
     </header>
     <main class="page-layout">
-      <section class="main-column" aria-label="Aktueller Song">
+      <section class="main-column" aria-label="${escapeHtml(words.current)}">
         <section class="now-playing" aria-live="polite">
           <p id="now-label" class="eyebrow">Ausgewählt</p>
-          <h1 id="current-title">Lobpreis-Jukebox</h1>
+          <h1 id="current-title" data-app-name>${appTitle}</h1>
           <p id="current-meta" class="current-meta"></p>
         </section>
         <div id="player" class="player-frame" aria-label="YouTube-Videoplayer"></div>
@@ -57,11 +64,11 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
         <section id="transport" class="card transport" aria-label="Steuerung des aktuellen Songs"></section>
         <section id="timeline-card" class="card timeline-card"></section>
       </section>
-      <aside class="sidebar card" aria-label="Liederliste und Filter">
+      <aside class="sidebar card" aria-label="${escapeHtml(words.list)}">
         <div id="filters" class="filters"></div>
         <section class="song-list-section" aria-labelledby="list-heading">
           <div class="list-heading-row">
-            <h2 id="list-heading">Alle Lieder</h2>
+            <h2 id="list-heading">Alle ${escapeHtml(words.many)}</h2>
             <span id="result-count" class="result-count"></span>
           </div>
           <ul id="song-list" class="song-list"></ul>
@@ -116,19 +123,19 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
       }
       renderCurrentSong();
     },
-  });
+  }, words);
   transport.setAutoplay(autoplay);
   transport.setShuffle(shuffle);
 
   // Jumping within the service behaves like a manual skip: keep playing if playing.
   const timeline = createTimeline($("#timeline-card"), (song) => {
     if (song.agendaItemId !== currentSong?.agendaItemId) selectSong(song, autoplay || isPlaying);
-  });
+  }, words);
 
   const filters = createFilters($("#filters"), {
     onChange: (key, value) => updateFilter(key, value),
     onReset: resetFilters,
-  });
+  }, words);
 
   function filteredSongs(): Song[] {
     return filterSongs(songs, state);
@@ -147,7 +154,8 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
 
   function renderCurrentSong(): void {
     if (!currentSong) {
-      currentTitle.textContent = "Kein Song ausgewählt";
+      currentTitle.removeAttribute("data-app-name");
+      currentTitle.textContent = words.noneSelected;
       currentMeta.textContent = "";
       setPageTitle();
       transport.setUpNext("Danach automatisch: –");
@@ -157,6 +165,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
 
     const name = displayName(currentSong.title);
     const team = teamText(currentSong.team);
+    currentTitle.removeAttribute("data-app-name");
     currentTitle.textContent = name.title;
     currentMeta.replaceChildren();
     if (name.reference) currentMeta.append(textElement("span", name.reference, "current-ref"));
@@ -177,7 +186,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   function renderSongs(): void {
     const visible = filteredSongs();
     $("#result-count").textContent = String(visible.length);
-    $("#list-heading").textContent = state.title ? `Alle Versionen: ${displayName(state.title).title}` : "Alle Lieder";
+    $("#list-heading").textContent = state.title ? `Alle Versionen: ${displayName(state.title).title}` : `Alle ${words.many}`;
     renderSongList(
       songListElement,
       {
@@ -186,6 +195,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
         titleFilter: state.title,
         hasFilters: hasActiveFilters(),
         versionCounts,
+        words,
       },
       {
         onPlay: (song) => {
@@ -247,7 +257,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   function showEmpty(message: string): void {
     const card = document.createElement("section");
     card.className = "card empty-catalog";
-    card.append(textElement("h2", "Noch keine Lieder"), textElement("p", message));
+    card.append(textElement("h2", words.noneYet), textElement("p", message));
     if (options.adminHref) {
       const link = textElement("a", "Zur Verwaltung", "button button-primary");
       link.href = options.adminHref;

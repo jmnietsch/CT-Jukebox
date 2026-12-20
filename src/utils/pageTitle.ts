@@ -4,6 +4,8 @@
  * The extension may run inside ChurchTools' page or in a frame of it (same origin), so the
  * top window's title is set too where allowed.
  */
+import { appName, onAppNameChange } from './appName';
+
 const SEPARATOR = ' - ';
 let prefix: string | null = null;
 
@@ -17,18 +19,26 @@ function documents(): Document[] {
     return list;
 }
 
-/** "Meine Gemeinde - Lobpreis-Jukebox · Verwaltung" */
+/** "Gemeinde - Jukebox · Verwaltung" */
 export function composeTitle(currentTitle: string, page: string): string {
     const index = currentTitle.indexOf(SEPARATOR);
     const head = index >= 0 ? currentTitle.slice(0, index + SEPARATOR.length) : '';
     return `${head}${page}`;
 }
 
+let lastParts: string[] | null = null;
+
 export function setPageTitle(...parts: string[]): void {
-    const page = ['Lobpreis-Jukebox', ...parts.filter(Boolean)].join(' · ');
+    lastParts = parts;
+    const page = [appName(), ...parts.filter(Boolean)].join(' · ');
     for (const doc of documents()) {
         // Remember ChurchTools' prefix once, before we change the title.
         prefix ??= composeTitle(doc.title, '');
         doc.title = `${prefix}${page}`;
     }
 }
+
+// The name from ChurchTools arrives after the first title was set.
+onAppNameChange(() => {
+    if (lastParts) setPageTitle(...lastParts);
+});

@@ -1,6 +1,7 @@
 import type { Song, SongFilters } from "../data/types";
 import { $, textElement } from "./dom";
 import { displayName, formatDate } from "./format";
+import { SONG_WORDS, type FocusWords } from "../lib/focus";
 
 export interface FilterHandlers {
   onChange<Key extends keyof SongFilters>(key: Key, value: SongFilters[Key]): void;
@@ -16,13 +17,13 @@ interface Option {
  * Builds the filter bar once and updates it in place, so a focused dropdown
  * keeps focus while the rest of the page re-renders.
  */
-export function createFilters(root: HTMLElement, handlers: FilterHandlers) {
+export function createFilters(root: HTMLElement, handlers: FilterHandlers, words: FocusWords = SONG_WORDS) {
   root.innerHTML = `
     <label class="filter-field">
       <span class="filter-label">Datum</span>
       <select id="date-filter" class="field-control"></select>
     </label>
-    <label class="filter-field">
+    <label id="team-field" class="filter-field">
       <span class="filter-label">Team (Vornamen)</span>
       <select id="team-filter" class="field-control"></select>
     </label>
@@ -31,6 +32,7 @@ export function createFilters(root: HTMLElement, handlers: FilterHandlers) {
   const dateSelect = $("#date-filter", root) as HTMLSelectElement;
   const teamSelect = $("#team-filter", root) as HTMLSelectElement;
   const active = $("#active-filters", root);
+  const teamField = $("#team-field", root);
 
   dateSelect.addEventListener("change", () => handlers.onChange("date", dateSelect.value || null));
   teamSelect.addEventListener("change", () => handlers.onChange("team", teamSelect.value || null));
@@ -57,12 +59,14 @@ export function createFilters(root: HTMLElement, handlers: FilterHandlers) {
       const teams = [...new Set(songs.flatMap((song) => song.team))].sort((a, b) => a.localeCompare(b, "de"));
       setOptions(dateSelect, "Alle Daten", dates.map((date) => ({ value: date, text: formatDate(date) })), filters.date);
       setOptions(teamSelect, "Alle Teams", teams.map((team) => ({ value: team, text: team })), filters.team);
+      // Nothing to choose (e.g. sermons, which carry no team): no empty dropdown.
+      teamField.hidden = teams.length === 0 && !filters.team;
 
       active.replaceChildren();
       if (filters.title) {
-        const clear = textElement("button", `Lied: ${displayName(filters.title).title} ×`, "filter-chip");
+        const clear = textElement("button", `${words.one}: ${displayName(filters.title).title} ×`, "filter-chip");
         clear.type = "button";
-        clear.setAttribute("aria-label", `Lied-Filter ${filters.title} entfernen`);
+        clear.setAttribute("aria-label", `${words.one}-Filter ${filters.title} entfernen`);
         clear.addEventListener("click", () => handlers.onChange("title", null));
         active.append(clear);
       }

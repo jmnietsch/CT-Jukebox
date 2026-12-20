@@ -1,5 +1,17 @@
 import type { KvStore, StoredValue } from './kv';
 
+/**
+ * What the jukebox is about: the songs of the services (default) or the sermons. Decides which
+ * segments listeners see and how the page words things (jukebox/lib/focus.ts).
+ */
+export const FOCUSES = ['songs', 'sermons'] as const;
+export type Focus = (typeof FOCUSES)[number];
+export const DEFAULT_FOCUS: Focus = 'songs';
+
+export function isFocus(value: unknown): value is Focus {
+    return typeof value === 'string' && (FOCUSES as readonly string[]).includes(value);
+}
+
 /** Jukebox settings (KV category "settings", one value). */
 export interface JukeboxSettings {
     version: 1;
@@ -14,6 +26,8 @@ export interface JukeboxSettings {
      * jukebox admins only; the key is left out of backups.
      */
     youtubeApiKey?: string;
+    /** Main focus; missing means DEFAULT_FOCUS. Published to listeners with the catalog. */
+    focus?: Focus;
 }
 
 export const DEFAULT_JUKEBOX_SETTINGS: JukeboxSettings = {

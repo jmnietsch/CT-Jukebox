@@ -23,6 +23,11 @@ describe('segment finder file', () => {
         expect(parsed.items['30'].confidence).toBe('low');
     });
 
+    it('reads the current format name and the one from before the generic name', () => {
+        expect(Object.keys(parseSegmentsFile({ ...file, format: 'jukebox-segments' }, 2, 'testVideo04').items)).toEqual(['17', '30']);
+        expect(Object.keys(parseSegmentsFile(file, 2, 'testVideo04').items)).toEqual(['17', '30']);
+    });
+
     it('refuses files of another video, another event or another format', () => {
         expect(() => parseSegmentsFile(file, 2, 'otherVideo1')).toThrow(/Video testVideo04/);
         expect(() => parseSegmentsFile(file, 3, 'testVideo04')).toThrow(/Gottesdienst 2/);

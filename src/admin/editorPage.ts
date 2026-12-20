@@ -38,6 +38,7 @@ import {
 } from '../store/jukeboxData';
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import { button, el, errorText } from './dom';
+import { appName } from '../utils/appName';
 import { setPageTitle } from '../utils/pageTitle';
 import {
     compareKeys,
@@ -106,7 +107,7 @@ export function mountEditor(app: HTMLElement, options: EditorOptions): void {
             el(
                 'div',
                 { class: 'header-inner' },
-                el('a', { class: 'brand', href: options.jukeboxHref }, 'Lobpreis-Jukebox'),
+                el('a', { class: 'brand', href: options.jukeboxHref, 'data-app-name': '' }, appName()),
                 el('div', { class: 'header-actions' }, backLink, themeButton),
             ),
         ),

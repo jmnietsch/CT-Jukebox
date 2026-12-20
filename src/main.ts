@@ -3,8 +3,10 @@ import type { CtApi } from './catalog/ctSource';
 import { catalogToSongs } from './catalog/toJukebox';
 import type { KvClient } from './store/kv';
 import { KvStore, ModuleNotFoundError } from './store/kv';
-import { readCatalog } from './store/jukeboxData';
+import { readListenerCatalog } from './store/jukeboxData';
+import { focusWords } from './jukebox/lib/focus';
 import { isPlayable } from './jukebox/lib/songs';
+import { appName } from './utils/appName';
 import { DEFAULT_THEME, isThemeChoice } from './jukebox/ui/theme';
 
 /*
@@ -87,18 +89,23 @@ async function canBuildCatalog(): Promise<boolean> {
 
 async function startJukebox(): Promise<void> {
     const [catalog, isAdmin] = await Promise.all([
-        KvStore.open(kv, KEY).then(readCatalog),
+        KvStore.open(kv, KEY).then(readListenerCatalog),
         canBuildCatalog(),
     ]);
+    const words = focusWords(catalog.focus);
+    const songs = catalogToSongs(catalog.services, words.kinds)
+        // The service's team is the music team: it says nothing about a sermon.
+        .map((song) => (catalog.focus === 'sermons' ? { ...song, team: [] } : song));
     const { mountJukebox } = await import('./jukebox/app');
     mountJukebox(app, {
         // Listeners only see what they can play; the admin view shows what's still missing.
-        songs: catalogToSongs(catalog).filter(isPlayable),
+        songs: songs.filter(isPlayable),
         homeHref: viewHref(null),
         adminHref: isAdmin ? viewHref('admin') : null,
+        words,
         emptyMessage: isAdmin
-            ? 'Sobald Aufnahmen eingetragen und die Lieder markiert sind, in der Verwaltung den Katalog veröffentlichen.'
-            : 'Hier erscheinen die Lieder, sobald die ersten Aufnahmen veröffentlicht sind.',
+            ? `Sobald Aufnahmen eingetragen und die ${words.many} markiert sind, in der Verwaltung den Katalog veröffentlichen.`
+            : `Hier erscheinen die ${words.many}, sobald die ersten Aufnahmen veröffentlicht sind.`,
     });
 }
 
@@ -112,7 +119,7 @@ async function start(): Promise<void> {
 
     const me = await api.get<Whoami>('/whoami');
     if (!me || me.id === -1) {
-        message('Bitte in ChurchTools anmelden, um die Jukebox zu nutzen.');
+        message(`Bitte in ChurchTools anmelden, um ${appName()} zu nutzen.`);
         return;
     }
 

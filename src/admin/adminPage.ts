@@ -11,6 +11,7 @@ import type { CatalogService, RecordingEntry } from '../catalog/types';
 import {
     diffCatalog,
     publishCatalog,
+    publishSiteInfo,
     readPublished,
     readRecordings,
     saveRecording,
@@ -26,7 +27,15 @@ import {
     type JukeboxBackup,
 } from '../store/backup';
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
-import { DEFAULT_JUKEBOX_SETTINGS, readSettings, saveSettings, type JukeboxSettings } from '../store/settings';
+import {
+    DEFAULT_FOCUS,
+    DEFAULT_JUKEBOX_SETTINGS,
+    isFocus,
+    readSettings,
+    saveSettings,
+    type Focus,
+    type JukeboxSettings,
+} from '../store/settings';
 import { formatDate } from '../jukebox/ui/format';
 import { initThemeToggle } from '../jukebox/ui/theme';
 import { parseYouTubeId } from './youtubeId';
@@ -41,6 +50,7 @@ import '../jukebox/styles/base.css';
 import './admin.css';
 import { el, errorText } from './dom';
 import { cacheMatches, readPreviewCache, writePreviewCache } from './previewCache';
+import { appName } from '../utils/appName';
 import { setPageTitle } from '../utils/pageTitle';
 
 export interface AdminOptions {
@@ -72,7 +82,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         el(
             'div',
             { class: 'header-inner' },
-            el('a', { class: 'brand', href: options.jukeboxHref }, 'Lobpreis-Jukebox'),
+            el('a', { class: 'brand', href: options.jukeboxHref, 'data-app-name': '' }, appName()),
             el(
                 'div',
                 { class: 'header-actions' },
@@ -88,6 +98,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const publishState = el('span', { class: 'admin-pill', hidden: '' });
     const fromInput = el('input', { type: 'date', class: 'field-control', id: 'from-date' });
     const calendarsInput = el('input', { type: 'text', class: 'field-control', id: 'calendars' });
+    const focusSelect = el(
+        'select',
+        { class: 'field-control', id: 'focus' },
+        el('option', { value: 'songs' }, 'Lieder'),
+        el('option', { value: 'sermons' }, 'Predigten'),
+    );
+    const markStep = el('span', {}, 'Lieder markieren');
     const saveSettingsButton = el('button', { type: 'button', class: 'button button-secondary' }, 'Einstellungen speichern');
     const settingsStatus = el('p', { class: 'admin-log', role: 'status' });
     const reloadButton = el(
@@ -189,7 +206,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                         'ol',
                         { class: 'admin-steps' },
                         el('li', {}, el('span', { class: 'admin-step' }, '1'), 'Aufnahme eintragen'),
-                        el('li', {}, el('span', { class: 'admin-step' }, '2'), 'Lieder markieren'),
+                        el('li', {}, el('span', { class: 'admin-step' }, '2'), markStep),
                         el('li', {}, el('span', { class: 'admin-step' }, '3'), 'Veröffentlichen'),
                     ),
                     hint('Hörer sehen nur, was veröffentlicht ist, und nur Vornamen.'),
@@ -199,12 +216,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             ),
             section(
                 'Einstellungen',
-                hint('Welche Gottesdienste in den Katalog kommen.'),
+                hint('Welche Gottesdienste in den Katalog kommen, und was Hörer darin finden.'),
                 el(
                     'div',
                     { class: 'admin-settings' },
                     el('label', { for: 'from-date' }, 'Gottesdienste ab', fromInput),
                     el('label', { for: 'calendars' }, 'Kalender (Komma-getrennt)', calendarsInput),
+                    el('label', { for: 'focus' }, 'Schwerpunkt', focusSelect),
                     saveSettingsButton,
                 ),
                 settingsStatus,
@@ -277,6 +295,10 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     function currentSettings(): JukeboxSettings {
         return settings?.data ?? DEFAULT_JUKEBOX_SETTINGS;
+    }
+
+    function currentFocus(): Focus {
+        return currentSettings().focus ?? DEFAULT_FOCUS;
     }
 
     /**
@@ -636,6 +658,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         [settings, recordings] = await Promise.all([readSettings(store), readRecordings(store)]);
         fromInput.value = currentSettings().fromDate;
         calendarsInput.value = currentSettings().calendarNames.join(', ');
+        focusSelect.value = currentFocus();
+        markStep.textContent = currentFocus() === 'sermons' ? 'Predigten markieren' : 'Lieder markieren';
         channelInput.value = currentSettings().youtubeChannel ?? '';
         apiKeyInput.value = currentSettings().youtubeApiKey ?? '';
         youtubeSection.open = !youtubeReady();
@@ -685,13 +709,18 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(fromInput.value) || names.length === 0) {
                 throw new Error('Bitte ein Datum und mindestens einen Kalender angeben.');
             }
+            const focus: Focus = isFocus(focusSelect.value) ? focusSelect.value : DEFAULT_FOCUS;
             settings = await saveSettings(
                 requireStore(),
-                { ...currentSettings(), fromDate: fromInput.value, calendarNames: names },
+                { ...currentSettings(), fromDate: fromInput.value, calendarNames: names, focus },
                 settings,
             );
+            // Listeners can't read the settings: the focus takes effect for them at once.
+            const focusChanged = await publishSiteInfo(requireStore(), focus);
             await load();
-            return 'Einstellungen gespeichert.';
+            return focusChanged
+                ? `Einstellungen gespeichert. Hörer sehen jetzt ${focus === 'sermons' ? 'Predigten' : 'Lieder'}.`
+                : 'Einstellungen gespeichert.';
         }, settingsStatus),
     );
 
@@ -758,6 +787,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             preview = await build(true);
             renderRows();
             const result = await publishCatalog(requireStore(), preview);
+            // Also after an import, the settings' focus reaches listeners with the catalog.
+            await publishSiteInfo(requireStore(), currentFocus());
             await refreshPublishState();
             renderRows();
             return (

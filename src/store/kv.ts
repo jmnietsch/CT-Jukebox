@@ -6,6 +6,8 @@
  * Values have no key of their own, so each JSON value carries the id it belongs to
  * (e.g. `eventId`) and lookups read the whole category.
  */
+import { setAppName } from '../utils/appName';
+
 export interface KvClient {
     get<T>(uri: string, params?: Record<string, unknown>): Promise<T>;
     post<T>(uri: string, body?: Record<string, unknown>): Promise<T>;
@@ -16,6 +18,8 @@ export interface KvClient {
 interface ModuleDto {
     id: number;
     shorty: string;
+    /** The name the ChurchTools admin gave the extension (shown in the top menu). */
+    name?: string | null;
 }
 
 interface CategoryDto {
@@ -59,17 +63,23 @@ export class KvStore {
     private categoriesLoading: Promise<Map<string, number>> | null = null;
     private readonly client: KvClient;
     readonly moduleId: number;
+    /** The extension's name in ChurchTools, or null if it has none. */
+    readonly moduleName: string | null;
 
-    private constructor(client: KvClient, moduleId: number) {
+    private constructor(client: KvClient, moduleId: number, moduleName: string | null) {
         this.client = client;
         this.moduleId = moduleId;
+        this.moduleName = moduleName;
     }
 
     static async open(client: KvClient, key: string): Promise<KvStore> {
         const modules = await client.get<ModuleDto[]>('/custommodules');
         const module = modules.find((entry) => entry.shorty === key);
         if (!module) throw new ModuleNotFoundError(key);
-        return new KvStore(client, module.id);
+        const name = typeof module.name === 'string' && module.name.trim() ? module.name.trim() : null;
+        // Every view opens the store first, so this is where the shown name follows ChurchTools.
+        setAppName(name);
+        return new KvStore(client, module.id, name);
     }
 
     private base(): string {

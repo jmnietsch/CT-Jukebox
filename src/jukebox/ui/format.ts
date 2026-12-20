@@ -37,3 +37,8 @@ export function displayName(raw: string): DisplayName {
 export function teamText(team: string[]): string | null {
   return team.length > 0 ? team.join(", ") : null;
 }
+
+/** For text put into innerHTML templates (names from settings or ChurchTools). */
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+}
