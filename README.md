@@ -54,10 +54,10 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
 - `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox` (`app.ts` is the page).
 - `src/catalog/`: builds the published catalog (services with segments) from ChurchTools data (PLAN.md, D1).
 - `src/store/`: the extension's key-value store (`catalog`, `recordings`, `settings`).
-- `src/admin/`: the admin view, YouTube link parsing, the prototype timing import.
+- `src/admin/`: the admin view, the timing editor, YouTube link parsing.
 - `src/youtube/`: channel video list via the YouTube Data API and the recording suggestions (Phase 3).
 - `src/spike/`, `src/panels/`: the Phase-0 diagnostics page.
-- `data/import/`: prototype data for seeding and the one-off timing import.
+- `data/import/`: prototype data for seeding the test instance and for tests.
 
 ## Configuration
 

@@ -62,12 +62,10 @@ with this build too.
 
 1. Open `/ccm/lobpreis-jukebox/?view=admin` (or "Verwaltung" in the jukebox header, shown to
    people with "Abläufe sehen" rights) as the jukebox admin.
-2. Open the section "Einstellungen", check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
+2. Open the section "Einstellungen" (at the top), check "Gottesdienste ab" and "Kalender", then "Einstellungen speichern". On the test
    instance use 2025-01-01, because two prototype services are from 2025.
-3. Under "Erweitert": "Zeitmarken aus dem Prototyp importieren" (once). It finds the prototype's songs by
-   agenda item id, on the test instance through `data/import/seed-map.json`.
-4. Enter missing YouTube recordings per service (link or id; saved at once).
-5. "Katalog veröffentlichen". Then open the jukebox as a normal member.
+3. Enter missing YouTube recordings per service (link or id; saved at once).
+4. "Katalog veröffentlichen". Then open the jukebox as a normal member.
 
 Rights for the extension (names as shown in ChurchTools' Rechtebaum; verified by Admin on
 the test instance on 2026-12-19 with a normal member account):
