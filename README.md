@@ -10,6 +10,23 @@ publishing, backup), `?view=editor&event=<id>` (timing editor) and `?view=diagno
 (diagnostics). Install, rights, updates and backups: [INSTALL.md](INSTALL.md). Day-to-day work
 for editors (German): [docs/anleitung-redaktion.md](docs/anleitung-redaktion.md).
 
+## Screenshots
+
+Made with invented demo data (songs, sermons, people and video IDs are made up). The video
+area shows a placeholder; in ChurchTools it is the embedded YouTube player.
+
+![The jukebox: a song from a service recording playing, list of songs grouped by service](docs/screenshots/jukebox.png)
+
+| Dark mode | On a phone |
+|---|---|
+| ![Jukebox in dark mode](docs/screenshots/jukebox-dark.png) | ![Jukebox on a phone](docs/screenshots/jukebox-phone.png) |
+
+| Sermon focus | Admin: services and their recordings |
+|---|---|
+| ![Sermon Jukebox: sermons with preacher filter](docs/screenshots/jukebox-sermons.png) | ![Admin view: status per service, recording, publish button](docs/screenshots/admin.png) |
+
+![Timing editor: service plan beside the recording, start and end marks per song](docs/screenshots/editor.png)
+
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
 (commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
 separate `Youtube_Jukebox` project and is only copied from, never changed.
