@@ -175,6 +175,8 @@ class Editor {
     private videoId: string | null;
     /** YouTube title of the service video (fallback title for sermons). */
     private videoTitle: string | undefined;
+    /** Sermons whose title field was pre-filled from the video in this visit. */
+    private readonly prefilledTitles = new Set<number>();
     /** By segment key: agenda item id ("123") or hand-added segment ("m1"). */
     private drafts: Map<string, TimingDraft>;
     private overrides: Map<number, SegmentOverride>;
@@ -657,6 +659,7 @@ class Editor {
         this.gainReset.addEventListener('click', () => this.setGain(0));
         this.clearButton.addEventListener('click', () => this.clearTiming());
         this.titleInput.addEventListener('input', () => this.updateTitle());
+
         this.songSearch.addEventListener('input', () => this.searchSongs());
         this.songUnlink.addEventListener('click', () => this.linkSong(null));
         this.splitButton.addEventListener('click', () => this.splitSelected());
@@ -770,17 +773,11 @@ class Editor {
         }
         const item = this.item(key);
         if (!item) return t('Ablaufpunkt {id}', { id: key });
-        if (this.kindOf(key) === 'sermon') return this.overrides.get(item.id)?.title || this.autoSermonTitle(item);
+        if (this.kindOf(key) === 'sermon') return this.overrides.get(item.id)?.title || sermonTitle(item, this.data.settings.sermonServiceNames) || t('(ohne Titel)');
         return itemTitle(item, this.data.songsById) || t('(ohne Titel)');
     };
 
-    /** A sermon's title without the admin's label: topic from the Ablauf, else video title, else service name. */
-    private autoSermonTitle(item: CtAgendaItemLike): string {
-        const fallback = this.videoTitle?.trim() || this.data.event.name || '';
-        return sermonTitle(item, fallback, this.data.settings.sermonServiceNames) || t('(ohne Titel)');
-    }
-
-    /** Fetches the video's YouTube title once (needs the API key in Verwaltung); used as sermon title fallback. */
+    /** Fetches the video's YouTube title once (needs the API key in Verwaltung); offered as sermon title. */
     private async loadVideoTitle(): Promise<void> {
         const videoId = this.videoId;
         if (!videoId || this.videoTitle) return;
@@ -1490,14 +1487,34 @@ class Editor {
         this.dirtyMark.classList.toggle('is-dirty', this.dirty);
     }
 
+    /**
+     * A selected sermon without its own title gets the YouTube video's title as a starting
+     * point to shorten (once per sermon and visit, so a cleared field stays cleared). An empty
+     * field means the Ablaufpunkt's title.
+     */
+    private prefillSermonTitle(): void {
+        const key = this.selectedKey;
+        const item = this.item(key);
+        const videoTitle = this.videoTitle?.trim();
+        if (!item || !videoTitle || key === null || this.isManual(key) || this.kindOf(key) !== 'sermon') return;
+        if (this.prefilledTitles.has(item.id) || this.overrides.get(item.id)?.title) return;
+        this.prefilledTitles.add(item.id);
+        // Not via updateOverride: the form still shows the previously selected segment here.
+        this.overrides.set(item.id, { ...this.overrides.get(item.id), title: videoTitle });
+        this.markDirty();
+        this.renderItems();
+        this.setStatus(t('Titel aus dem YouTube-Video vorbelegt. Bitte kürzen; leer = Titel aus dem Ablauf.'));
+    }
+
     private renderMarks(): void {
+        this.prefillSermonTitle();
         const key = this.selectedKey;
         const item = this.item(key);
         const manual = key !== null ? this.manual.get(key) : undefined;
         const draft = this.draft();
         const sermon = !manual && key !== null && item !== undefined && this.kindOf(key) === 'sermon';
         this.titleField.hidden = !manual && !sermon;
-        this.titleInput.placeholder = sermon && item ? this.autoSermonTitle(item) : '';
+        this.titleInput.placeholder = sermon && item ? sermonTitle(item, this.data.settings.sermonServiceNames) : '';
         this.songBlock.hidden = !manual;
         this.splitButton.hidden = !item;
         this.deleteManualButton.hidden = !manual;

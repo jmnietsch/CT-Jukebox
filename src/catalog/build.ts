@@ -173,14 +173,13 @@ export function isSermonItem(item: CtAgendaItemLike, sermonNames: readonly strin
 }
 
 /**
- * The sermon's automatic title for listeners: the topic after "Predigt:" if the Ablaufpunkt
- * has one, else the fallback (the video's title, else the service's title), since the
- * Ablaufpunkt is usually just called "Predigt". The admin can set a title per sermon.
+ * The sermon's automatic title, from the Ablaufpunkt: the topic after "Predigt:" if there is
+ * one, else the point's own title (often just "Predigt"). The admin can set a title per sermon
+ * in the editor, which suggests the YouTube video's title for that.
  */
-export function sermonTitle(item: CtAgendaItemLike, fallback: string, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): string {
+export function sermonTitle(item: CtAgendaItemLike, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): string {
     const rest = afterSermonWord(item.title, sermonNames);
-    const own = rest === null ? item.title.trim() : rest;
-    return (own || fallback.trim() || item.title.trim()).normalize('NFC');
+    return (rest || item.title.trim()).normalize('NFC');
 }
 
 /** The kind the Ablaufplan suggests, before the admin's choice; null = not a segment. */
@@ -242,10 +241,6 @@ export interface SegmentData {
     team?: CatalogPerson[];
     /** Who preached; sermons always carry it as their team (not the music team). */
     preachers?: CatalogPerson[];
-    /** The service's title, for sermons whose Ablaufpunkt is just "Predigt". */
-    serviceName?: string;
-    /** The recording's YouTube title; before the service's title for such sermons. */
-    videoTitle?: string;
     sermonNames?: readonly string[];
 }
 
@@ -286,10 +281,7 @@ export function catalogSegments(
         const override = overrides[String(item.id)];
         const kind = effectiveSegmentKind(item, override, sermonNames);
         if (!kind || override?.hidden) continue;
-        const automatic =
-            kind === 'sermon'
-                ? sermonTitle(item, data.videoTitle?.trim() || data.serviceName || '', sermonNames)
-                : itemTitle(item, songsById);
+        const automatic = kind === 'sermon' ? sermonTitle(item, sermonNames) : itemTitle(item, songsById);
         const title = override?.title?.trim().normalize('NFC') || automatic;
         if (!title) continue;
         const linked = isLinkedSong(item);
@@ -394,8 +386,6 @@ export function buildCatalogService(input: BuildInput): CatalogService {
             eventId: event.id,
             team,
             preachers: sermonTeam(event, input.agenda, settings),
-            serviceName: event.name ?? '',
-            videoTitle: input.recording?.videoTitle,
             sermonNames: settings.sermonServiceNames ?? DEFAULT_SERMON_SERVICES,
         }),
         publishedAt: (input.now ?? new Date()).toISOString(),
