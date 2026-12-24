@@ -1090,6 +1090,7 @@ class Editor {
         this.player?.setGain(draft.gainDb);
         this.markDirty();
         this.renderMarks();
+        this.renderControls();
     }
 
     private clearTiming(): void {

@@ -1340,11 +1340,10 @@ describe('editor page: correcting a service that is already marked', () => {
     });
 
     /**
-     * Known bug: moving the slider doesn't refresh the "0 dB" button, so it stays disabled until something else redraws the controls (e.g. selecting another segment).
      * Claim: "0 dB" can be clicked as soon as the slider is off 0.
      * Checks: the button's disabled state right after moving the slider to -6.
      */
-    it.fails('"0 dB" is available right after moving the slider', async () => {
+    it('"0 dB" is available right after moving the slider', async () => {
         const { app } = await mount();
         selectRow(app, 'FJ5, 126');
 
