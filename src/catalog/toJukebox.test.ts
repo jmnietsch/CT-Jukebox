@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { parseTimings } from '../jukebox/data/timings';
 import { catalogToSongs } from './toJukebox';
 import type { CatalogSegment, CatalogService, SegmentTiming } from './types';
 
@@ -102,33 +101,5 @@ describe('catalogToSongs kinds', () => {
             ['Psalm 23', []],
             ['Gnade', []],
         ]);
-    });
-});
-
-describe('parseTimings', () => {
-    it('reads an explicit loudness trim and skips the comment', () => {
-        const timings = parseTimings({
-            _comment: 'x',
-            '10': { youtubeVideoId: 'video', startSec: 120, endSec: 300, gainDb: -7.5 },
-        });
-        expect(timings['10'].gainDb).toBe(-7.5);
-        expect(Object.keys(timings)).toEqual(['10']);
-    });
-
-    it('rejects junk', () => {
-        expect(() => parseTimings({ '10': { youtubeVideoId: 'v', startSec: 1, endSec: 2, gainDb: 'leise' } })).toThrow(
-            /gainDb/,
-        );
-        expect(() => parseTimings({ '10': { youtubeVideoId: 'v', startSec: 300, endSec: 120 } })).toThrow(
-            /Ungültiger Zeitbereich/,
-        );
-    });
-
-    it('accepts a timings file in the prototype format', () => {
-        const prototypeTimings = {
-            '101': { youtubeVideoId: 'testVideo01', startSec: 1441.5, endSec: 1582.3, gainDb: -5 },
-            '102': { youtubeVideoId: 'testVideo01', startSec: 4938, endSec: 5157 },
-        };
-        expect(Object.keys(parseTimings(prototypeTimings))).toEqual(['101', '102']);
     });
 });

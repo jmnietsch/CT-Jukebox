@@ -13,7 +13,7 @@ import { t } from '../i18n/i18n';
 
 /**
  * Reads the ChurchTools data the catalog is built from, with the session of whoever runs it
- * (the jukebox admin, D1). The subset of churchtoolsClient we use, so tests can pass a fake.
+ * (the jukebox admin). The subset of churchtoolsClient we use, so tests can pass a fake.
  */
 export interface CtApi {
     get<T>(uri: string, params?: Record<string, unknown>): Promise<T>;
@@ -21,7 +21,7 @@ export interface CtApi {
 }
 
 export interface SourceOptions {
-    /** First day, inclusive (D2: 2026-01-01). */
+    /** First day, inclusive. */
     from: string;
     /** Last day, inclusive. ChurchTools' `to` is exclusive, so one day is added. */
     until: string;
@@ -278,7 +278,7 @@ export async function buildCatalog(
     return assembleCatalog(api, await readSource(api, options), recordingFor);
 }
 
-/** Ids of the calendars with these names (D2: "Gottesdienst"). */
+/** Ids of the calendars with these names. */
 export async function findCalendarIds(api: CtApi, names: string[]): Promise<string[]> {
     const calendars = await api.get<Array<{ id: number; name: string }>>('/calendars');
     const wanted = new Set(names.map((name) => name.trim().toLocaleLowerCase('de')));

@@ -87,7 +87,7 @@ interface Whoami {
 type KindChoice = SegmentKind | 'none' | 'auto';
 
 /**
- * Timing editor (Phase 2, D6): for one service, the admin sets the recording, plays it and
+ * Timing editor: for one service, the admin sets the recording, plays it and
  * marks start and end of each segment, sets kind and tags, and saves. Saving writes the
  * service's recording entry and republishes its catalog value, so listeners see it at once.
  */

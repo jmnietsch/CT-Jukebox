@@ -41,9 +41,7 @@ function firstMarked(songs: Song[]): Song | null {
 }
 
 /**
- * The listener page, ported from Youtube_Jukebox src/main.ts. Data now comes from the
- * published catalog (see catalog/toJukebox.ts) instead of songs.json/timings.json, and the
- * video description card is left out (no description data in ChurchTools yet).
+ * The listener page. Its songs come from the published catalog (see catalog/toJukebox.ts).
  */
 export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   const offered = options.modes?.length ? options.modes : [jukeboxMode("songs")];

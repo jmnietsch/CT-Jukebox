@@ -13,11 +13,11 @@ export function offerOf(stored: { focus?: unknown; modes?: unknown } | null | un
 /** Jukebox settings (KV category "settings", one value). */
 export interface JukeboxSettings {
     version: 1;
-    /** Calendars whose events are services (D2). */
+    /** Calendars whose events are services. */
     calendarNames: string[];
-    /** First service date in the catalog (D2: 2026-01-01). */
+    /** First service date in the catalog. */
     fromDate: string;
-    /** Church YouTube channel (@handle, UC… id or URL) for recording suggestions (Phase 3). */
+    /** Church YouTube channel (@handle, UC… id or URL) for recording suggestions. */
     youtubeChannel?: string;
     /**
      * YouTube Data API key, restricted to the ChurchTools domains. Settings are readable by

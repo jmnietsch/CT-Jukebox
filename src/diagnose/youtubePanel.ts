@@ -1,9 +1,9 @@
-import { embedVerdict, type EmbedVerdict, type ViolationRecord } from '../spike/csp';
-import { badge, h, logList, replace, section, table, type Status } from '../spike/dom';
-import { onViolation, violations } from '../spike/earlyCsp';
-import { report } from '../spike/report';
-import { loadYouTubeApi, type YTPlayer } from '../spike/youtubeApi';
-import { embedUrl, errorName, isPlaybackProof, stateName, TEST_SEGMENT } from '../spike/youtubeStates';
+import { embedVerdict, type EmbedVerdict, type ViolationRecord } from './csp';
+import { badge, h, logList, replace, section, table, type Status } from './dom';
+import { onViolation, violations } from './earlyCsp';
+import { report } from './report';
+import { loadYouTubeApi, type YTPlayer } from './youtubeApi';
+import { embedUrl, errorName, isPlaybackProof, stateName, TEST_SEGMENT } from './youtubeStates';
 
 const VERDICT_TEXT: Record<EmbedVerdict, [Status, string]> = {
     ok: ['ok', 'YouTube-Einbettung funktioniert (Player hat Medien abgespielt).'],
@@ -18,7 +18,7 @@ export function youtubePanel(): HTMLElement {
     const { root, body } = section(
         'youtube',
         '1. YouTube-Einbettung',
-        `Testsegment: ${TEST_SEGMENT.label}, Video ${TEST_SEGMENT.videoId}. ` +
+        `Testvideo ${TEST_SEGMENT.videoId}. ` +
             'A nutzt die IFrame-API, B und C sind reine iframes ohne Skript. ' +
             'Geht A nicht, aber B, ist script-src das Problem. Gehen alle nicht, frame-src.',
     );

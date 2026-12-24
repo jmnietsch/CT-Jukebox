@@ -273,42 +273,6 @@ iframe.player-frame {
   font-size: 0.72rem;
 }
 
-/* Video description */
-.description-card {
-  margin-top: 14px;
-  padding: 0 20px;
-}
-
-.description-card[hidden] {
-  display: none;
-}
-
-.description-card summary {
-  padding: 14px 0;
-  color: var(--text-strong);
-  cursor: pointer;
-  font-family: var(--font-heading);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.description-body {
-  padding-bottom: 8px;
-  color: var(--text);
-  font-size: 0.9rem;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.description-body p {
-  margin: 0 0 12px;
-  white-space: pre-line;
-}
-
-.description-body a {
-  color: var(--accent);
-}
-
 /* Sidebar */
 .sidebar {
   position: sticky;

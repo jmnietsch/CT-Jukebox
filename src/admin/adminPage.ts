@@ -82,8 +82,8 @@ function today(timeZone: string): string {
 }
 
 /**
- * Admin view (D1): reads services, Ablaufpläne and the Dienst "Musik" with the admin's own
- * session, lets them enter the recording per service (D5), and publishes the catalog that
+ * Admin view: reads services, Ablaufpläne and the Dienst "Musik" with the admin's own
+ * session, lets them enter the recording per service, and publishes the catalog that
  * listeners read.
  */
 export function mountAdmin(app: HTMLElement, options: AdminOptions): void {

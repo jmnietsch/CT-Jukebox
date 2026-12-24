@@ -1,7 +1,7 @@
 import { churchtoolsClient } from '@churchtools/churchtools-client';
-import { badge, h, replace, section, table } from '../spike/dom';
-import { runKvFlow, type KvClient, type KvResult } from '../spike/kvFlow';
-import { report } from '../spike/report';
+import { badge, h, replace, section, table } from './dom';
+import { runKvFlow, type KvClient, type KvResult } from './kvFlow';
+import { report } from './report';
 
 const client: KvClient = {
     get: (uri) => churchtoolsClient.get(uri),
@@ -14,7 +14,7 @@ export function kvPanel(extensionKey: string, userLabel: string): HTMLElement {
         'kv',
         '4. Key-Value-Store',
         `Modul „${extensionKey}“ → Kategorie „spike“ → Zählerwert. ` +
-            'Die /custommodules-Endpunkte stehen nicht im OpenAPI-Spec unserer Instanz (Stand 25.11.2026) und sind daher ungeprüft.',
+            'Prüft, ob dieser Benutzer die Daten der Erweiterung lesen und schreiben darf.',
     );
     const out = h('div');
     const readBtn = h('button', { type: 'button' }, 'Nur lesen');

@@ -6,8 +6,7 @@ import type { CatalogService, SegmentKind } from './types';
 const BAND_KINDS: ReadonlySet<SegmentKind> = new Set(['song', 'instrumental', 'presentation']);
 
 /**
- * Turns the published catalog into the prototype's flat Song list, which the ported jukebox
- * UI works on. Replaces the prototype's mergeSongs(songs.json, timings.json): timings are
+ * Turns the published catalog into the flat Song list the jukebox UI works on. Timings are
  * already merged into the catalog on publish. Newest service first, segments in agenda order.
  * `kinds` are those of the enabled modes (modes.ts).
  */

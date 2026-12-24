@@ -3,7 +3,7 @@
  * data with their own session and writes one value per service into the extension's
  * key-value store. Listeners only ever read this, never events/agendas/persons.
  *
- * Keep it small and free of anything listeners shouldn't see: first names only (D4).
+ * Keep it small and free of anything listeners shouldn't see: first names only.
  *
  * Version 2: a service has typed *segments* (song, sermon, …), each with its own place in
  * the service's recording. The music jukebox shows the `song` segments; a sermon view later
@@ -103,7 +103,7 @@ export interface CatalogService {
     /** ISO start time as ChurchTools returns it. */
     startDate: string;
     name: string;
-    /** Recording of the whole service, entered by the admin (D5). */
+    /** Recording of the whole service, entered by the admin. */
     youtubeVideoId: string | null;
     team: CatalogPerson[];
     segments: CatalogSegment[];
@@ -144,7 +144,7 @@ export function manualSegmentId(eventId: number, key: string): number {
  * What the admin owns per service (KV category "recordings"): the recording and the
  * timings of its segments, keyed by agenda item id (or "m1" for hand-added segments).
  * Merged into the catalog on publish.
- * `segments` and `updatedBy` came with the editor (Phase 2) and are optional, so older
+ * `segments` and `updatedBy` came with the editor and are optional, so older
  * entries stay valid.
  */
 export interface RecordingEntry {

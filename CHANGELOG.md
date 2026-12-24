@@ -21,6 +21,7 @@
 - Plain text items in the Ablauf count as songs only when they start with „Lied“. An unlinked
   item that has just a songbook title needs the kind „Lied“ set in the editor; until then it is
   left out on the next publish, and its time marks stay stored.
+- Diagnostics page (`?view=diagnose`): the list of manual questions about menus and rights is gone.
 
 ## 1.0.0
 

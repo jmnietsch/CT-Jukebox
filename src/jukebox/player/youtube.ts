@@ -56,7 +56,7 @@ export interface YouTubeNamespace {
 }
 
 /**
- * The spike (src/spike/youtubeApi.ts) declares its own, smaller `window.YT` type. To avoid
+ * The diagnostics page (src/diagnose/youtubeApi.ts) declares its own, smaller `window.YT` type. To avoid
  * conflicting global declarations, this module reads the globals through a typed view.
  */
 interface YouTubeGlobals {

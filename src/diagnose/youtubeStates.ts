@@ -35,7 +35,6 @@ export const TEST_SEGMENT = {
     videoId: 'testVideo01',
     startSeconds: 1441,
     endSeconds: 1582,
-    label: 'Awesome God, Gottesdienst 26.01.2025 (24:01–26:22)',
 } as const;
 
 export function embedUrl(host: 'www.youtube.com' | 'www.youtube-nocookie.com', origin: string): string {

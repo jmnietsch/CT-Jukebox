@@ -79,10 +79,10 @@ export default ({ mode, command }: { mode: string; command: 'serve' | 'build' })
                               proxy.on('proxyReq', (proxyReq, req) => {
                                   if (proxyReq.getHeader('origin')) proxyReq.setHeader('origin', target!);
                                   proxyReq.removeHeader('referer');
-                                  // The spike's "anonymous" probe must not be logged in.
-                                  if (req.headers['x-spike-anonymous']) {
+                                  // The diagnostics page's "anonymous" probe must not be logged in.
+                                  if (req.headers['x-diagnose-anonymous']) {
                                       proxyReq.removeHeader('cookie');
-                                      proxyReq.removeHeader('x-spike-anonymous');
+                                      proxyReq.removeHeader('x-diagnose-anonymous');
                                       return;
                                   }
                                   if (token) proxyReq.setHeader('authorization', `Login ${token}`);

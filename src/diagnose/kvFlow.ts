@@ -2,11 +2,10 @@
  * The KV-store test: find module -> get/create category "spike" -> read counter -> write counter+1.
  * Every step is recorded so the page can show exactly where permissions stop a user.
  *
- * Endpoints are taken from the boilerplate README (churchtools/extension-boilerplate aaddfe6).
- * They are NOT in the boilerplate's generated OpenAPI types (src/utils/ct-types.d.ts), so they
- * are UNVERIFIED against our instance's spec until checked.
+ * Endpoints are those of the README of churchtools/extension-boilerplate; ChurchTools' OpenAPI
+ * spec doesn't list them.
  */
-import { defaultCounter, incrementCounter, parseCounter, type SpikeCounter } from './counter';
+import { defaultCounter, incrementCounter, parseCounter, type TestCounter } from './counter';
 import { describeError, type ErrorInfo } from './errors';
 
 export interface KvClient {
@@ -27,8 +26,8 @@ export interface KvResult {
     steps: KvStep[];
     moduleId: number | null;
     categoryId: number | null;
-    before: SpikeCounter | null;
-    after: SpikeCounter | null;
+    before: TestCounter | null;
+    after: TestCounter | null;
     canRead: boolean;
     canWrite: boolean;
 }
@@ -48,7 +47,7 @@ interface ValueLike {
     value: string | null;
 }
 
-export const SPIKE_CATEGORY = 'spike';
+export const TEST_CATEGORY = 'spike';
 
 export async function runKvFlow(
     client: KvClient,
@@ -120,7 +119,7 @@ export async function runKvFlow(
         (c) => `${c.length} Kategorien: ${c.map((x) => x.shorty).join(', ') || '(keine)'}`,
     );
     if (!categories) return result; // can't tell whether "spike" exists, so don't create a duplicate
-    let category = categories.find((c) => c.shorty === SPIKE_CATEGORY);
+    let category = categories.find((c) => c.shorty === TEST_CATEGORY);
     if (!category && options.write) {
         category = await step(
             'Kategorie anlegen',
@@ -128,9 +127,9 @@ export async function runKvFlow(
             () =>
                 client.post<CategoryLike>(base, {
                     customModuleId: module.id,
-                    name: 'Spike',
-                    shorty: SPIKE_CATEGORY,
-                    description: 'Phase-0-Test (kann gelöscht werden)',
+                    name: 'Diagnose',
+                    shorty: TEST_CATEGORY,
+                    description: 'Speichertest der Diagnoseseite (kann gelöscht werden)',
                     data: '{}',
                 }),
             (c) => `id=${c.id}`,

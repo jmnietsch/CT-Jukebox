@@ -16,10 +16,10 @@ import { chooseLanguage, joinList, setLanguage, t } from './i18n/i18n';
  * server-side, see vite.config.ts), so no credentials reach the bundle.
  *
  * Views, chosen by the query string so the jukebox keeps the hash for its own state:
- * - (default) the jukebox for listeners, reading only the published catalog (D1);
+ * - (default) the jukebox for listeners, reading only the published catalog;
  * - ?view=admin the admin view that builds and publishes the catalog, with backup export/import;
- * - ?view=editor&event=<id> the timing editor for one service (Phase 2);
- * - ?view=diagnose the Phase-0 diagnostics page.
+ * - ?view=editor&event=<id> the timing editor for one service;
+ * - ?view=diagnose the diagnostics page.
  */
 
 if (import.meta.env.DEV) {
@@ -138,8 +138,8 @@ async function startJukebox(): Promise<void> {
 async function start(): Promise<void> {
     const view = new URLSearchParams(window.location.search).get('view');
     if (view === 'diagnose') {
-        const { mountSpike } = await import('./spike/page');
-        await mountSpike(app, KEY, apiBase);
+        const { mountDiagnose } = await import('./diagnose/page');
+        await mountDiagnose(app, KEY, apiBase);
         return;
     }
 

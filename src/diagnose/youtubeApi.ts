@@ -1,7 +1,7 @@
 /**
  * Loads the YouTube IFrame API.
- * Adapted from Youtube_Jukebox/src/player/youtube.ts (loadYouTubeApi): added a timeout so a
- * silently blocked script is reported instead of hanging, and minimal typings for the spike.
+ * Has a timeout, so a silently blocked script is reported instead of hanging, and only the
+ * typings the diagnostics page needs.
  */
 
 export interface YTPlayer {

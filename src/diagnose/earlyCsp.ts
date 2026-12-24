@@ -1,5 +1,5 @@
 /**
- * Side-effect module: imported FIRST in main.ts so CSP violations are captured as early as
+ * Side-effect module: imported first in page.ts so CSP violations are captured as early as
  * a module script can run. Anything blocked before this runs (e.g. the bundle itself) only
  * shows in the DevTools console.
  */

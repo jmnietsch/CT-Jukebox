@@ -15,9 +15,9 @@ import {
 } from './types';
 
 /*
- * Minimal structural views of the ChurchTools responses we read (full types in
- * src/utils/ct-types.d.ts). Kept loose on purpose: the generated AgendaItemSong type even
- * says `type: 'header'`, and fields differ slightly between ChurchTools versions.
+ * Minimal structural views of the ChurchTools responses we read. Kept loose on purpose:
+ * ChurchTools' OpenAPI spec even says `type: 'header'` for a song item, and fields differ
+ * slightly between ChurchTools versions.
  */
 export interface CtPersonLike {
     domainIdentifier: string;
@@ -64,7 +64,7 @@ export interface CtSongLike {
 }
 
 export interface CatalogSettings {
-    /** Dienst names that count as "who played" (D3: only "Musik"). Set in the Einstellungen. */
+    /** Dienst names that count as "who played" (default "Musik"). Set in the Einstellungen. */
     musicServiceNames: string[];
     /** Service ids of those Dienste, for the eventServices fallback. */
     musicServiceIds: number[];
@@ -127,7 +127,7 @@ function toPerson(person: CtPersonLike | null | undefined): CatalogPerson | null
 
 /**
  * Who played: accepted persons of the music Dienst, taken from the song items'
- * `responsible` ("[Musik]"), else from the event's eventServices. First names only (D4).
+ * `responsible` ("[Musik]"), else from the event's eventServices. First names only.
  */
 export function musicTeam(event: CtEventLike, agenda: CtAgendaLike, settings: CatalogSettings): CatalogPerson[] {
     return servicePeople(event, agenda, settings.musicServiceNames, settings.musicServiceIds);

@@ -1,7 +1,7 @@
-import { parseCsp, predictAllowed } from '../spike/csp';
-import { badge, h, section, table } from '../spike/dom';
-import { permissionsPolicyFor, summarizeHeaders } from '../spike/headers';
-import { report } from '../spike/report';
+import { parseCsp, predictAllowed } from './csp';
+import { badge, h, section, table } from './dom';
+import { permissionsPolicyFor, summarizeHeaders } from './headers';
+import { report } from './report';
 
 const PROBES: [string, string][] = [
     ['script-src', 'https://www.youtube.com/iframe_api'],

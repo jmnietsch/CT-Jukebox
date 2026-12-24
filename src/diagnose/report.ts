@@ -28,7 +28,7 @@ function kvLines(rec: Record<string, string>): string[] {
 
 export function reportMarkdown(r: Report): string {
     const out: string[] = [];
-    out.push('## Spike-Bericht', '', ...kvLines(r.meta), '');
+    out.push('## Diagnose-Bericht', '', ...kvLines(r.meta), '');
     out.push('### YouTube', '', `Verdict: **${r.youtube.verdict}**`, '', '```', ...r.youtube.log, '```', '');
     out.push('### CSP-Verstöße', '');
     if (r.violations.length === 0) out.push('(keine)');

@@ -1,7 +1,7 @@
 import { churchtoolsClient } from '@churchtools/churchtools-client';
-import { badge, h, section, table } from '../spike/dom';
-import { describeError } from '../spike/errors';
-import { report } from '../spike/report';
+import { badge, h, section, table } from './dom';
+import { describeError } from './errors';
+import { report } from './report';
 
 interface PersonLike {
     id: number;
@@ -15,7 +15,7 @@ export interface SessionInfo {
 }
 
 /**
- * /whoami is in our instance's OpenAPI spec (checked 2026-11-25). Without login it answers
+ * GET /whoami: without login it answers
  * 200 with id -1 "Anonymous"; with ?only_allow_authenticated=true it answers 401.
  */
 export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; session: SessionInfo }> {
@@ -47,7 +47,7 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         try {
             const res = await fetch(`${apiBase}/api/whoami${query}`, {
                 credentials: 'omit',
-                headers: { Accept: 'application/json', 'X-Spike-Anonymous': '1' },
+                headers: { Accept: 'application/json', 'X-Diagnose-Anonymous': '1' },
             });
             let detail = `HTTP ${res.status}`;
             try {
