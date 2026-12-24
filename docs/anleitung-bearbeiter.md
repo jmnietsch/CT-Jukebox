@@ -11,7 +11,7 @@ braucht sie pro Gottesdienst zwei Dinge:
 1. **die Aufnahme** (YouTube-Link), und
 2. **Zeitmarken**: wo jedes Lied in der Aufnahme beginnt und endet.
 
-Titel, Liederbuch und Band kommen aus ChurchTools (Ablaufplan, Liederdatenbank, Dienst
+Titel und Band kommen aus ChurchTools (Ablaufplan, Liederdatenbank, Dienst
 „Musik“). Hörer sehen nur, was veröffentlicht ist, und von den Mitwirkenden nur Vornamen.
 
 ## Der wöchentliche Ablauf
@@ -65,8 +65,8 @@ das sind Vorschläge, die geprüft werden.
   Ablaufpunkt auszulassen. Meist erkennt die Jukebox die Art selbst.
 - **Titel:** nur nötig, wenn der Ablaufpunkt keinen brauchbaren Namen hat (z. B. „Lobpreis“
   statt eines Liedtitels, oder bei Predigten). Leer = Titel aus dem Ablauf (steht grau im Feld).
-- **Lied verknüpfen:** ein Lied aus der Liederdatenbank suchen und wählen; dann kommen Name,
-  Liederbuch und CCLI von dort. Geht für jeden Abschnitt, auch für Ablaufpunkte, und ersetzt
+- **Lied verknüpfen:** ein Lied aus der Liederdatenbank suchen und wählen; dann kommen Name
+  und CCLI von dort. Geht für jeden Abschnitt, auch für Ablaufpunkte, und ersetzt
   die Verknüpfung aus dem Ablauf. „Verknüpfung lösen“ nimmt sie zurück.
 - **Tags** (Komma-getrennt), z. B. „ostern, taufe“, für spätere Filter.
 - **Mitwirkende:** Häkchen weg bei allen aus dem Dienst „Musik“, die bei diesem Lied nicht

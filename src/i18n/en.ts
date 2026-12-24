@@ -184,7 +184,7 @@ export const EN: Readonly<Record<string, string>> = {
     "Lied": "Song",
     "Lied aus der Datenbank suchen": "Search a song in the database",
     "Lied oder Team suchen": "Search song or team",
-    "Lied verknüpfen (Liederbuch, CCLI)": "Link a song (songbook, CCLI)",
+    "Lied verknüpfen (Name, CCLI)": "Link a song (name, CCLI)",
     "Lied {id}": "Song {id}",
     "Lieder": "Songs",
     "Lieder in diesem Gottesdienst": "Songs in this service",

@@ -18,8 +18,6 @@ const song = (
     songId: null,
     arrangementId: null,
     ccli: null,
-    book: null,
-    number: null,
     fromTextItem: false,
     tags: [],
 });

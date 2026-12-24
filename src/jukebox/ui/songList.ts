@@ -79,7 +79,6 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
 
     const isCurrent = song.agendaItemId === state.currentId;
     const playable = isPlayable(song);
-    const name = displayName(song.title);
     const row = document.createElement("li");
     row.className = ["song-row", isCurrent ? "is-current" : "", playable ? "" : "is-unavailable"]
       .filter(Boolean)
@@ -96,15 +95,14 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
 
     const text = document.createElement("span");
     text.className = "song-text";
-    text.append(textElement("span", name.title, "song-title"));
+    text.append(textElement("span", displayName(song.title), "song-title"));
 
     // Grouped rows only repeat the team when it differs from the service's team.
     const team = teamText(song.team);
     const meta = grouped
       ? team !== groupTeam ? team : null
       : [formatDate(song.date), team].filter(Boolean).join(" · ");
-    const sub = [name.reference, meta].filter(Boolean).join(" · ");
-    if (sub) text.append(textElement("span", sub, "song-meta"));
+    if (meta) text.append(textElement("span", meta, "song-meta"));
     main.append(text);
     if (playable) {
       main.append(textElement("span", formatDuration(song.endSec - song.startSec), "song-duration"));

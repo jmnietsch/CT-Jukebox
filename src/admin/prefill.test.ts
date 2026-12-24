@@ -19,7 +19,7 @@ describe('parseChapters', () => {
 });
 
 describe('titleScore', () => {
-    it('ignores the songbook prefix and umlaut spelling', () => {
+    it('ignores a numbered prefix and umlaut spelling', () => {
         expect(titleScore('FJ1, 31 - Groß ist unser Gott', 'Gross ist unser Gott (FJ1, 31)')).toBe(1);
         expect(titleScore('FJ5, 84 - Das ist mein König', 'Predigt')).toBe(0);
     });

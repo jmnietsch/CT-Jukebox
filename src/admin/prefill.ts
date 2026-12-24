@@ -41,7 +41,7 @@ function words(text: string): Set<string> {
     return new Set(plain.split(/[^a-z0-9]+/).filter((word) => word.length > 1));
 }
 
-/** Song names are "FJ5, 126 - Ich folge dir": compare only the part after " - ". */
+/** Titles with a numbered prefix ("Buch 12 - Titel", any book): compare only the part after " - ". */
 function titlePart(title: string): string {
     const index = title.indexOf(' - ');
     return /^[^-]{0,20}\d/.test(title) && index >= 0 ? title.slice(index + 3) : title;

@@ -164,18 +164,17 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
       return;
     }
 
-    const name = displayName(currentSong.title);
+    const title = displayName(currentSong.title);
     const team = teamText(currentSong.team);
     currentTitle.removeAttribute("data-app-name");
-    currentTitle.textContent = name.title;
+    currentTitle.textContent = title;
     currentMeta.replaceChildren();
-    if (name.reference) currentMeta.append(textElement("span", name.reference, "current-ref"));
     currentMeta.append(
       [t("Gottesdienst {date}", { date: formatDate(currentSong.date) }), team ? `${words.teamPrefix}: ${team}` : null].filter(Boolean).join(" · "),
     );
-    setPageTitle(name.title);
+    setPageTitle(title);
     const next = nextSong(currentSong.agendaItemId, filteredSongs(), shuffle);
-    const nextTitle = next ? displayName(next.title).title : "–";
+    const nextTitle = next ? displayName(next.title) : "–";
     transport.setUpNext(t(autoplay ? "Danach automatisch: {title}" : "Als Nächstes: {title}", { title: nextTitle }));
     renderTimeline();
   }
@@ -187,7 +186,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   function renderSongs(): void {
     const visible = filteredSongs();
     $("#result-count").textContent = String(visible.length);
-    $("#list-heading").textContent = state.title ? t("Alle Versionen: {title}", { title: displayName(state.title).title }) : t("Alle {many}", { many: words.many });
+    $("#list-heading").textContent = state.title ? t("Alle Versionen: {title}", { title: displayName(state.title) }) : t("Alle {many}", { many: words.many });
     renderSongList(
       songListElement,
       {

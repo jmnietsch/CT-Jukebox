@@ -64,7 +64,8 @@ def test_loudness_and_gain():
 def test_kind_of_agenda_items():
     assert kind_of({"type": "song", "song": {"songId": 4}}) == "song"
     assert kind_of({"type": "text", "title": "Predigt: Psalm 23"}) == "sermon"
-    assert kind_of({"type": "normal", "title": "FJ5, 126 - Ich folge dir"}) == "song"
+    assert kind_of({"type": "normal", "title": "Lied: Ich folge dir"}) == "song"
+    assert kind_of({"type": "normal", "title": "FJ5, 126 - Ich folge dir"}) is None
     assert kind_of({"type": "header", "title": "Lobpreis"}) is None
     assert kind_of({"type": "text", "title": "Begrüßung"}) is None
 

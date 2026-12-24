@@ -32,15 +32,6 @@
   font-size: 0.9rem;
 }
 
-.current-ref {
-  margin-right: 10px;
-  padding: 2px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .player-frame {
   width: 100%;
   min-height: 270px;

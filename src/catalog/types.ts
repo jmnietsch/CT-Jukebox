@@ -47,7 +47,7 @@ export interface SegmentOverride {
     title?: string;
     /**
      * Song from the song database linked by the admin, for items the Ablauf doesn't link (e.g. a
-     * block called "Lobpreis"); wins over the Ablauf's link. Supplies name, songbook and CCLI.
+     * block called "Lobpreis"); wins over the Ablauf's link. Supplies name and CCLI.
      */
     songId?: number;
 }
@@ -85,9 +85,6 @@ export interface CatalogSegment {
     songId: number | null;
     arrangementId: number | null;
     ccli: string | null;
-    /** Songbook and number parsed from the song name convention, e.g. "FJ5" / "126". */
-    book: string | null;
-    number: string | null;
     /** True for older agendas, where the song is only a text item without a link. */
     fromTextItem: boolean;
     /** Free labels across kinds, e.g. "ostern"; set by the admin in the editor. */
@@ -120,7 +117,7 @@ export interface CatalogService {
 export interface ManualSegment {
     title: string;
     kind: SegmentKind;
-    /** Song from the song database, for name, songbook and CCLI. */
+    /** Song from the song database, for name and CCLI. */
     songId?: number;
     /** Set when this is a further part of that agenda item. */
     parentAgendaItemId?: number;
