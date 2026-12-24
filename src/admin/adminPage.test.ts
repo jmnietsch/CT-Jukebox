@@ -14,7 +14,7 @@ import { agenda, event, songs } from '../catalog/fixtures/ct';
 import type { CatalogService, RecordingEntry, SegmentTiming } from '../catalog/types';
 import type { JukeboxSettings } from '../store/settings';
 import { KvStore } from '../store/kv';
-import { readRecordings, saveRecording } from '../store/jukeboxData';
+import { readListenerCatalog, readRecordings, saveRecording } from '../store/jukeboxData';
 import type { JukeboxBackup } from '../store/backup';
 import type { ChannelVideo } from '../youtube/dataApi';
 
@@ -1331,6 +1331,27 @@ describe('admin page: backup import', () => {
             [NONE, 'ccccccccccc'],
         ]);
         expect(kv.dump().settings).toEqual([{ ...fileSettings, youtubeApiKey: 'AIza-secret' }]);
+    });
+
+    /**
+     * Claim: Modes that come with an imported backup reach listeners with the next "Katalog veröffentlichen".
+     * Checks: a file with both modes and the start mode sermons, replacing settings without modes: listeners get only songs after the import, and both modes starting with sermons after publishing.
+     */
+    it('publishes the modes of an imported backup', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        const offer = async () => (await readListenerCatalog(await KvStore.open(kv.client, 'lobpreis-jukebox'))).offer;
+        chooseFile(page, backupFile([], { ...baseSettings, focus: 'sermons', modes: ['songs', 'sermons'] }));
+        await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toContain('Import würde'));
+        change(page.app.querySelector<HTMLSelectElement>('#backup-mode')!, 'replace');
+        page.button('Import ausführen').click();
+        await page.settled();
+        expect(await offer()).toEqual({ modes: ['songs'], start: 'songs' });
+
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+
+        expect(await offer()).toEqual({ modes: ['songs', 'sermons'], start: 'sermons' });
     });
 
     /**
