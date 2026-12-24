@@ -11,6 +11,7 @@ import type { CtAgendaLike } from '../catalog/build';
 import { agenda as fixtureAgenda, event as fixtureEvent, songs as fixtureSongs } from '../catalog/fixtures/ct';
 import type { CatalogService, RecordingEntry } from '../catalog/types';
 import { fakeCtApi, fakeKv, flush, httpError, type FakeCtApi, type FakeKv, type Route } from '../test-support/fakes';
+import { fetchVideo } from '../youtube/dataApi';
 import { mountEditor } from './editorPage';
 
 // ---------- YouTube stubs (youtube.com is never loaded) ----------
@@ -1218,6 +1219,335 @@ describe('editor page: keyboard shortcuts', () => {
 
         expect(event.defaultPrevented).toBe(false);
         expect(app.querySelector('.editor-mark-value')?.textContent).toBe('–');
+    });
+});
+
+describe('editor page: correcting a service that is already marked', () => {
+    const mark = (startSec: number, endSec: number) => ({ startSec, endSec, gainDb: 0 });
+
+    /**
+     * Claim: Replacing a wrong recording link keeps the existing marks and moves them to the new video, except marks of a segment that has a video of its own.
+     * Checks: the message counting 1 moved mark, and after saving the new service video, 901's unchanged times without a video of their own, and 903 still in its own video.
+     */
+    it('changing the recording moves the marks to the new video', async () => {
+        const ownVideo = 'kkkkkkkkkkk';
+        const { app, kv } = await mount({
+            recording: storedRecording({
+                timings: { '901': mark(100, 340), '903': { ...mark(20, 60), youtubeVideoId: ownVideo } },
+            }),
+        });
+
+        setField(app.querySelector<HTMLInputElement>('#editor-video')!, `https://youtu.be/${OTHER_VIDEO}`);
+        expect(app.querySelector('.editor-head .admin-muted')?.textContent).toBe(
+            '1 vorhandene Zeitmarken beziehen sich jetzt auf dieses Video.',
+        );
+        await save(app);
+
+        expect(recordings(kv)[0].youtubeVideoId).toBe(OTHER_VIDEO);
+        expect(recordings(kv)[0].timings).toEqual({
+            '901': mark(100, 340),
+            '903': { ...mark(20, 60), youtubeVideoId: ownVideo },
+        });
+    });
+
+    /**
+     * Claim: "Abschnitt entfernen" deletes only the selected hand-added segment with its marks from the store, the service is published without it, and the next one is selected.
+     * Checks: the selected row after removing m1, then the stored manual segments and timings (m1 gone; m2 and 901 kept) and the published manual keys.
+     */
+    it('removing a hand-added segment leaves the others alone', async () => {
+        const { app, kv } = await mount({
+            recording: storedRecording({
+                timings: { '901': mark(100, 340), m1: mark(2000, 2100), m2: mark(2200, 2300) },
+                manual: { m1: { title: 'Doppelt angelegt', kind: 'song' }, m2: { title: 'Zugabe', kind: 'song' } },
+            }),
+        });
+
+        selectRow(app, 'Doppelt angelegt');
+        buttonNamed(app, 'Abschnitt entfernen').click();
+        expect(selectedRowTitle(app)).toContain('Zugabe');
+        await save(app);
+
+        expect(recordings(kv)[0].manual).toEqual({ m2: { title: 'Zugabe', kind: 'song' } });
+        expect(recordings(kv)[0].timings).toEqual({ '901': mark(100, 340), m2: mark(2200, 2300) });
+        expect(catalog(kv)[0].segments.flatMap((segment) => segment.manualKey ?? [])).toEqual(['m2']);
+    });
+
+    /**
+     * Claim: Assigning an orphaned Ablaufpunkt to another one takes its tags along with its marks.
+     * Checks: item 999 (not in the Ablauf) assigned to 903: the stored timings and segments have its data under 903 and nothing under 999.
+     */
+    it('reassigning an orphan moves its tags too', async () => {
+        const { app, kv } = await mount({
+            recording: storedRecording({
+                timings: { '901': mark(100, 340), '999': mark(1600, 1800) },
+                segments: { '999': { tags: ['ostern'] } },
+            }),
+        });
+
+        setField(app.querySelector<HTMLSelectElement>('.editor-orphans select')!, '903');
+        await save(app);
+
+        expect(recordings(kv)[0].timings).toEqual({ '901': mark(100, 340), '903': mark(1600, 1800) });
+        expect(recordings(kv)[0].segments).toEqual({ '903': { tags: ['ostern'] } });
+    });
+
+    /**
+     * Claim: "Entfernen" on an orphaned Ablaufpunkt deletes its marks and tags, and only its own.
+     * Checks: of the orphans 998 and 999, removing 998 leaves one card entry (999) and, after saving, the data of 901 and 999.
+     */
+    it('removing an orphan deletes only its data', async () => {
+        const { app, kv } = await mount({
+            recording: storedRecording({
+                timings: { '901': mark(100, 340), '998': mark(1000, 1100), '999': mark(1600, 1800) },
+                segments: { '998': { tags: ['weg'] }, '999': { tags: ['ostern'] } },
+            }),
+        });
+        const entries = () => [...app.querySelectorAll<HTMLElement>('.editor-orphan-list li')];
+        expect(entries()).toHaveLength(2);
+
+        buttonNamed(
+            entries().find((li) => li.textContent!.includes('Ablaufpunkt 998'))!,
+            'Entfernen',
+        ).click();
+        expect(entries()).toHaveLength(1);
+        expect(entries()[0].textContent).toContain('Ablaufpunkt 999');
+        await save(app);
+
+        expect(recordings(kv)[0].timings).toEqual({ '901': mark(100, 340), '999': mark(1600, 1800) });
+        expect(recordings(kv)[0].segments).toEqual({ '999': { tags: ['ostern'] } });
+    });
+
+    /**
+     * Claim: The "Pegel-Ausgleich" slider changes the loudness of the marked segment, audible in the player at once and saved with its marks; "0 dB" takes a saved trim back.
+     * Checks: the player's gain and the stored gainDb of 901 after moving the slider to -6; then, with the page opened again, both after the reset button.
+     */
+    it('volume trim is heard and saved, and can be reset', async () => {
+        const { app, kv, player } = await mount();
+        selectRow(app, 'FJ5, 126');
+
+        setField(app.querySelector<HTMLInputElement>('#editor-gain')!, '-6', 'input');
+        expect(player.gain).toBe(-6);
+        await save(app);
+        expect(recordings(kv)[0].timings['901']).toEqual({ startSec: 100, endSec: 340, gainDb: -6 });
+
+        const again = await mount({ kv, recording: null });
+        selectRow(again.app, 'FJ5, 126');
+        expect(again.player.gain).toBe(-6);
+        buttonNamed(again.app, '0 dB').click();
+        expect(again.player.gain).toBe(0);
+        await save(again.app);
+        expect(recordings(kv)[0].timings['901']).toEqual(mark(100, 340));
+    });
+
+    /**
+     * Known bug: moving the slider doesn't refresh the "0 dB" button, so it stays disabled until something else redraws the controls (e.g. selecting another segment).
+     * Claim: "0 dB" can be clicked as soon as the slider is off 0.
+     * Checks: the button's disabled state right after moving the slider to -6.
+     */
+    it.fails('"0 dB" is available right after moving the slider', async () => {
+        const { app } = await mount();
+        selectRow(app, 'FJ5, 126');
+
+        setField(app.querySelector<HTMLInputElement>('#editor-gain')!, '-6', 'input');
+
+        expect(buttonNamed(app, '0 dB').disabled).toBe(false);
+    });
+
+    /**
+     * Claim: Setting the start after the old end discards that end, so a reversed mark can't be saved.
+     * Checks: the start and end texts after marking the start of 901 (100 to 340) at 500, that saving then writes nothing, and the stored marks once a new end is set.
+     */
+    it('a start after the old end clears the end', async () => {
+        const { app, kv, player } = await mount();
+        player.becomeReady();
+        selectRow(app, 'FJ5, 126');
+
+        player.time = 500;
+        buttonNamed(app, 'Setzen (S)').click();
+        expect([...app.querySelectorAll('.editor-mark-value')].map((value) => value.textContent)).toEqual([
+            '08:20,0',
+            '–',
+        ]);
+        await save(app);
+        expect(recordings(kv)[0].timings['901']).toEqual(mark(100, 340));
+
+        player.time = 700;
+        buttonNamed(app, 'Setzen (E)').click();
+        await save(app);
+        expect(recordings(kv)[0].timings['901']).toEqual(mark(500, 700));
+    });
+});
+
+describe('editor page: "Zeitmarken vorschlagen"', () => {
+    /** The fixture agenda with planned times; item 904 has none. */
+    const plans: Record<number, { start: string; duration: number }> = {
+        901: { start: '2026-11-15T09:05:00Z', duration: 240 },
+        902: { start: '2026-11-15T09:15:00Z', duration: 1200 },
+        903: { start: '2026-11-15T09:40:00Z', duration: 300 },
+    };
+    const plannedAgenda: CtAgendaLike = {
+        items: fixtureAgenda.items.map((item) => ({ ...item, ...plans[item.id] })),
+    };
+
+    /** A store where the YouTube key is entered, so the editor may read the video's details. */
+    function kvWithKey(): FakeKv {
+        const kv = fakeKv();
+        kv.seed('settings', {
+            version: 1,
+            calendarNames: ['Gottesdienst'],
+            fromDate: '2026-11-01',
+            youtubeApiKey: 'test-key',
+        });
+        return kv;
+    }
+
+    function videoDetails(details: { description?: string; actualStartTime?: string }): void {
+        vi.mocked(fetchVideo).mockResolvedValueOnce({
+            videoId: VIDEO,
+            title: 'Gottesdienst',
+            description: '',
+            publishedAt: '2026-11-15T08:55:00Z',
+            actualStartTime: null,
+            scheduledStartTime: null,
+            durationSec: 3600,
+            embeddable: true,
+            privacyStatus: 'public',
+            liveBroadcastContent: 'none',
+            ...details,
+        });
+    }
+
+    async function suggest(app: HTMLElement): Promise<string> {
+        buttonNamed(app, 'Zeitmarken vorschlagen').click();
+        await waitFor(() => !statusOf(app).textContent!.startsWith('Sucht'), 'the suggestions');
+        return statusOf(app).textContent!;
+    }
+
+    /**
+     * Claim: Chapters in the video description give the marks of the segments with that title, a mark set by hand stays as it is, and suggestions are saved only once confirmed.
+     * Checks: the status naming 3 chapter marks, the refused save with only 901 still stored, and after confirming all three the stored times: chapter start to next chapter for 902-904, and 901 as before.
+     */
+    it('takes chapters from the video description', async () => {
+        videoDetails({
+            description: [
+                '0:00 Beginn',
+                '3:00 Ich folge dir',
+                '10:00 Predigt: Hoffnung',
+                '40:00 Heilig, heilig das Lamm Gottes',
+                '45:00 Großer Gott, wir loben dich',
+                '50:00 Segen',
+            ].join('\n'),
+        });
+        const { app, kv } = await mount({
+            kv: kvWithKey(),
+            agenda: plannedAgenda,
+            recording: storedRecording({ segments: { '902': { title: 'Hoffnung' } } }),
+        });
+
+        expect(await suggest(app)).toContain('3 Vorschläge eingetragen (3 aus Kapitelmarken)');
+        await save(app);
+        expect(statusOf(app).textContent).toContain('Nicht gespeichert: 3 grobe Vorschläge');
+        expect(recordings(kv)[0].timings).toEqual({ '901': { startSec: 100, endSec: 340, gainDb: 0 } });
+        for (let i = 0; i < 3; i++) buttonNamed(app, 'Vorschlag passt').click();
+        await save(app);
+
+        expect(recordings(kv)[0].timings).toEqual({
+            '901': { startSec: 100, endSec: 340, gainDb: 0 },
+            '902': { startSec: 600, endSec: 2400, gainDb: 0 },
+            '903': { startSec: 2400, endSec: 2700, gainDb: 0 },
+            '904': { startSec: 2700, endSec: 3000, gainDb: 0 },
+        });
+    });
+
+    /**
+     * Known bug: a sermon without a title of its own is named after the video once it is selected (here on opening), so a chapter called "Predigt" is not recognised and the planned time is used instead.
+     * Claim: The chapter "Predigt" gives the marks of the sermon also when the sermon has no title of its own.
+     * Checks: the sermon's row text shows the chapter's times (10:00 to 40:00).
+     */
+    it.fails('finds the chapter "Predigt" for a sermon named after the video', async () => {
+        videoDetails({ description: '0:00 Beginn\n10:00 Predigt\n40:00 Segen' });
+        const { app } = await mount({ kv: kvWithKey(), agenda: plannedAgenda });
+
+        await suggest(app);
+
+        // By position (after a header and a song): the row's title is part of the bug.
+        const sermonRow = app.querySelectorAll('.editor-items li')[2];
+        expect(sermonRow.querySelector('.editor-item-timing')?.textContent).toBe('Vorschlag 10:00–40:00');
+    });
+
+    /**
+     * Claim: Without video details, segments are placed by their planned distance to a segment marked by hand; one without a planned time gets no suggestion.
+     * Checks: YouTube failing: the status (2 from the marked segments, 1 without suggestion, the reason), and the row texts: 902 ten minutes and 903 35 minutes after 901's mark at 100 s, 904 missing, 901 unchanged.
+     */
+    it('uses the planned times from a marked segment', async () => {
+        const { app } = await mount({ kv: kvWithKey(), agenda: plannedAgenda });
+
+        const status = await suggest(app);
+
+        expect(status).toContain(
+            '2 Vorschläge eingetragen (2 nach den geplanten Zeiten ab den markierten Abschnitten)',
+        );
+        expect(status).toContain('1 ohne Vorschlag');
+        expect(status).toContain('Videodaten nicht geladen (no network in tests).');
+        expect(timingOf(app, 'FJ5, 126')).toBe('01:40–05:40');
+        expect(timingOf(app, 'Predigt')).toBe('Vorschlag 11:40–31:40');
+        expect(timingOf(app, 'FJ4, 130')).toBe('Vorschlag 36:40–41:40');
+        expect(timingOf(app, 'Großer Gott')).toBe('fehlt');
+    });
+
+    /**
+     * Claim: With nothing marked yet, segments are placed by their planned times from the real start of the live stream.
+     * Checks: a stream started at 09:03: the status (3 from the live start) and the row texts for 901 (planned 09:05), 902 (09:15) and 903 (09:40).
+     */
+    it('uses the start of the live stream when nothing is marked', async () => {
+        videoDetails({ actualStartTime: '2026-11-15T09:03:00Z' });
+        const { app } = await mount({
+            kv: kvWithKey(),
+            agenda: plannedAgenda,
+            recording: storedRecording({ timings: {} }),
+        });
+
+        expect(await suggest(app)).toContain(
+            '3 Vorschläge eingetragen (3 nach den geplanten Zeiten ab Livestream-Start)',
+        );
+        expect(timingOf(app, 'FJ5, 126')).toBe('Vorschlag 02:00–06:00');
+        expect(timingOf(app, 'Predigt')).toBe('Vorschlag 12:00–32:00');
+        expect(timingOf(app, 'FJ4, 130')).toBe('Vorschlag 37:00–42:00');
+    });
+
+    /**
+     * Claim: With nothing to go by, the page says what to do first and changes nothing.
+     * Checks: no marks and no YouTube key: the error status, all four segments still "fehlt", and nothing to save.
+     */
+    it('explains when no suggestion is possible', async () => {
+        const { app } = await mount({ agenda: plannedAgenda, recording: storedRecording({ timings: {} }) });
+
+        expect(await suggest(app)).toContain('Kein Vorschlag möglich: zuerst das erste Lied von Hand markieren');
+        expect(statusOf(app).classList.contains('is-error')).toBe(true);
+        for (const title of ['FJ5, 126', 'Predigt', 'FJ4, 130', 'Großer Gott']) {
+            expect(timingOf(app, title)).toBe('fehlt');
+        }
+        expect(dirtyText(app)).toBe('Alles gespeichert');
+    });
+
+    /**
+     * Claim: When every segment is marked, there is nothing to suggest and no mark changes.
+     * Checks: the status text, the four row texts equal to before, and the "Alles gespeichert" marker.
+     */
+    it('leaves a fully marked service alone', async () => {
+        const mark = (startSec: number) => ({ startSec, endSec: startSec + 60, gainDb: 0 });
+        const { app } = await mount({
+            agenda: plannedAgenda,
+            recording: storedRecording({
+                timings: { '901': mark(60), '902': mark(120), '903': mark(180), '904': mark(240) },
+            }),
+        });
+        const titles = ['FJ5, 126', 'Predigt', 'FJ4, 130', 'Großer Gott'];
+        const before = titles.map((title) => timingOf(app, title));
+
+        expect(await suggest(app)).toBe('Alle Abschnitte haben schon Zeitmarken.');
+        expect(titles.map((title) => timingOf(app, title))).toEqual(before);
+        expect(dirtyText(app)).toBe('Alles gespeichert');
     });
 });
 

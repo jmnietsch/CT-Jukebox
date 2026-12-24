@@ -101,6 +101,29 @@ describe('backup', () => {
         expect('hidden' in odd.recordings[0]).toBe(false);
     });
 
+    /**
+     * Claim: Segments hidden in the editor stay hidden through a backup, both from the Ablauf and added by hand; only `true` counts as hidden.
+     * Checks: an entry with hidden: true on item 101 and on m1 parses back unchanged; with hidden: "yes" both parse without the field.
+     */
+    it('keeps hidden segments hidden', () => {
+        const withHidden = (hidden: unknown) => ({
+            ...entry(1),
+            segments: { '101': { title: 'Lobpreis 1', hidden } },
+            manual: { m1: { title: 'Teil 2', kind: 'song', hidden } },
+        });
+        const backup = buildBackup(settings, [withHidden(true) as RecordingEntry], {
+            host: 'example.church.tools',
+            extensionKey: 'jukebox',
+        });
+        expect(parseBackup(JSON.parse(JSON.stringify(backup))).recordings).toEqual([withHidden(true)]);
+        const [odd] = parseBackup({
+            ...JSON.parse(JSON.stringify(backup)),
+            recordings: [withHidden('yes')],
+        }).recordings;
+        expect(odd.segments!['101']).toEqual({ title: 'Lobpreis 1' });
+        expect(odd.manual!.m1).toEqual({ title: 'Teil 2', kind: 'song' });
+    });
+
     it('rejects foreign and broken files with a message', () => {
         expect(() => parseBackup({ foo: 1 })).toThrow(/keine Sicherung/);
         const base = buildBackup(null, [entry(1)], { host: '', extensionKey: '' });
