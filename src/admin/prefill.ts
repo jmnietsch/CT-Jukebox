@@ -60,6 +60,8 @@ export function titleScore(segmentTitle: string, chapterTitle: string): number {
 export interface PrefillItem {
     key: string;
     title: string;
+    /** Another name a chapter may use for this segment. */
+    otherTitle?: string;
     /** Planned start (ISO) from the Ablaufplan, null for hand-added segments. */
     plannedStart: string | null;
     /** Planned duration in seconds. */
@@ -110,7 +112,10 @@ export function prefillMarks(input: PrefillInput): Map<string, PrefillMark> {
         let bestScore = MIN_SCORE;
         input.chapters.forEach((chapter, index) => {
             if (usedChapters.has(index)) return;
-            const score = titleScore(item.title, chapter.title);
+            const score = Math.max(
+                titleScore(item.title, chapter.title),
+                titleScore(item.otherTitle ?? '', chapter.title),
+            );
             if (score > bestScore || (score === bestScore && best === -1 && score >= MIN_SCORE)) {
                 best = index;
                 bestScore = score;

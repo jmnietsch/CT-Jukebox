@@ -1460,17 +1460,16 @@ describe('editor page: "Zeitmarken vorschlagen"', () => {
     });
 
     /**
-     * Known bug: a sermon without a title of its own is named after the video once it is selected (here on opening), so a chapter called "Predigt" is not recognised and the planned time is used instead.
-     * Claim: The chapter "Predigt" gives the marks of the sermon also when the sermon has no title of its own.
+     * Claim: The chapter "Predigt" gives the marks of the sermon also when the sermon has been named after the video.
      * Checks: the sermon's row text shows the chapter's times (10:00 to 40:00).
      */
-    it.fails('finds the chapter "Predigt" for a sermon named after the video', async () => {
+    it('finds the chapter "Predigt" for a sermon named after the video', async () => {
         videoDetails({ description: '0:00 Beginn\n10:00 Predigt\n40:00 Segen' });
         const { app } = await mount({ kv: kvWithKey(), agenda: plannedAgenda });
 
         await suggest(app);
 
-        // By position (after a header and a song): the row's title is part of the bug.
+        // By position (after a header and a song): the row is named after the video.
         const sermonRow = app.querySelectorAll('.editor-items li')[2];
         expect(sermonRow.querySelector('.editor-item-timing')?.textContent).toBe('Vorschlag 10:00–40:00');
     });

@@ -1385,6 +1385,8 @@ class Editor {
                 items.push({
                     key,
                     title: this.titleOf(key),
+                    // The sermon may be named after the video by now; its chapter is often just "Predigt".
+                    otherTitle: item && this.kindOf(key) === 'sermon' ? this.automaticTitle(item) : undefined,
                     plannedStart: item?.start ?? null,
                     plannedDuration: item?.duration ?? null,
                 });
