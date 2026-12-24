@@ -62,6 +62,7 @@ const { FakeController, instances } = vi.hoisted(() => {
 
 vi.mock("./player/youtube", () => ({ YouTubeController: FakeController }));
 
+import { jukeboxMode } from "../modes";
 import { mountJukebox, type JukeboxOptions } from "./app";
 
 function song(partial: Partial<Song> & Pick<Song, "agendaItemId" | "title">): Song {
@@ -780,19 +781,18 @@ describe("mountJukebox: name and main focus", () => {
   });
 
   /**
-   * Claim: With the sermon focus the page speaks of sermons, not songs, and its people filter
+   * Claim: With only the sermon mode the page speaks of sermons, not songs, and its people filter
    * is about the preacher; without any preacher there is no empty filter.
    * Checks: list heading, search placeholder, previous/next labels, timeline heading, the
    * filter label "Predigt von" and the meta line of the current sermon, empty list text after
    * a search without hits; in a second mount without preachers the team field is hidden.
    */
-  it("words the page for sermons with the sermon focus", async () => {
-    const { SERMON_WORDS } = await import("./lib/focus");
+  it("words the page for sermons in the sermon mode", async () => {
     const sermons = [
       song({ agendaItemId: 301, title: "Predigt: Gnade", kind: "sermon", team: ["Paul"], startSec: 900, endSec: 2700 }),
       song({ agendaItemId: 302, title: "Predigt: Hoffnung", kind: "sermon", team: [], date: "2026-11-22", eventId: 2, startSec: 800, endSec: 2500 }),
     ];
-    const { app } = mount({ songs: sermons, words: SERMON_WORDS });
+    const { app } = mount({ songs: sermons, modes: [jukeboxMode("sermons")] });
     expect(q(app, "#list-heading").textContent).toBe("Alle Predigten");
     expect(q<HTMLInputElement>(app, "#song-search").placeholder).toBe("Predigt oder Name suchen");
     expect(q(app, "#previous-button").getAttribute("aria-label")).toBe("Vorherige Predigt");
@@ -808,18 +808,164 @@ describe("mountJukebox: name and main focus", () => {
     typeSearch(app, "gibt es nicht");
     expect(q(app, "#song-list .empty-state").textContent).toContain("Keine Predigten für diese Auswahl gefunden.");
     window.history.replaceState(null, "", "/");
-    const without = mount({ songs: sermons.map((entry) => ({ ...entry, team: [] })), words: SERMON_WORDS }).app;
+    const without = mount({ songs: sermons.map((entry) => ({ ...entry, team: [] })), modes: [jukeboxMode("sermons")] }).app;
     expect(q(without, "#team-field").hidden).toBe(true);
   });
 
   /**
-   * Claim: With the sermon focus and nothing published, the empty card says so for sermons.
+   * Claim: With only the sermon mode and nothing published, the empty card says so for sermons.
    * Checks: .empty-catalog heading.
    */
-  it("shows the sermon empty state", async () => {
-    const { SERMON_WORDS } = await import("./lib/focus");
-    const { app } = mount({ songs: [], words: SERMON_WORDS });
+  it("shows the sermon empty state",  () => {
+    const { app } = mount({ songs: [], modes: [jukeboxMode("sermons")] });
     expect(q(app, ".empty-catalog h2").textContent).toBe("Noch keine Predigten");
+  });
+});
+
+describe("mountJukebox: switching modes", () => {
+  const SERMONS: Song[] = [
+    song({ agendaItemId: 301, title: "Gnade", kind: "sermon", team: ["Paul"], startSec: 900, endSec: 2700 }),
+    song({ agendaItemId: 302, title: "Hoffnung", kind: "sermon", team: ["Ruth"], date: "2026-11-22", eventId: 2, youtubeVideoId: "vidB", startSec: 800, endSec: 2500 }),
+  ];
+  const BOTH = { songs: [...SONGS, ...SERMONS], modes: [jukeboxMode("songs"), jukeboxMode("sermons")] };
+  const link = (app: HTMLElement, id: string) => q<HTMLAnchorElement>(app, `.mode-link[data-mode="${id}"]`);
+  const current = (app: HTMLElement) => q(app, '.mode-link[aria-current="true"]').dataset.mode;
+  const hash = () => Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)));
+
+  /**
+   * Claim: With one mode the page has no switch, and its links carry no mode, as before modes.
+   * Checks: #mode-switch is hidden and empty, and the hash holds only the song; with only the
+   * songs enabled the sermons in the data are not listed.
+   */
+  it("shows no switch with a single mode", () => {
+    const { app } = mount({ songs: BOTH.songs });
+    expect(q(app, "#mode-switch").hidden).toBe(true);
+    expect(app.querySelectorAll(".mode-link")).toHaveLength(0);
+    expect(hash()).toEqual({ song: "101" });
+    expect(rowTitles(app)).not.toContain("Gnade");
+  });
+
+  /**
+   * Claim: With two modes, the switch changes list, wording and URL, and selects the sermon of
+   * the service the current song is from, without playing it; filters are cleared.
+   * Checks: titles, search placeholder, current link, hash, search text and the player's last
+   * setSong after playing a song of service 2 (reported as playing) with search, date and team
+   * filters active and clicking "Predigten".
+   */
+  it("switches to the sermon of the same service", () => {
+    const { app, player } = mount(BOTH);
+    expect(current(app)).toBe("songs");
+    typeSearch(app, "großer");
+    choose(app, "#date-filter", "2026-11-22");
+    choose(app, "#team-filter", "Clara");
+    playButton(app, "Großer Gott").click();
+    player.onProgress(progress(310, true));
+    link(app, "sermons").click();
+    expect(current(app)).toBe("sermons");
+    expect(app.querySelectorAll('.mode-link[aria-current]')).toHaveLength(1);
+    expect(rowTitles(app)).toEqual(["Gnade", "Hoffnung"]);
+    expect(currentTitle(app)).toBe("Hoffnung");
+    expect(q<HTMLInputElement>(app, "#song-search").placeholder).toBe("Predigt oder Name suchen");
+    expect(q<HTMLInputElement>(app, "#song-search").value).toBe("");
+    expect(q(app, "#next-button").getAttribute("aria-label")).toBe("Nächste Predigt");
+    expect(hash()).toEqual({ mode: "sermons", song: "302" });
+    expect(player.songs.at(-1)).toEqual({ id: 302, play: false });
+  });
+
+  /**
+   * Claim: After a switch the rebuilt controls work on the new mode, and autoplay stays on.
+   * Checks: autoplay button state, "Danach automatisch", and the song the player gets from the
+   * next button and at the end of the segment; the people filter is the preachers' and filters.
+   */
+  it("keeps the controls working after a switch", () => {
+    const { app, player } = mount(BOTH);
+    q(app, "#autoplay-button").click();
+    link(app, "sermons").click();
+    expect(q(app, "#autoplay-button").getAttribute("aria-pressed")).toBe("true");
+    expect(q(app, "#up-next").textContent).toBe("Danach automatisch: Hoffnung");
+    q(app, "#next-button").click();
+    expect(player.songs.at(-1)).toEqual({ id: 302, play: true });
+    player.onEnded();
+    expect(player.songs.at(-1)).toEqual({ id: 301, play: true });
+    expect(q(app, "#team-field .filter-label").textContent).toBe("Predigt von");
+    choose(app, "#team-filter", "Ruth");
+    expect(rowTitles(app)).toEqual(["Hoffnung"]);
+  });
+
+  /**
+   * Claim: A link can open a mode directly, with or without a song.
+   * Checks: current mode and title after mounting with #mode=sermons and with a song, and the
+   * href of the switch's own links.
+   */
+  it("opens the mode in the link", () => {
+    window.history.replaceState(null, "", "/#mode=sermons");
+    const first = mount(BOTH).app;
+    expect(current(first)).toBe("sermons");
+    expect(currentTitle(first)).toBe("Gnade");
+    expect(link(first, "songs").getAttribute("href")).toBe("#mode=songs");
+    window.history.replaceState(null, "", "/#mode=sermons&song=302");
+    expect(currentTitle(mount(BOTH).app)).toBe("Hoffnung");
+  });
+
+  /**
+   * Claim: Links from before there were modes open the linked segment in its mode, and a link to
+   * a mode that is not offered opens the start mode without that link's filters.
+   * Checks: mode and title for "#song=302"; mode and row count for "#mode=readings&team=Nobody".
+   */
+  it("handles links without a usable mode", () => {
+    window.history.replaceState(null, "", "/#song=302");
+    const old = mount(BOTH).app;
+    expect(current(old)).toBe("sermons");
+    expect(currentTitle(old)).toBe("Hoffnung");
+    window.history.replaceState(null, "", "/#mode=readings&team=Nobody");
+    const unknown = mount(BOTH).app;
+    expect(current(unknown)).toBe("songs");
+    expect(rowTitles(unknown)).toHaveLength(SONGS.length);
+  });
+
+  /**
+   * Claim: The browser's back button returns to the previous mode and song.
+   * Checks: a switch adds a history entry; after the earlier hash is restored and popstate
+   * fires, mode, title and list are those of the songs again.
+   */
+  it("goes back to the previous mode", () => {
+    const { app } = mount(BOTH);
+    playButton(app, "Großer Gott").click();
+    const before = window.location.hash;
+    const entries = window.history.length;
+    link(app, "sermons").click();
+    expect(window.history.length).toBe(entries + 1);
+    window.history.replaceState(null, "", `/${before}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(current(app)).toBe("songs");
+    expect(currentTitle(app)).toBe("Großer Gott");
+    expect(rowTitles(app)).toHaveLength(SONGS.length);
+  });
+
+  /**
+   * Claim: Without a link the page opens in the start mode; a mode with nothing to play is not
+   * offered, and the page then opens in the one that has something.
+   * Checks: current mode with startMode "sermons"; with no sermons at all, no switch and songs.
+   */
+  it("starts with the start mode, unless it is empty", () => {
+    expect(current(mount({ ...BOTH, startMode: "sermons" }).app)).toBe("sermons");
+    window.history.replaceState(null, "", "/");
+    const { app } = mount({ ...BOTH, songs: SONGS, startMode: "sermons" });
+    expect(q(app, "#mode-switch").hidden).toBe(true);
+    expect(q(app, "#list-heading").textContent).toBe("Alle Lieder");
+  });
+
+  /**
+   * Claim: A click with Ctrl, Cmd, Shift or Alt is left to the browser (new tab), not a switch.
+   * Checks: the click is not prevented and the mode stays.
+   */
+  it("leaves modified clicks to the browser", () => {
+    const { app } = mount(BOTH);
+    for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true, [key]: true });
+      expect(link(app, "sermons").dispatchEvent(click)).toBe(true);
+      expect(current(app)).toBe("songs");
+    }
   });
 });
 
@@ -830,10 +976,9 @@ describe("mountJukebox: English", () => {
    */
   it("renders in English", async () => {
     const { setLanguage } = await import("../i18n/i18n");
-    const { focusWords } = await import("./lib/focus");
     setLanguage("en");
     try {
-      const { app } = mount({ words: focusWords("songs") });
+      const { app } = mount({ modes: [jukeboxMode("songs")] });
       expect(q(app, "#list-heading").textContent).toBe("All Songs");
       expect(q<HTMLInputElement>(app, "#song-search").placeholder).toBe("Search song or team");
       expect(q(app, "#previous-button").getAttribute("aria-label")).toBe("Previous song");

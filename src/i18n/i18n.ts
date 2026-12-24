@@ -34,6 +34,11 @@ export function locale(): string {
     return current === 'en' ? 'en-GB' : 'de-DE';
 }
 
+/** "Lieder und Predigten" / "Songs and Sermons" */
+export function joinList(items: readonly string[]): string {
+    return new Intl.ListFormat(locale(), { type: 'conjunction' }).format(items);
+}
+
 /**
  * Picks the language from the signals in order of trust (ChurchTools' user setting, the
  * ChurchTools page's language, the browser). The first supported one wins. If there are

@@ -13,12 +13,13 @@ import { attachShortcuts, SEEK_STEP_SECONDS } from "./ui/shortcuts";
 import { initThemeToggle } from "./ui/theme";
 import { appName } from "../utils/appName";
 import { escapeHtml } from "./ui/format";
-import { focusWords, type FocusWords } from "./lib/focus";
+import { jukeboxMode, type JukeboxMode, type ModeId } from "../modes";
 import "./styles/base.css";
 import "./styles/app.css";
 import { t } from "../i18n/i18n";
 
 export interface JukeboxOptions {
+  /** The segments of all modes; each mode shows its own kinds. */
   songs: Song[];
   /** Link target of the brand in the header. */
   homeHref: string;
@@ -26,8 +27,17 @@ export interface JukeboxOptions {
   emptyMessage: string;
   /** Link to the admin view, only for people who may build the catalog. */
   adminHref?: string | null;
-  /** Wording for the main focus (songs or sermons); songs when left out. */
-  words?: FocusWords;
+  /** What listeners can switch between; only songs when left out. */
+  modes?: readonly JukeboxMode[];
+  /** The mode a link without one opens; the first when left out. */
+  startMode?: ModeId;
+}
+
+const NO_FILTERS: SongFilters = { date: null, team: null, title: null, query: "" };
+
+/** The first segment with a time mark, else the first at all. */
+function firstMarked(songs: Song[]): Song | null {
+  return songs.find((song) => song.startSec !== null) ?? songs[0] ?? null;
 }
 
 /**
@@ -36,17 +46,24 @@ export interface JukeboxOptions {
  * video description card is left out (no description data in ChurchTools yet).
  */
 export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
-  const words = options.words ?? focusWords("songs");
+  const offered = options.modes?.length ? options.modes : [jukeboxMode("songs")];
+  const songsOf = (mode: JukeboxMode) => options.songs.filter((song) => mode.kinds.includes(song.kind ?? "song"));
+  const byId = (list: readonly JukeboxMode[], id: string | null | undefined) => list.find((mode) => mode.id === id);
+  // A mode without anything to play is not offered: it would only lead to an empty page.
+  const modes = offered.filter((mode) => songsOf(mode).length > 0);
+  const startMode = byId(modes, options.startMode) ?? modes[0] ?? byId(offered, options.startMode) ?? offered[0];
+  let words = startMode;
   const appTitle = escapeHtml(appName());
   app.innerHTML = `
     <header class="site-header">
       <div class="header-inner">
         <a class="brand" href="${options.homeHref}" aria-label="${escapeHtml(t("{name} Startseite", { name: appName() }))}" data-app-name data-app-name-label="${escapeHtml(t("Startseite"))}">${appTitle}</a>
+        <nav id="mode-switch" class="mode-switch" aria-label="${escapeHtml(t("Auswahl"))}" hidden></nav>
         <div class="header-actions">
           <label class="search-box">
-            <span class="sr-only">${escapeHtml(words.searchLabel)}</span>
+            <span id="search-label" class="sr-only"></span>
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-            <input id="song-search" type="search" placeholder="${escapeHtml(words.searchPlaceholder)}" autocomplete="off" />
+            <input id="song-search" type="search" autocomplete="off" />
           </label>
           <button id="theme-toggle" class="button button-header button-icon" type="button"></button>
           <a id="admin-link" class="button button-header" hidden>${escapeHtml(t("Verwaltung"))}</a>
@@ -54,7 +71,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
       </div>
     </header>
     <main class="page-layout">
-      <section class="main-column" aria-label="${escapeHtml(words.current)}">
+      <section class="main-column">
         <section class="now-playing" aria-live="polite">
           <p id="now-label" class="eyebrow">${escapeHtml(t("Ausgewählt"))}</p>
           <h1 id="current-title" data-app-name>${appTitle}</h1>
@@ -65,11 +82,11 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
         <section id="transport" class="card transport" aria-label="${escapeHtml(t("Steuerung der Wiedergabe"))}"></section>
         <section id="timeline-card" class="card timeline-card"></section>
       </section>
-      <aside class="sidebar card" aria-label="${escapeHtml(words.list)}">
+      <aside class="sidebar card">
         <div id="filters" class="filters"></div>
         <section class="song-list-section" aria-labelledby="list-heading">
           <div class="list-heading-row">
-            <h2 id="list-heading">${escapeHtml(t("Alle {many}", { many: words.many }))}</h2>
+            <h2 id="list-heading"></h2>
             <span id="result-count" class="result-count"></span>
           </div>
           <ul id="song-list" class="song-list"></ul>
@@ -88,8 +105,8 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   const playerMessage = $("#player-message");
   const songListElement = $("#song-list");
   const state: UrlState = { ...DEFAULT_URL_STATE };
-  const songs: Song[] = options.songs;
-  const versionCounts = countVersions(songs);
+  let songs: Song[] = [];
+  let versionCounts = countVersions(songs);
   let currentSong: Song | null = null;
   let shuffle = false;
   let player: YouTubeController | null = null;
@@ -102,7 +119,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
     // Storage unavailable: autoplay stays off.
   }
 
-  const transport = createTransport($("#transport"), {
+  const buildTransport = () => createTransport($("#transport"), {
     onPrevious: () => advanceSong("previous", autoplay || isPlaying),
     onNext: () => advanceSong("next", autoplay || isPlaying),
     onPlayPause: () => (isPlaying ? player?.pause() : player?.play()),
@@ -125,18 +142,74 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
       renderCurrentSong();
     },
   }, words);
-  transport.setAutoplay(autoplay);
-  transport.setShuffle(shuffle);
 
   // Jumping within the service behaves like a manual skip: keep playing if playing.
-  const timeline = createTimeline($("#timeline-card"), (song) => {
+  const buildTimeline = () => createTimeline($("#timeline-card"), (song) => {
     if (song.agendaItemId !== currentSong?.agendaItemId) selectSong(song, autoplay || isPlaying);
   }, words);
 
-  const filters = createFilters($("#filters"), {
+  const buildFilters = () => createFilters($("#filters"), {
     onChange: (key, value) => updateFilter(key, value),
     onReset: resetFilters,
   }, words);
+
+  let transport = buildTransport();
+  let timeline = buildTimeline();
+  let filters = buildFilters();
+  const modeLinks = modes.length > 1 ? modes.map(modeLink) : [];
+  $("#mode-switch").append(...modeLinks);
+  $("#mode-switch").hidden = modeLinks.length === 0;
+  showMode(startMode);
+
+  /** A real link, so a mode can be copied, bookmarked or opened in a new tab. */
+  function modeLink(mode: JukeboxMode): HTMLAnchorElement {
+    const link = textElement("a", mode.many, "mode-link");
+    link.href = serializeUrlState({ ...DEFAULT_URL_STATE, mode: mode.id });
+    link.dataset.mode = mode.id;
+    link.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      switchMode(mode);
+    });
+    return link;
+  }
+
+  /** Puts the page into a mode: its segments and its wording. The player stays as it is. */
+  function showMode(mode: JukeboxMode): void {
+    words = mode;
+    state.mode = modes.length > 1 ? mode.id : null;
+    songs = songsOf(mode);
+    versionCounts = countVersions(songs);
+    $("#search-label").textContent = words.searchLabel;
+    searchInput.placeholder = words.searchPlaceholder;
+    $(".main-column", app).setAttribute("aria-label", words.current);
+    $(".sidebar", app).setAttribute("aria-label", words.list);
+    transport = buildTransport();
+    transport.setAutoplay(autoplay);
+    transport.setShuffle(shuffle);
+    timeline = buildTimeline();
+    filters = buildFilters();
+    for (const link of modeLinks) {
+      if (link.dataset.mode === mode.id) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+  }
+
+  /**
+   * The listener's switch: stops playback, clears the filters and selects a segment of the same
+   * service, so the sermon of the service just listened to is one click away (and back).
+   */
+  function switchMode(mode: JukeboxMode): void {
+    if (mode.id === words.id) return;
+    const eventId = currentSong?.eventId;
+    showMode(mode);
+    Object.assign(state, NO_FILTERS);
+    currentSong = firstMarked(songs.filter((song) => song.eventId === eventId)) ?? firstMarked(songs);
+    state.song = currentSong?.agendaItemId ?? null;
+    player?.setSong(currentSong);
+    render();
+    writeUrl(true);
+  }
 
   function filteredSongs(): Song[] {
     return filterSongs(songs, state);
@@ -222,7 +295,7 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   }
 
   function resetFilters(): void {
-    Object.assign(state, { date: null, team: null, title: null, query: "" });
+    Object.assign(state, NO_FILTERS);
     render();
     writeUrl();
   }
@@ -244,9 +317,19 @@ export function mountJukebox(app: HTMLElement, options: JukeboxOptions): void {
   }
 
   function applyUrlState(): void {
-    Object.assign(state, parseUrlState(window.location.hash));
+    const linked = parseUrlState(window.location.hash);
+    const linkedMode = byId(modes, linked.mode);
+    // Without a usable mode (a link from before there were modes, or to one that is switched
+    // off), the linked segment decides.
+    const mode =
+      linkedMode ??
+      [startMode, ...modes].find((entry) => songsOf(entry).some((song) => song.agendaItemId === linked.song)) ??
+      startMode;
+    if (mode.id !== words.id) showMode(mode);
+    // The filters of a mode that is not offered would only empty the list.
+    Object.assign(state, linked, linked.mode && !linkedMode ? NO_FILTERS : {}, { mode: modes.length > 1 ? mode.id : null });
     const requested = songs.find((song) => song.agendaItemId === state.song);
-    currentSong = requested ?? songs.find((song) => song.startSec !== null) ?? songs[0] ?? null;
+    currentSong = requested ?? firstMarked(songs);
     state.song = currentSong?.agendaItemId ?? null;
     render();
     player?.setSong(currentSong);

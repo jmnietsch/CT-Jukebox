@@ -3,7 +3,7 @@ import type { PlayerProgress } from "../player/youtube";
 import { $ } from "./dom";
 import { formatDuration } from "./format";
 import { icon } from "./icons";
-import { focusWords, type FocusWords } from "../lib/focus";
+import { jukeboxMode, type JukeboxMode } from "../../modes";
 import { escapeHtml } from "./format";
 import { t } from "../../i18n/i18n";
 
@@ -19,7 +19,7 @@ export interface TransportHandlers {
 }
 
 /** Song-scoped playback controls: seek row on top, buttons below. */
-export function createTransport(root: HTMLElement, handlers: TransportHandlers, words: FocusWords = focusWords("songs")) {
+export function createTransport(root: HTMLElement, handlers: TransportHandlers, words: JukeboxMode = jukeboxMode("songs")) {
   const w = (text: string) => escapeHtml(text);
   root.innerHTML = `
     <div class="seek-row">

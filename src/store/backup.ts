@@ -8,7 +8,8 @@ import {
 } from '../catalog/types';
 import { isTimeZone } from '../catalog/build';
 import { normalizeGainDb } from '../jukebox/lib/gain';
-import { isFocus, type JukeboxSettings } from './settings';
+import { isModeId, MODE_IDS } from '../modes';
+import type { JukeboxSettings } from './settings';
 import { t } from '../i18n/i18n';
 
 /*
@@ -188,11 +189,12 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
 function parseSettings(value: unknown): JukeboxSettings | null {
     if (value === null || value === undefined) return null;
     if (!isRecord(value)) fail(t('settings ist kein Objekt'));
-    const { calendarNames, fromDate, youtubeChannel, focus, musicServices, sermonServices, timeZone } = value;
+    const { calendarNames, fromDate, youtubeChannel, focus, modes, musicServices, sermonServices, timeZone } = value;
     const names = (list: unknown) =>
         Array.isArray(list) && list.length > 0 && list.every((name) => typeof name === 'string' && name.trim())
             ? (list as string[])
             : null;
+    const knownModes = Array.isArray(modes) ? MODE_IDS.filter((id) => modes.includes(id)) : [];
     if (!Array.isArray(calendarNames) || !calendarNames.every((name) => typeof name === 'string')) {
         fail(t('settings.calendarNames ungültig'));
     }
@@ -202,7 +204,8 @@ function parseSettings(value: unknown): JukeboxSettings | null {
         calendarNames: calendarNames as string[],
         fromDate,
         ...(typeof youtubeChannel === 'string' && youtubeChannel ? { youtubeChannel } : {}),
-        ...(isFocus(focus) ? { focus } : {}),
+        ...(isModeId(focus) ? { focus } : {}),
+        ...(knownModes.length ? { modes: knownModes } : {}),
         ...(names(musicServices) ? { musicServices: names(musicServices)! } : {}),
         ...(names(sermonServices) ? { sermonServices: names(sermonServices)! } : {}),
         ...(isTimeZone(timeZone) ? { timeZone } : {}),

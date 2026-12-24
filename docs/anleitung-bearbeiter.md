@@ -35,6 +35,11 @@ Vorschläge und verschwindet nach **„Katalog veröffentlichen“** für Hörer
 **„Ausgeblendet“** steht er weiter; dort holt ihn das Auge zurück. Aufnahme und Zeitmarken
 bleiben erhalten, und die Sicherung enthält die Markierung.
 
+Sind in den Einstellungen unter **„Hörer finden“** Lieder und Predigten angehakt, zeigt der Status
+beides einzeln („2 von 4 Liedern markiert“, „Predigt nicht markiert“). **„Fertig“** heißt: alles
+markiert. Hörer wechseln oben auf der Seite zwischen Liedern und Predigten; der Umschalter
+erscheint, sobald von beidem etwas veröffentlicht ist.
+
 ## Lieder markieren im Editor
 
 Links steht der Ablaufplan, in der Mitte das Video, rechts die Angaben zum gewählten Abschnitt.

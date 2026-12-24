@@ -1,6 +1,6 @@
 # Jukebox (ChurchTools extension)
 
-A ChurchTools extension that plays single worship songs (or, by setting, the sermons) as segments of the church's public
+A ChurchTools extension that plays single worship songs, sermons or both as segments of the church's public
 YouTube service recordings, using the official embedded YouTube player. Nothing is downloaded
 or re-hosted. It runs at `/ccm/jukebox/` on a ChurchTools instance, with the
 visitor's own ChurchTools session.
@@ -21,13 +21,13 @@ area shows a placeholder; in ChurchTools it is the embedded YouTube player.
 |---|---|
 | ![Jukebox in dark mode](docs/screenshots/jukebox-dark.png) | ![Jukebox on a phone](docs/screenshots/jukebox-phone.png) |
 
-| Sermon focus | Admin: services and their recordings |
+| Songs and sermons: the switch, here on sermons | Admin: services and their recordings |
 |---|---|
-| ![Sermon Jukebox: sermons with preacher filter](docs/screenshots/jukebox-sermons.png) | ![Admin view: status per service, recording, publish button](docs/screenshots/admin.png) |
+| ![Sermon mode: the switch in the header, sermons with preacher filter](docs/screenshots/jukebox-sermons.png) | ![Admin view: status per service, recording, publish button](docs/screenshots/admin.png) |
 
 ![Timing editor: service plan beside the recording, start and end marks per song](docs/screenshots/editor.png)
 
-With the sermon focus, the editor pre-fills a sermon's title from the YouTube video's title, to shorten as needed:
+The editor pre-fills a sermon's title from the YouTube video's title, to shorten as needed:
 
 ![Timing editor with a sermon selected and its title pre-filled from the video](docs/screenshots/sermon-editor.png)
 
@@ -72,6 +72,7 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
 ## Layout
 
 - `src/main.ts`: picks the view (jukebox, admin, diagnose).
+- `src/modes.ts`: the modes listeners can switch between (songs, sermons), with their wording.
 - `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox` (`app.ts` is the page).
 - `src/catalog/`: builds the published catalog (services with segments) from ChurchTools data.
 - `src/store/`: the extension's key-value store (`catalog`, `recordings`, `settings`).
@@ -103,8 +104,8 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
   (what link previews show). In ChurchTools, the name the admin gives the extension (the one
   in the top menu) replaces it everywhere on the page: header, tab title, start heading.
 
-- `focus`: the default main focus (`songs` | `sermons`) until the admin picks one in Einstellungen.
-- `flavours`: the builds `npm run release` makes, each with its own key, name and focus. The
+- `focus`: the default mode (`songs` | `sermons`) until the admin chooses in Einstellungen.
+- `flavours`: the builds `npm run release` makes, each with its own key, name and default mode. The
   GitHub workflow `.github/workflows/release.yml` runs it on a published release and attaches
   the zips (see INSTALL.md).
 
@@ -116,10 +117,17 @@ languages get English, unknown gets German. `VITE_LANGUAGE=en|de` forces one. Te
 in German in the code (`t('…')`); the English ones are in `src/i18n/en.ts`, and a test checks
 that every `t()` text has an English entry with the same `{placeholders}`.
 
-**Main focus** is a runtime setting (Verwaltung → Einstellungen → Schwerpunkt): *Lieder*
-(default of the `jukebox` build) or *Predigten*. It decides which segments listeners see and how the page words
-things. It is published to listeners as one extra value in the `catalog` category
-(`{ "type": "site", "focus": … }`), since listeners can't read the settings.
+**Modes** (songs, sermons) are a runtime setting (Verwaltung → Einstellungen → „Hörer finden“).
+They decide which segments listeners see and how the page words things; with more than one,
+listeners get a switch in the header, and `#mode=<id>` links to a mode. All modes share
+settings, recordings, time marks, catalog, rights and backup. The choice is published to
+listeners as one extra value in the `catalog` category
+(`{ "type": "site", "focus": <start mode>, "modes": […] }`, `modes` only when there are several),
+since listeners can't read the settings.
+
+To add a mode, e.g. for readings, add an entry to `MODE_LIST` in `src/modes.ts` (its segment
+kinds and its wording) and the English texts to `src/i18n/en.ts`. The settings, the switch,
+links, the status in the Verwaltung and backups pick it up from there.
 
 **Dienste** for band and sermon are runtime settings too (Einstellungen → Dienst Musik /
 Dienst Predigt, defaults „Musik“ and „Predigt“), see INSTALL.md.

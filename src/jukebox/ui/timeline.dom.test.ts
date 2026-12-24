@@ -26,7 +26,7 @@ const segments = () => [...root.querySelectorAll<HTMLButtonElement>(".timeline-s
 
 describe("createTimeline", () => {
   /**
-   * Claim: Only timed songs of the same service and video appear, in agenda order, each
+   * Claim: Only timed songs of the same service and video appear, by start time, each
    * positioned and sized proportionally to the video length.
    * Checks: segment labels in order, left/width styles for a 1000 s video, and the range text
    * and duration label.
@@ -39,6 +39,19 @@ describe("createTimeline", () => {
     expect(root.querySelector("#video-duration")!.textContent).toBe("16:40");
     expect(segments()[1].classList.contains("is-current")).toBe(true);
     expect(segments()[1].getAttribute("aria-current")).toBe("true");
+  });
+
+  /**
+   * Claim: Segments are counted by their place in the video, not by `position`, which only counts
+   * within one kind (a mode may show several).
+   * Checks: labels and range text for two segments whose positions run against their start times.
+   */
+  it("orders by start time", () => {
+    const later = song({ agendaItemId: 7, position: 1, startSec: 500, endSec: 600 });
+    const earlier = song({ agendaItemId: 8, position: 2, startSec: 0, endSec: 100 });
+    createTimeline(root, vi.fn()).render([later, earlier], later, 0);
+    expect(segments().map((s) => s.getAttribute("aria-label"))).toEqual(["Lied 8 · 00:00–01:40", "Lied 7 · 08:20–10:00"]);
+    expect(root.querySelector("#timeline-range")!.textContent).toBe("Lied 2 von 2 · 08:20–10:00");
   });
 
   /**

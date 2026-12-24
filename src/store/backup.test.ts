@@ -37,6 +37,17 @@ describe('backup', () => {
     });
 
     /**
+     * Claim: The enabled modes travel with the settings; ids this version doesn't know are dropped.
+     * Checks: settings after a round trip with both modes, and with an unknown mode added.
+     */
+    it('keeps the enabled modes', () => {
+        const both = { ...settings, focus: 'songs' as const, modes: ['songs' as const, 'sermons' as const] };
+        const backup = JSON.parse(JSON.stringify(buildBackup(both, [entry(1)], { host: 'x', extensionKey: 'jukebox' })));
+        expect(parseBackup(backup).settings).toEqual(both);
+        expect(parseBackup({ ...backup, settings: { ...both, modes: ['podcasts', 'sermons'] } }).settings?.modes).toEqual(['sermons']);
+    });
+
+    /**
      * Claim: The church's time zone travels with the settings in a backup; a name that is no time zone is dropped.
      * Checks: a backup with timeZone "America/Chicago" parses to settings with that zone, and one with "Mars/Olympus" parses to the settings without a zone.
      */

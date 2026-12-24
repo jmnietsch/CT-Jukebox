@@ -1,7 +1,7 @@
 import type { Song, SongFilters } from "../data/types";
 import { $, textElement } from "./dom";
 import { displayName, escapeHtml, formatDate } from "./format";
-import { focusWords, type FocusWords } from "../lib/focus";
+import { jukeboxMode, type JukeboxMode } from "../../modes";
 import { t } from "../../i18n/i18n";
 
 export interface FilterHandlers {
@@ -18,7 +18,7 @@ interface Option {
  * Builds the filter bar once and updates it in place, so a focused dropdown
  * keeps focus while the rest of the page re-renders.
  */
-export function createFilters(root: HTMLElement, handlers: FilterHandlers, words: FocusWords = focusWords("songs")) {
+export function createFilters(root: HTMLElement, handlers: FilterHandlers, words: JukeboxMode = jukeboxMode("songs")) {
   root.innerHTML = `
     <label class="filter-field">
       <span class="filter-label">${escapeHtml(t("Datum"))}</span>

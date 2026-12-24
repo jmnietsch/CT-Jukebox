@@ -1,5 +1,5 @@
 import type { Song } from "../data/types";
-import { focusWords, type FocusWords } from "../lib/focus";
+import { jukeboxMode, type JukeboxMode } from "../../modes";
 import { isPlayable, normalizeText } from "../lib/songs";
 import { textElement } from "./dom";
 import { displayName, formatDate, formatDuration, teamText } from "./format";
@@ -18,8 +18,8 @@ export interface SongListState {
   hasFilters: boolean;
   /** Number of services per song (keyed by normalizeText(title)), over all songs. */
   versionCounts: Map<string, number>;
-  /** Wording for the main focus; songs when left out. */
-  words?: FocusWords;
+  /** Wording of the current mode; songs when left out. */
+  words?: JukeboxMode;
 }
 
 /** Counts in how many entries each song title occurs, for the versions chip. */
@@ -55,7 +55,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
   if (state.songs.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty-state";
-    empty.append(textElement("p", (state.words ?? focusWords("songs")).noneFound));
+    empty.append(textElement("p", (state.words ?? jukeboxMode("songs")).noneFound));
     if (state.hasFilters) {
       const reset = textElement("button", t("Filter zurücksetzen"), "filter-reset");
       reset.type = "button";
@@ -120,7 +120,7 @@ export function renderSongList(list: HTMLElement, state: SongListState, handlers
       versions.type = "button";
       versions.dataset.focusKey = `versions-${song.agendaItemId}`;
       versions.setAttribute("aria-pressed", String(isActive));
-      const label = isActive ? (state.words ?? focusWords("songs")).showAll : t("Alle {count} Versionen anzeigen", { count });
+      const label = isActive ? (state.words ?? jukeboxMode("songs")).showAll : t("Alle {count} Versionen anzeigen", { count });
       versions.setAttribute("aria-label", `${label}: ${song.title}`);
       versions.title = label;
       versions.addEventListener("click", () => handlers.onToggleVersions(song));

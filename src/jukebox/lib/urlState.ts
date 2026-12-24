@@ -1,6 +1,7 @@
 import type { UrlState } from "../data/types";
 
 export const DEFAULT_URL_STATE: UrlState = {
+  mode: null,
   song: null,
   date: null,
   team: null,
@@ -15,6 +16,7 @@ export function parseUrlState(hash: string): UrlState {
   const song = Number.isSafeInteger(songValue) && songValue !== 0 ? songValue : null;
 
   return {
+    mode: params.get("mode") || null,
     song,
     date: params.get("date") || null,
     team: params.get("team") || null,
@@ -25,6 +27,7 @@ export function parseUrlState(hash: string): UrlState {
 
 export function serializeUrlState(state: UrlState): string {
   const params = new URLSearchParams();
+  if (state.mode) params.set("mode", state.mode);
   if (state.song) params.set("song", String(state.song));
   if (state.date) params.set("date", state.date);
   if (state.team) params.set("team", state.team);
