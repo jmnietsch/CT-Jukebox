@@ -155,19 +155,21 @@ export async function runKvFlow(
     // 4. Write.
     const next = incrementCounter(result.before ?? defaultCounter(), userLabel);
     const payload = { dataCategoryId: category.id, value: JSON.stringify(next) };
-    existing
-        ? await step(
-              'Wert aktualisieren',
-              `PUT ${valuesUri}/${existing.id}`,
-              () => client.put<unknown>(`${valuesUri}/${existing.id}`, payload),
-              () => `counter=${next.counter}`,
-          )
-        : await step(
-              'Wert anlegen',
-              `POST ${valuesUri}`,
-              () => client.post<unknown>(valuesUri, payload),
-              () => `counter=${next.counter}`,
-          );
+    if (existing) {
+        await step(
+            'Wert aktualisieren',
+            `PUT ${valuesUri}/${existing.id}`,
+            () => client.put<unknown>(`${valuesUri}/${existing.id}`, payload),
+            () => `counter=${next.counter}`,
+        );
+    } else {
+        await step(
+            'Wert anlegen',
+            `POST ${valuesUri}`,
+            () => client.post<unknown>(valuesUri, payload),
+            () => `counter=${next.counter}`,
+        );
+    }
     // A PUT may answer with an empty body, so judge by the step, not the return value.
     result.canWrite = result.steps[result.steps.length - 1].ok;
     if (result.canWrite) result.after = next;

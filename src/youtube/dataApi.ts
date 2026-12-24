@@ -111,7 +111,7 @@ async function call(
 ): Promise<Record<string, unknown>> {
     const query = new URLSearchParams({ ...params, key: apiKey });
     const response = await fetchFn(`${API_URL}/${endpoint}?${query.toString()}`);
-    let payload: unknown = null;
+    let payload: unknown;
     try {
         payload = await response.json();
     } catch {

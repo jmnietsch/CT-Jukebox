@@ -1,5 +1,5 @@
-# Checks every pull request and every push to main: type check, unit tests and build of the
-# extension, and the segment finder's unit tests (they need only numpy, not TensorFlow).
+# Checks every pull request and every push to main: type check, lint, formatting, unit tests and
+# build of the extension, and the segment finder's unit tests (they need only numpy, not TensorFlow).
 name: CI
 
 on:
@@ -26,6 +26,10 @@ jobs:
             - run: npm ci
             - name: Type check
               run: npx tsc --noEmit
+            - name: Lint
+              run: npm run lint
+            - name: Formatting
+              run: npm run format:check
             - name: Unit tests
               run: npm test
             - name: Build both flavours

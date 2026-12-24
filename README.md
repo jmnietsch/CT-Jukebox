@@ -44,11 +44,17 @@ Node.js 20.19+ or 22.12+, npm.
 npm install
 npm run dev            # dev server, http://localhost:5173/ccm/jukebox/
 npm test               # Vitest
+npm run lint           # ESLint
+npm run format         # Prettier, rewrites files (format:check only reports)
 npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
 npm run deploy:folder  # same, but files inside a dist/ folder in the zip
 npm run release        # build every flavour (extension.config.json) into releases/<key>-v<version>.zip
 ```
+
+CI runs the type check, lint, `format:check`, the tests and the build on every pull request. The
+commit that first applied Prettier is listed in `.git-blame-ignore-revs`; GitHub skips it in blame,
+local git does after `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## Tests
 

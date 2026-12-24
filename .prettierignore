@@ -1,0 +1,11 @@
+# Built or generated
+dist/
+releases/
+public/
+package-lock.json
+
+# Prose is wrapped by hand
+*.md
+
+# Python tool with its own style
+tools/
