@@ -65,11 +65,17 @@ describe('youtube', () => {
         expect(stateName(9)).toBe('state 9');
         expect(errorName(150)).toMatch(/Einbetten/);
     });
+    /**
+     * Claim: The plain embeds start and end at the test segment's marks, in whole seconds.
+     * Checks: host, path, start, end and origin of the URL for a segment with decimal marks.
+     */
     it('builds embed URLs with the test segment', () => {
-        const url = new URL(embedUrl('www.youtube-nocookie.com', 'https://x.church.tools'));
+        const segment = { title: 'Lied', videoId: 'testVideo01', startSeconds: 100.5, endSeconds: 160.2 };
+        const url = new URL(embedUrl('www.youtube-nocookie.com', 'https://x.church.tools', segment));
         expect(url.hostname).toBe('www.youtube-nocookie.com');
         expect(url.pathname).toBe('/embed/testVideo01');
-        expect(url.searchParams.get('start')).toBe('1441');
+        expect(url.searchParams.get('start')).toBe('100');
+        expect(url.searchParams.get('end')).toBe('161');
         expect(url.searchParams.get('origin')).toBe('https://x.church.tools');
     });
 });

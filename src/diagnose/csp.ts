@@ -106,12 +106,12 @@ export function predictAllowed(
     return false;
 }
 
-export type EmbedVerdict = 'ok' | 'script-blocked' | 'frame-blocked' | 'youtube-error' | 'pending' | 'unclear';
+export type EmbedVerdict = 'ok' | 'frame-blocked' | 'youtube-error' | 'pending' | 'unclear';
 
 export interface EmbedObservation {
-    /** IFrame API: did window.YT.Player become available and onReady fire? */
+    /** Did the jukebox's player answer (onReady)? */
     apiReady: boolean;
-    /** Did any player reach PLAYING/BUFFERING/CUED? */
+    /** Did the player reach PLAYING? */
     apiPlayed: boolean;
     apiErrorCode: number | null;
     /** Did the plain iframes fire `load`? (Fires even for CSP-blocked frames in some browsers.) */
@@ -124,7 +124,6 @@ export function embedVerdict(o: EmbedObservation): EmbedVerdict {
     const hits = (prefix: string) =>
         o.violations.some((v) => v.directive.startsWith(prefix) && /youtube|ytimg|googlevideo/i.test(v.blockedUri));
     if (hits('frame-src') || hits('child-src')) return 'frame-blocked';
-    if (hits('script-src')) return 'script-blocked';
     if (o.apiErrorCode !== null) return 'youtube-error';
     if (o.apiReady && o.apiPlayed) return 'ok';
     if (!o.apiReady && !o.plainIframeLoaded) return 'pending';

@@ -1,3 +1,7 @@
+import type { CatalogService } from '../catalog/types';
+import { catalogToSongs } from '../catalog/toJukebox';
+import { isPlayable } from '../jukebox/lib/songs';
+
 /** Names for YouTube IFrame API states and error codes (from the public IFrame API reference). */
 
 const STATES: Record<number, string> = {
@@ -26,24 +30,45 @@ export function errorName(code: number): string {
     return ERRORS[code] ?? `unbekannter Fehler ${code}`;
 }
 
-/** States that prove the player actually got media. */
+/** Only "playing" proves the player got media: it also reports buffering when the stream is blocked. */
 export function isPlaybackProof(state: number): boolean {
-    return state === 1 || state === 3;
+    return state === 1;
 }
 
-export const TEST_SEGMENT = {
-    videoId: 'testVideo01',
-    startSeconds: 1441,
-    endSeconds: 1582,
-} as const;
+/** The published segment the playback test uses. */
+export interface TestSegment {
+    title: string;
+    videoId: string;
+    startSeconds: number;
+    endSeconds: number;
+}
 
-export function embedUrl(host: 'www.youtube.com' | 'www.youtube-nocookie.com', origin: string): string {
+/** The newest published segment that can be played, of any kind; null when there is none. */
+export function testSegment(services: CatalogService[]): TestSegment | null {
+    const segment = catalogToSongs(services, ['song', 'instrumental', 'presentation', 'sermon', 'reading']).find(
+        isPlayable,
+    );
+    if (!segment) return null;
+    return {
+        title: segment.title,
+        videoId: segment.youtubeVideoId,
+        startSeconds: segment.startSec,
+        endSeconds: segment.endSec,
+    };
+}
+
+export function embedUrl(
+    host: 'www.youtube.com' | 'www.youtube-nocookie.com',
+    origin: string,
+    segment: TestSegment,
+): string {
     const params = new URLSearchParams({
-        start: String(TEST_SEGMENT.startSeconds),
-        end: String(TEST_SEGMENT.endSeconds),
+        // The embed only takes whole seconds.
+        start: String(Math.floor(segment.startSeconds)),
+        end: String(Math.ceil(segment.endSeconds)),
         rel: '0',
         playsinline: '1',
         origin,
     });
-    return `https://${host}/embed/${TEST_SEGMENT.videoId}?${params}`;
+    return `https://${host}/embed/${encodeURIComponent(segment.videoId)}?${params}`;
 }
