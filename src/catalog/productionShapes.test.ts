@@ -119,8 +119,8 @@ function songsOf(service: CatalogService) {
 
 describe('older agendas: songs as plain text items', () => {
     /**
-     * Claim: In older agendas, where songs are only text items ("Lied: …" or a songbook title), every song still becomes a song segment with a clean title, and other text items do not.
-     * Checks: the built service's song segments are exactly the three song-like items in agenda order with titles without "Lied:", songId null, fromTextItem true, book/number parsed for "FJ5, 38b - …" and "Grün, 12 - …"; header, "Begrüßung" and "Gebet" are not segments; no /songs call is made.
+     * Claim: In older agendas, where songs are only text items ("Lied: …"), every labelled song still becomes a song segment with a clean title, and other text items do not, songbook titles included.
+     * Checks: the built service's song segments are exactly the two labelled items in agenda order with titles without "Lied:", songId null, fromTextItem true; header, "Begrüßung", "FJ5, 38b - …" and "Gebet" are not segments; no /songs call is made.
      */
     it('turns song-like text items into song segments', async () => {
         const agenda: CtAgendaLike = {
@@ -130,20 +130,18 @@ describe('older agendas: songs as plain text items', () => {
                 { id: 3, type: 'text', position: 3, title: 'Lied: Way Maker' },
                 { id: 4, type: 'normal', position: 4, title: 'FJ5, 38b - Du bist mein Zufluchtsort' },
                 { id: 5, type: 'text', position: 5, title: 'Gebet' },
-                { id: 6, type: 'text', position: 6, title: 'Grün, 12 - Großer Gott' },
+                { id: 6, type: 'text', position: 6, title: 'Lied: Großer Gott' },
             ],
         };
         const { api, services } = await build({ events: [ev(100, '2026-02-01T09:00:00Z')], agendas: { 100: agenda } });
         expect(services).toHaveLength(1);
         expect(services[0].segments.map((s) => [s.agendaItemId, s.kind])).toEqual([
             [3, 'song'],
-            [4, 'song'],
             [6, 'song'],
         ]);
-        expect(songsOf(services[0]).map((s) => [s.title, s.songId, s.fromTextItem, s.book, s.number, s.position])).toEqual([
-            ['Way Maker', null, true, null, null, 1],
-            ['FJ5, 38b - Du bist mein Zufluchtsort', null, true, 'FJ5', '38b', 2],
-            ['Grün, 12 - Großer Gott', null, true, 'Grün', '12', 3],
+        expect(songsOf(services[0]).map((s) => [s.title, s.songId, s.fromTextItem, s.position])).toEqual([
+            ['Way Maker', null, true, 1],
+            ['Großer Gott', null, true, 2],
         ]);
         expect(api.calls.some((call) => call.uri === '/songs')).toBe(false);
     });
@@ -152,7 +150,7 @@ describe('older agendas: songs as plain text items', () => {
 describe('songs that are not linked or were deleted', () => {
     /**
      * Claim: A linked song that was deleted from the song database (the songs call returns fewer songs) keeps its place in the catalog, titled from the agenda's song title, without CCLI.
-     * Checks: with song 999 missing from /songs, the segment for item 21 has title "FJ5, 7 - Alter Titel" (from item.song.title), songId 999, ccli null, book "FJ5", number "7"; the existing song 47 next to it keeps its name and CCLI.
+     * Checks: with song 999 missing from /songs, the segment for item 21 has title "FJ5, 7 - Alter Titel" (from item.song.title), songId 999, ccli null; the existing song 47 next to it keeps its name and CCLI.
      */
     it('keeps a deleted song titled from the agenda item', async () => {
         const agenda: CtAgendaLike = {
@@ -165,7 +163,7 @@ describe('songs that are not linked or were deleted', () => {
         expect(api.calls.find((call) => call.uri === '/songs')?.params).toEqual({ ids: [47, 999] });
         const [first, deleted] = songsOf(services[0]);
         expect(first).toMatchObject({ title: 'FJ5, 126 - Ich folge dir', songId: 47, ccli: '41099' });
-        expect(deleted).toMatchObject({ agendaItemId: 21, title: 'FJ5, 7 - Alter Titel', songId: 999, ccli: null, book: 'FJ5', number: '7' });
+        expect(deleted).toMatchObject({ agendaItemId: 21, title: 'FJ5, 7 - Alter Titel', songId: 999, ccli: null });
     });
 
     /**

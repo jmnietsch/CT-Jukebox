@@ -252,7 +252,7 @@ class Editor {
     private readonly songBlock = el(
         'div',
         { class: 'editor-song' },
-        el('label', { for: 'editor-song-search' }, t('Lied verknüpfen (Liederbuch, CCLI)'), this.songSearch),
+        el('label', { for: 'editor-song-search' }, t('Lied verknüpfen (Name, CCLI)'), this.songSearch),
         el('div', { class: 'editor-song-linked' }, this.songLinked, this.songUnlink),
         this.songResults,
     );

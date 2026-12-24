@@ -166,7 +166,7 @@ describe("mountJukebox: rendering", () => {
   /**
    * Claim: Every given song appears in the list, grouped under one header per service, and the
    * result counter shows how many songs are listed.
-   * Checks: titles of all .song-row entries (exactly as stored, songbook prefix included), the
+   * Checks: titles of all .song-row entries (exactly as stored), the
    * number of .song-group headers and their date/team text, and #result-count.
    */
   it("lists all songs grouped by service with a result count", () => {

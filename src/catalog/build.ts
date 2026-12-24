@@ -1,4 +1,4 @@
-import { looksLikeSongTitle, parseSongName, stripSongLabel } from './songName';
+import { looksLikeSongTitle, stripSongLabel } from './songName';
 import {
     CATALOG_VERSION,
     type CatalogPerson,
@@ -235,7 +235,7 @@ function isLinkedSong(item: CtAgendaItemLike): boolean {
 
 /**
  * Display title of an agenda item. Linked songs show the song's name (the item title is in
- * flux: "FJ5, 38b - …", "Lied:" or empty); song-like text items lose their "Lied:" label.
+ * flux: a copy of the name, "Lied:" or empty); song-like text items lose their "Lied:" label.
  */
 export function itemTitle(item: CtAgendaItemLike, songsById: ReadonlyMap<number, CtSongLike>): string {
     if (isLinkedSong(item)) {
@@ -249,8 +249,6 @@ export function itemTitle(item: CtAgendaItemLike, songsById: ReadonlyMap<number,
     }
     return item.title.trim().normalize('NFC');
 }
-
-const MUSIC_KINDS: ReadonlySet<SegmentKind> = new Set(['song', 'instrumental', 'presentation']);
 
 /** What catalogSegments takes from the admin's recording entry. */
 export interface SegmentData {
@@ -270,11 +268,6 @@ function segmentTeam(team: CatalogPerson[] | undefined, without: number[] | unde
     if (!team || !without || without.length === 0) return {};
     const out = new Set(without);
     return { team: team.filter((person) => !out.has(person.personId)) };
-}
-
-function musicFields(kind: SegmentKind, title: string): { book: string | null; number: string | null } {
-    const parsed = MUSIC_KINDS.has(kind) ? parseSongName(title) : { book: null, number: null };
-    return { book: parsed.book, number: parsed.number };
 }
 
 /**
@@ -320,7 +313,6 @@ export function catalogSegments(
                 songId: chosenSong ? override!.songId! : linked ? item.song!.songId! : null,
                 arrangementId: linked ? (item.song!.arrangementId ?? null) : null,
                 ccli: song?.ccli || null,
-                ...musicFields(kind, chosenSong?.name || title),
                 fromTextItem: kind === 'song' && !linked && !chosenSong,
                 tags: [...(override?.tags ?? [])],
                 ...teamFor(kind, override?.without),
@@ -358,7 +350,6 @@ export function catalogSegments(
                 songId: song ? manual.songId! : null,
                 arrangementId: null,
                 ccli: song?.ccli || null,
-                ...musicFields(manual.kind, song?.name || title),
                 fromTextItem: false,
                 tags: [...(manual.tags ?? [])],
                 ...teamFor(manual.kind, manual.without),

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { displayName, teamText } from "./format";
 
 describe("displayName", () => {
-  /** Claim: titles are shown exactly as stored in ChurchTools, songbook prefix included. */
+  /** Claim: titles are shown exactly as stored in ChurchTools. */
   it("shows the stored name unchanged", () => {
-    expect(displayName("FJ1, 039 - Bald schon kann es sein")).toEqual({ title: "FJ1, 039 - Bald schon kann es sein", reference: null });
-    expect(displayName(" Way Maker ")).toEqual({ title: "Way Maker", reference: null });
+    expect(displayName("FJ1, 039 - Bald schon kann es sein")).toBe("FJ1, 039 - Bald schon kann es sein");
+    expect(displayName(" Way Maker ")).toBe("Way Maker");
   });
 });
 

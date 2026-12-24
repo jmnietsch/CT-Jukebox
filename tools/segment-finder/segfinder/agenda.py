@@ -40,7 +40,7 @@ class Agenda:
         return [item for item in self.items if item.kind == "song"]
 
 
-_SONG_TITLE = re.compile(r"^(Lied\b|FJ[1-6]\b|Rot\b|Grün\b)", re.IGNORECASE)
+_SONG_TITLE = re.compile(r"^Lied\b", re.IGNORECASE)
 _SERMON = re.compile(r"^predigt\b", re.IGNORECASE)
 
 

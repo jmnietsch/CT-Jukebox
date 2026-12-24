@@ -45,7 +45,7 @@ export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void
         const startSec = song.startSec ?? 0;
         const endSec = song.endSec ?? startSec;
         const isCurrent = song.agendaItemId === current.agendaItemId;
-        const label = `${displayName(song.title).title} · ${formatDuration(startSec)}–${formatDuration(endSec)}`;
+        const label = `${displayName(song.title)} · ${formatDuration(startSec)}–${formatDuration(endSec)}`;
         const segment = document.createElement("button");
         segment.type = "button";
         segment.className = isCurrent ? "timeline-segment is-current" : "timeline-segment";

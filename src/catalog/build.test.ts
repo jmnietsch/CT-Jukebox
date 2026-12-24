@@ -60,11 +60,11 @@ describe('catalogSegments', () => {
             [903, 'song', 1, []],
             [905, 'instrumental', 1, []],
         ]);
-        expect(result[0]).toMatchObject({ title: 'FJ5, 126 - Ich folge dir', book: 'FJ5', number: '126', songId: 47 });
+        expect(result[0]).toMatchObject({ title: 'FJ5, 126 - Ich folge dir', songId: 47 });
     });
 
     /**
-     * Claim: A song linked by the admin to an agenda item names it and brings songbook and CCLI,
+     * Claim: A song linked by the admin to an agenda item names it and brings its CCLI,
      * and wins over the Ablauf's link; the admin's own title wins over both.
      */
     it('applies the admin\'s song link and title to agenda items', () => {
@@ -75,12 +75,10 @@ describe('catalogSegments', () => {
             songId: 65,
             arrangementId: null,
             ccli: '5561759',
-            book: 'FJ4',
-            number: '130',
             fromTextItem: false,
         });
         const titled = catalogSegments(agenda, songsById, { segments: { '901': { songId: 65, title: 'Teil 1' } } });
-        expect(titled[0]).toMatchObject({ title: 'Teil 1', songId: 65, book: 'FJ4' });
+        expect(titled[0]).toMatchObject({ title: 'Teil 1', songId: 65 });
         expect(linkedSongIds(agenda, { segments: { '901': { songId: 99 } } })).toEqual([47, 65, 99]);
     });
 
@@ -112,7 +110,6 @@ describe('catalogSegments', () => {
             title: 'FJ4, 130 - Heilig, heilig das Lamm Gottes',
             songId: 65,
             ccli: '5561759',
-            book: 'FJ4',
             parentAgendaItemId: 901,
         });
         expect(result.find((segment) => segment.manualKey === 'm2')?.tags).toEqual(['x']);
@@ -151,8 +148,6 @@ describe('catalogSegments', () => {
             songId: 65,
             arrangementId: 75,
             ccli: '5561759',
-            book: 'FJ4',
-            number: '130',
             fromTextItem: false,
         });
         expect(third).toMatchObject({

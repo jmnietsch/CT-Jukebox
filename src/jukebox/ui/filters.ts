@@ -65,7 +65,7 @@ export function createFilters(root: HTMLElement, handlers: FilterHandlers, words
 
       active.replaceChildren();
       if (filters.title) {
-        const clear = textElement("button", `${words.one}: ${displayName(filters.title).title} ×`, "filter-chip");
+        const clear = textElement("button", `${words.one}: ${displayName(filters.title)} ×`, "filter-chip");
         clear.type = "button";
         clear.setAttribute("aria-label", t("{one}-Filter {title} entfernen", { one: words.one, title: filters.title }));
         clear.addEventListener("click", () => handlers.onChange("title", null));

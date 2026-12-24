@@ -106,7 +106,7 @@ describe("createFilters", () => {
   /**
    * Claim: An active song (versions) filter shows a chip with the display title that clears
    * the filter.
-   * Checks: chip text (songbook prefix removed), and onChange("title", null) on click.
+   * Checks: chip text (title exactly as stored), and onChange("title", null) on click.
    */
   it("shows a removable chip for the song filter", () => {
     const { handlers, filters } = setup();

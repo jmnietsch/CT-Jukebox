@@ -8,6 +8,12 @@
   filter, where the eye shows them again. Recording and time marks stay. Stored as `hidden` on
   the service's recording entry, so backups carry it. Saving a hidden service in the editor
   keeps it hidden and does not publish it.
+- Song names are used exactly as stored in ChurchTools. The built-in parsing of one songbook
+  naming convention is gone, with the `book` / `number` fields in the published catalog. After
+  the update every published service shows as changed until the next publish.
+- Plain text items in the Ablauf count as songs only when they start with „Lied“. An unlinked
+  item that has just a songbook title needs the kind „Lied“ set in the editor; until then it is
+  left out on the next publish, and its time marks stay stored.
 
 ## 1.0.0
 
