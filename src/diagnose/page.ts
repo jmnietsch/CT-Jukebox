@@ -2,12 +2,27 @@
 // violations from before it loads are not seen.
 import './earlyCsp';
 import './diagnose.css';
+import { churchtoolsClient } from '@churchtools/churchtools-client';
+import { readCatalog } from '../store/jukeboxData';
+import { KvStore, type KvClient } from '../store/kv';
 import { contextPanel } from './contextPanel';
 import { kvPanel } from './kvPanel';
 import { sessionPanel } from './sessionPanel';
 import { youtubePanel } from './youtubePanel';
 import { h } from './dom';
+import { testSegment, type TestSegment } from './youtubeStates';
 import { report, reportMarkdown } from './report';
+
+const kv: KvClient = churchtoolsClient;
+
+/** What the playback test plays. Null also when the store can't be read: panel 4 shows why. */
+async function publishedSegment(key: string): Promise<TestSegment | null> {
+    try {
+        return testSegment(await readCatalog(await KvStore.open(kv, key)));
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Diagnostics page (?view=diagnose): checks the YouTube embed, response headers, session and
@@ -55,7 +70,7 @@ export async function mountDiagnose(app: HTMLElement, KEY: string, apiBase: stri
 
     const root = h('main', { class: 'diagnose' }, header);
     app.replaceChildren(root);
-    root.append(youtubePanel(), contextPanel());
+    root.append(youtubePanel(await publishedSegment(KEY)), contextPanel());
 
     const { el: sessionEl, session } = await sessionPanel(apiBase);
     root.append(sessionEl, kvPanel(KEY, session.label));

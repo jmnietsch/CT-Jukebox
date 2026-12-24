@@ -2,26 +2,36 @@ import { embedVerdict, type EmbedVerdict, type ViolationRecord } from './csp';
 import { badge, h, logList, replace, section, table, type Status } from './dom';
 import { onViolation, violations } from './earlyCsp';
 import { report } from './report';
-import { loadYouTubeApi, type YTPlayer } from './youtubeApi';
-import { embedUrl, errorName, isPlaybackProof, stateName, TEST_SEGMENT } from './youtubeStates';
+import { loadYouTubeApi, youTubeGlobals, type YouTubePlayer } from '../jukebox/player/youtube';
+import { embedUrl, errorName, isPlaybackProof, stateName, type TestSegment } from './youtubeStates';
 
 const VERDICT_TEXT: Record<EmbedVerdict, [Status, string]> = {
     ok: ['ok', 'YouTube-Einbettung funktioniert (Player hat Medien abgespielt).'],
-    'script-blocked': ['fail', 'Blockiert: CSP script-src verhindert die IFrame-API.'],
     'frame-blocked': ['fail', 'Blockiert: CSP frame-src/child-src verhindert YouTube-iframes.'],
     'youtube-error': ['fail', 'Der Player meldet einen YouTube-Fehler (siehe Log).'],
     pending: ['wait', 'Noch kein Ergebnis. „Segment abspielen“ klicken.'],
-    unclear: ['warn', 'Unklar: Player bereit, aber noch keine Wiedergabe. Abspielen klicken oder DevTools prüfen.'],
+    unclear: ['warn', 'Noch keine Wiedergabe. „Segment abspielen“ klicken oder DevTools prüfen.'],
 };
 
-export function youtubePanel(): HTMLElement {
+/**
+ * Plays `segment` the way the jukebox does. Without one (nothing published yet, or no right to
+ * read the catalog) there is nothing to play, and the panel says so.
+ */
+export function youtubePanel(segment: TestSegment | null): HTMLElement {
     const { root, body } = section(
         'youtube',
         '1. YouTube-Einbettung',
-        `Testvideo ${TEST_SEGMENT.videoId}. ` +
-            'A nutzt die IFrame-API, B und C sind reine iframes ohne Skript. ' +
-            'Geht A nicht, aber B, ist script-src das Problem. Gehen alle nicht, frame-src.',
+        'Spielt den neuesten veröffentlichten Abschnitt. A ist der Player der Jukebox, B und C sind reine ' +
+            'YouTube-iframes. Geht A nicht, aber B, liegt es an der Jukebox. Gehen alle nicht, an der ' +
+            'Einbettung (CSP frame-src) oder am Video.',
     );
+    if (!segment) {
+        const text = 'Kein veröffentlichter Abschnitt mit Video und Zeitmarken lesbar. Erst einen veröffentlichen.';
+        report.youtube = { verdict: 'no-segment', log: [text] };
+        body.append(h('p', { class: 'verdict' }, badge('warn', 'no-segment'), ' ', text));
+        return root;
+    }
+    const { title, ...range } = segment;
     const verdictEl = h('p', { class: 'verdict' });
     const log = logList();
     const violationsEl = h('div');
@@ -44,9 +54,9 @@ export function youtubePanel(): HTMLElement {
     }
     onViolation(update);
 
-    // A: IFrame API player.
+    // A: the jukebox's own player.
     const playerHost = h('div', { class: 'player' }, h('div', { id: 'yt-api-player' }));
-    let player: YTPlayer | null = null;
+    let player: YouTubePlayer | null = null;
     let poll = 0;
     const playBtn = h('button', { type: 'button', class: 'primary', disabled: true }, 'Segment abspielen');
     const muteBtn = h('button', { type: 'button', disabled: true }, 'Ton an/aus');
@@ -54,13 +64,13 @@ export function youtubePanel(): HTMLElement {
 
     playBtn.addEventListener('click', () => {
         if (!player) return;
-        log.add(`loadVideoById(${TEST_SEGMENT.videoId}, ${TEST_SEGMENT.startSeconds}–${TEST_SEGMENT.endSeconds})`);
-        player.loadVideoById({ ...TEST_SEGMENT });
+        log.add(`loadVideoById(${range.videoId}, ${range.startSeconds}–${range.endSeconds})`);
+        player.loadVideoById(range);
         window.clearInterval(poll);
         poll = window.setInterval(() => {
             if (!player) return;
             const t = player.getCurrentTime();
-            if (t >= TEST_SEGMENT.endSeconds - 0.25 && player.getPlayerState() === 1) {
+            if (t >= range.endSeconds - 0.25 && player.getPlayerState() === 1) {
                 player.pauseVideo();
                 log.add(`Ende erreicht bei ${t.toFixed(1)} s (per Intervall erzwungen)`, 'ok');
                 window.clearInterval(poll);
@@ -74,13 +84,13 @@ export function youtubePanel(): HTMLElement {
         else player.unMute();
     });
 
-    log.add(`Lade https://www.youtube.com/iframe_api, origin=${window.location.origin}`);
+    log.add(`Erzeuge Player, origin=${window.location.origin}`);
     loadYouTubeApi()
-        .then((YT) => {
-            log.add('iframe_api geladen, erzeuge Player', 'ok');
-            player = new YT.Player(document.getElementById('yt-api-player')!, {
+        .then(() => {
+            player = new (youTubeGlobals().YT!.Player)(playerHost.querySelector<HTMLElement>('#yt-api-player')!, {
                 width: '100%',
                 height: '100%',
+                videoId: '',
                 playerVars: { origin: window.location.origin, playsinline: 1, rel: 0 },
                 events: {
                     onReady: () => {
@@ -110,7 +120,7 @@ export function youtubePanel(): HTMLElement {
 
     // B and C: plain iframes, no script.
     const plain = (label: string, host: 'www.youtube.com' | 'www.youtube-nocookie.com') => {
-        const src = embedUrl(host, window.location.origin);
+        const src = embedUrl(host, window.location.origin, segment);
         const frame = h('iframe', {
             src,
             title: `YouTube ${label}`,
@@ -127,8 +137,9 @@ export function youtubePanel(): HTMLElement {
     };
 
     body.append(
+        h('p', {}, `Testabschnitt: ${title}, Video ${range.videoId}`),
         verdictEl,
-        h('h3', {}, 'A: IFrame Player API'),
+        h('h3', {}, 'A: Player der Jukebox'),
         playerHost,
         h('div', { class: 'row' }, playBtn, muteBtn),
         h(

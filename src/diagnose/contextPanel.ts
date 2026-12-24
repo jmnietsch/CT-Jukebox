@@ -4,8 +4,6 @@ import { permissionsPolicyFor, summarizeHeaders } from './headers';
 import { report } from './report';
 
 const PROBES: [string, string][] = [
-    ['script-src', 'https://www.youtube.com/iframe_api'],
-    ['script-src', 'https://www.youtube.com/s/player/x/www-widgetapi.js'],
     ['frame-src', 'https://www.youtube.com/embed/x'],
     ['frame-src', 'https://www.youtube-nocookie.com/embed/x'],
     ['img-src', 'https://i.ytimg.com/vi/x/hqdefault.jpg'],

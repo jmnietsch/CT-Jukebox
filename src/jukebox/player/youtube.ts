@@ -55,10 +55,7 @@ export interface YouTubeNamespace {
     ) => YouTubePlayer;
 }
 
-/**
- * The diagnostics page (src/diagnose/youtubeApi.ts) declares its own, smaller `window.YT` type. To avoid
- * conflicting global declarations, this module reads the globals through a typed view.
- */
+/** The globals of YouTube's IFrame API, read through a typed view. */
 interface YouTubeGlobals {
     YT?: YouTubeNamespace;
     onYouTubeIframeAPIReady?: () => void;

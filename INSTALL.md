@@ -141,7 +141,7 @@ move timings from a test instance to production.
 | Members see only „Hier erscheinen die Lieder, sobald …“ | Category rights missing on „Katalog“ (section 3), or nothing published yet. |
 | Verwaltung link missing for an editor | They lack „Abläufe sehen“ in ChurchTools. |
 | „Kalender nicht gefunden“ | Calendar name in Einstellungen differs from ChurchTools (spelling, spaces). |
-| Video doesn't play | Check the video is public or unlisted and allows embedding. `?view=diagnose` runs the embed and storage checks and copies a report. |
+| Video doesn't play | Check the video is public or unlisted and allows embedding. `?view=diagnose` plays the newest published segment, checks the storage and copies a report. |
 | „Quota“ error on lookups | Daily YouTube quota used up; wait until the next day or paste links by hand. |
 
 The diagnostics page `?view=diagnose` checks session, storage and the YouTube embed inside

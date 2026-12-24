@@ -22,6 +22,10 @@
   item that has just a songbook title needs the kind „Lied“ set in the editor; until then it is
   left out on the next publish, and its time marks stay stored.
 - Diagnostics page (`?view=diagnose`): the list of manual questions about menus and rights is gone.
+- Diagnostics page: the playback test plays the newest published segment with the jukebox's own
+  player. Before, it used a placeholder video and a YouTube script that ChurchTools blocks, so it
+  could not pass.
+- axios 1.23.0 (advisory GHSA-26pv-57r2-4g6r).
 
 ## 1.0.0
 

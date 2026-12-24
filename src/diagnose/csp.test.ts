@@ -84,9 +84,6 @@ describe('embedVerdict', () => {
     it('detects a frame-src block', () => {
         expect(embedVerdict({ ...base, violations: [v('frame-src')] })).toBe('frame-blocked');
     });
-    it('detects a script-src block', () => {
-        expect(embedVerdict({ ...base, violations: [v('script-src-elem')] })).toBe('script-blocked');
-    });
     it('reports ok when the API played', () => {
         expect(embedVerdict({ ...base, apiReady: true, apiPlayed: true })).toBe('ok');
     });
