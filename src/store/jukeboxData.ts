@@ -199,3 +199,37 @@ export async function publishCatalog(store: KvStore, services: CatalogService[])
         removed: diff.removed.length,
     };
 }
+
+/** Services the admin has not hidden, in their order: what gets published and counted. */
+export function withoutHidden(
+    services: CatalogService[],
+    recordings: ReadonlyMap<number, { data: RecordingEntry }>,
+): CatalogService[] {
+    return services.filter((service) => !recordings.get(service.eventId)?.data.hidden);
+}
+
+/**
+ * Hides a service in the Verwaltung, or shows it again. Works on the entry as it is stored now
+ * (time marks may have been saved in the editor meanwhile); a service without an entry gets
+ * one without a recording. Returns the stored value (undefined: nothing stored, nothing to show).
+ */
+export async function setServiceHidden(
+    store: KvStore,
+    eventId: number,
+    hidden: boolean,
+    now: Date = new Date(),
+): Promise<StoredValue<RecordingEntry> | undefined> {
+    const existing = (await readRecordings(store)).get(eventId);
+    if (!!existing?.data.hidden === hidden) return existing;
+    const entry: RecordingEntry = {
+        version: 1,
+        eventId,
+        youtubeVideoId: null,
+        timings: {},
+        ...existing?.data,
+        updatedAt: now.toISOString(),
+    };
+    if (hidden) entry.hidden = true;
+    else delete entry.hidden;
+    return saveRecording(store, entry, existing);
+}

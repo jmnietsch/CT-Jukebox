@@ -698,6 +698,169 @@ describe('admin page: filters', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// 3b. Hiding services
+// ---------------------------------------------------------------------------------------------
+
+describe('admin page: hiding services', () => {
+    const chips = (page: Page) => [...page.app.querySelectorAll<HTMLButtonElement>('.admin-chip')];
+    const hideButton = (page: Page, eventId: number) => page.row(eventId).querySelector<HTMLButtonElement>('.admin-hide')!;
+    const chip = (page: Page, label: string) => chips(page).find((c) => text(c).startsWith(label))!;
+
+    /**
+     * Claim: Every row has an eye button next to "Bearbeiten" that says what it does, and there is no "Ausgeblendet" filter while nothing is hidden.
+     * Checks: each of the three rows has a hide button with an svg icon; for 2075 it sits in the action cell with the edit link and its aria-label names the service date and "ausblenden"; the chips are the four usual ones.
+     */
+    it('offers a hide button per row', async () => {
+        const page = await mountPage();
+        for (const id of page.rowIds()) expect(hideButton(page, id).querySelector('svg')).not.toBeNull();
+        expect(page.rowIds()).toHaveLength(3);
+        const button = hideButton(page, NONE);
+        expect(button.closest('.admin-action')?.querySelector('a')?.textContent).toBe('Bearbeiten');
+        expect(button.getAttribute('aria-label')).toBe(
+            'Gottesdienst vom 29. November 2026 ausblenden (z. B. ohne Aufnahme): nicht im Katalog, nicht gezählt',
+        );
+        expect(chips(page).map((c) => text(c))).toEqual(['Alle 3', 'Ohne Aufnahme 1', 'Zeitmarken offen 1', 'Fertig 1']);
+    });
+
+    /**
+     * Claim: Hiding a service without a stored entry stores one marked hidden (no recording), takes the row out of the list and the counts, and lists it dimmed under a new "Ausgeblendet" filter.
+     * Checks: the stored entry for 2075 (hidden true, youtubeVideoId null, no timings), the rows and chip counts afterwards, the status line, and under "Ausgeblendet" the row with class is-hidden and the pill "Ausgeblendet".
+     */
+    it('hides a service from the list and the counts', async () => {
+        const page = await mountPage();
+        hideButton(page, NONE).click();
+        await flush();
+        await vi.waitFor(() => expect(page.rowIds()).toEqual([OPEN, DONE]));
+
+        const stored = storedRecordings(page.kv).find((entry) => entry.eventId === NONE)!;
+        expect(stored).toMatchObject({ eventId: NONE, hidden: true, youtubeVideoId: null });
+        expect(stored.timings).toEqual({});
+        expect(chips(page).map((c) => text(c))).toEqual(['Alle 2', 'Ohne Aufnahme 0', 'Zeitmarken offen 1', 'Fertig 1', 'Ausgeblendet 1']);
+        expect(page.mainStatus()).toBe(
+            '„Gottesdienst“ 29. November 2026 ausgeblendet. Wieder einblenden unter „Ausgeblendet“; für Hörer weg nach „Katalog veröffentlichen“.',
+        );
+
+        chip(page, 'Ausgeblendet').click();
+        expect(page.rowIds()).toEqual([NONE]);
+        expect(page.row(NONE).classList).toContain('is-hidden');
+        expect(text(page.pillOf(NONE))).toBe('Ausgeblendet');
+    });
+
+    /**
+     * Claim: Hiding keeps the service's recording and time marks.
+     * Checks: after hiding 2064 the stored entry still has its video id and the four timings, plus hidden: true.
+     */
+    it('keeps recording and time marks of a hidden service', async () => {
+        const page = await mountPage();
+        hideButton(page, DONE).click();
+        await vi.waitFor(() => expect(page.rowIds()).toEqual([NONE, OPEN]));
+        const stored = storedRecordings(page.kv).find((entry) => entry.eventId === DONE)!;
+        expect(stored.hidden).toBe(true);
+        expect(stored.youtubeVideoId).toBe('aaaaaaaaaaa');
+        expect(stored.timings).toEqual(doneRecording.timings);
+    });
+
+    /**
+     * Claim: Showing a hidden service again puts it back in the list and the counts, and the "Ausgeblendet" filter goes away when nothing is hidden.
+     * Checks: with 2070 stored as hidden, its row is only under "Ausgeblendet"; after its eye button there, the stored entry has no hidden field, the chips are the usual four with Alle 3, and "Alle" is selected again with all three rows.
+     */
+    it('shows a hidden service again', async () => {
+        const kv = seededKv();
+        kv.seed('recordings', { ...openRecording, hidden: true });
+        const page = await mountPage(kv);
+        expect(page.rowIds()).toEqual([NONE, DONE]);
+        chip(page, 'Ausgeblendet').click();
+        expect(page.rowIds()).toEqual([OPEN]);
+        expect(hideButton(page, OPEN).getAttribute('aria-label')).toBe('Gottesdienst vom 22. November 2026 wieder einblenden');
+
+        hideButton(page, OPEN).click();
+        await vi.waitFor(() => expect(page.rowIds()).toEqual([NONE, OPEN, DONE]));
+        expect('hidden' in storedRecordings(page.kv).find((entry) => entry.eventId === OPEN)!).toBe(false);
+        expect(chips(page).map((c) => text(c))).toEqual(['Alle 3', 'Ohne Aufnahme 1', 'Zeitmarken offen 1', 'Fertig 1']);
+        expect(chips(page)[0].getAttribute('aria-pressed')).toBe('true');
+    });
+
+    /**
+     * Claim: Publishing leaves hidden services out of the catalog, and removes a published service once it is hidden.
+     * Checks: with 2075 hidden, publishing writes 2064 and 2070 only; after hiding 2070 too, the publish pill counts it as unpublished, and publishing again removes it (status "1 entfernt").
+     */
+    it('publishes without hidden services and removes newly hidden ones', async () => {
+        const kv = seededKv();
+        kv.seed('recordings', { version: 1, eventId: NONE, youtubeVideoId: null, timings: {}, updatedAt: '', hidden: true });
+        const page = await mountPage(kv);
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+        expect(catalogIds(kv)).toEqual([DONE, OPEN]);
+        expect(text(page.publishPill())).toBe('Alles veröffentlicht');
+
+        hideButton(page, OPEN).click();
+        await vi.waitFor(() => expect(page.rowIds()).toEqual([DONE]));
+        expect(text(page.publishPill())).toBe('1 Gottesdienst mit unveröffentlichten Änderungen');
+
+        page.button('Katalog veröffentlichen').click();
+        await page.settled();
+        expect(catalogIds(kv)).toEqual([DONE]);
+        expect(page.mainStatus()).toBe('Katalog veröffentlicht: 0 neu, 0 geändert, 1 unverändert, 1 entfernt.');
+        expect(text(page.publishPill())).toBe('Alles veröffentlicht');
+    });
+
+    /**
+     * Claim: The recording search on YouTube skips hidden services; when only hidden ones lack a recording, YouTube is not asked.
+     * Checks: with YouTube set up and 2075 (the only one without recording) hidden, fetchChannelVideos is never called on load and the search button reports that all services have a recording.
+     */
+    it('does not search recordings for hidden services', async () => {
+        const kv = seededKv({ ...baseSettings, youtubeChannel: '@kanal', youtubeApiKey: 'AIzaTEST' });
+        kv.seed('recordings', { version: 1, eventId: NONE, youtubeVideoId: null, timings: {}, updatedAt: '', hidden: true });
+        const page = await mountPage(kv);
+        expect(fetchVideos).not.toHaveBeenCalled();
+        page.button('Aufnahmen suchen').click();
+        await page.settled();
+        expect(fetchVideos).not.toHaveBeenCalled();
+        expect(page.sectionStatus('YouTube-Kanal')).toBe('Alle Gottesdienste haben schon eine Aufnahme.');
+    });
+
+    /**
+     * Claim: A downloaded backup carries the hidden mark.
+     * Checks: after hiding 2075, the exported JSON has the entry for 2075 with hidden: true.
+     */
+    it('puts the hidden mark into the backup', async () => {
+        const page = await mountPage();
+        hideButton(page, NONE).click();
+        await vi.waitFor(() => expect(page.rowIds()).toEqual([OPEN, DONE]));
+        page.button('Sicherung herunterladen').click();
+        await page.settled();
+        const backup = JSON.parse(await downloads[0].blob.text()) as JukeboxBackup;
+        expect(backup.recordings.find((entry) => entry.eventId === NONE)?.hidden).toBe(true);
+    });
+
+    /**
+     * Claim: The list kept from the last visit leaves out what was hidden then, before the store is read again.
+     * Checks: after a first visit with 2070 hidden, a second mount shows only 2075 and 2064 at once (synchronously, while the table is still inert).
+     */
+    it('keeps hidden services out of the cached list', async () => {
+        const kv = seededKv();
+        kv.seed('recordings', { ...openRecording, hidden: true });
+        await mountPage(kv);
+        const app = document.createElement('div');
+        document.body.replaceChildren(app);
+        mountAdmin(app, {
+            api: ctApi(),
+            kv: kv.client,
+            extensionKey: 'lobpreis-jukebox',
+            jukeboxHref: 'index.html',
+            diagnoseHref: 'diagnose.html',
+            editorHref: (eventId) => `editor.html#${eventId}`,
+        });
+        const ids = [...app.querySelectorAll<HTMLAnchorElement>('tbody a[href^="editor.html#"]')].map((a) =>
+            Number(a.getAttribute('href')!.split('#')[1]),
+        );
+        expect(app.querySelector('tbody')!.hasAttribute('inert')).toBe(true);
+        expect(ids).toEqual([NONE, DONE]);
+        await flush();
+    });
+});
+
+// ---------------------------------------------------------------------------------------------
 // 4. Settings
 // ---------------------------------------------------------------------------------------------
 

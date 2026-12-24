@@ -19,6 +19,8 @@ export interface PreviewCache {
     calendarNames: string[];
     summary: string;
     services: CatalogService[];
+    /** Services the admin had hidden, so the cached list doesn't show them for a moment. */
+    hiddenIds?: number[];
     /** Missing when the browser had no room for it. */
     snapshot?: SourceSnapshot;
 }
@@ -89,6 +91,9 @@ export function readPreviewCache(scope: string, storage: Storage | null = browse
             calendarNames: parsed.calendarNames,
             summary: parsed.summary,
             services: parsed.services,
+            ...(Array.isArray(parsed.hiddenIds) && parsed.hiddenIds.every((id) => Number.isSafeInteger(id))
+                ? { hiddenIds: parsed.hiddenIds }
+                : {}),
         };
     } catch {
         return null;

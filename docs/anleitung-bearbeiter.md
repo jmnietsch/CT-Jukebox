@@ -29,6 +29,12 @@ Nach jedem Gottesdienst, sobald die Aufnahme auf YouTube ist (ca. 10 Minuten):
 Fehlt der Gottesdienst in der Liste, hat er noch keinen Ablaufplan oder liegt vor dem Datum in
 den Einstellungen.
 
+Gibt es von einem Gottesdienst keine Aufnahme, oder soll er nicht in der Jukebox stehen: das
+**Auge** neben „Bearbeiten“ blendet ihn aus. Er zählt dann nicht mehr mit, bekommt keine
+Vorschläge und verschwindet nach **„Katalog veröffentlichen“** für Hörer. Unter dem Filter
+**„Ausgeblendet“** steht er weiter; dort holt ihn das Auge zurück. Aufnahme und Zeitmarken
+bleiben erhalten, und die Sicherung enthält die Markierung.
+
 ## Lieder markieren im Editor
 
 Links steht der Ablaufplan, in der Mitte das Video, rechts die Angaben zum gewählten Abschnitt.

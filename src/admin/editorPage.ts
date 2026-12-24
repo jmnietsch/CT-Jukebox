@@ -1395,6 +1395,7 @@ class Editor {
                 now: new Date(),
                 by: this.data.by,
                 videoTitle: this.videoTitle,
+                hidden: this.loaded?.data.hidden,
             });
             this.loaded = await saveRecordingChecked(this.store, entry, this.loaded, force);
             const service = buildCatalogService({
@@ -1404,13 +1405,17 @@ class Editor {
                 recording: entry,
                 settings: this.data.settings,
             });
-            await publishService(this.store, service);
+            // A service hidden in the Verwaltung stays out of the catalog.
+            if (!entry.hidden) await publishService(this.store, service);
             this.dirty = false;
             this.forceButton.hidden = true;
             const timed = service.segments.filter((segment) => segment.timing).length;
             this.setStatus(
-                t('Gespeichert und veröffentlicht: {timed} von {count} Abschnitten mit Zeitmarke. ', { timed, count: service.segments.length }) +
-                    t('In der Jukebox sichtbar nach Neuladen der Seite. '),
+                entry.hidden
+                    ? t('Gespeichert: {timed} von {count} Abschnitten mit Zeitmarke. ', { timed, count: service.segments.length }) +
+                          t('Der Gottesdienst ist in der Verwaltung ausgeblendet und wird nicht veröffentlicht. ')
+                    : t('Gespeichert und veröffentlicht: {timed} von {count} Abschnitten mit Zeitmarke. ', { timed, count: service.segments.length }) +
+                          t('In der Jukebox sichtbar nach Neuladen der Seite. '),
             );
             this.status.append(el('a', { href: this.options.adminHref }, t('Zurück zur Verwaltung')));
         } catch (error) {

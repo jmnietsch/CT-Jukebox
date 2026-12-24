@@ -47,6 +47,19 @@ describe('backup', () => {
         expect(odd.settings).toEqual(settings);
     });
 
+    /**
+     * Claim: A service hidden in the Verwaltung stays hidden through a backup; only `true` counts as hidden.
+     * Checks: an entry with hidden: true parses with hidden: true; one with hidden: "yes" parses without the field; a plain entry gets no field.
+     */
+    it('keeps hidden services hidden', () => {
+        const backup = buildBackup(settings, [{ ...entry(1), hidden: true }, entry(2)], { host: 'example.church.tools', extensionKey: 'jukebox' });
+        const parsed = parseBackup(JSON.parse(JSON.stringify(backup)));
+        expect(parsed.recordings[0].hidden).toBe(true);
+        expect('hidden' in parsed.recordings[1]).toBe(false);
+        const odd = parseBackup({ ...JSON.parse(JSON.stringify(backup)), recordings: [{ ...entry(1), hidden: 'yes' }] });
+        expect('hidden' in odd.recordings[0]).toBe(false);
+    });
+
     it('rejects foreign and broken files with a message', () => {
         expect(() => parseBackup({ foo: 1 })).toThrow(/keine Sicherung/);
         const base = buildBackup(null, [entry(1)], { host: '', extensionKey: '' });

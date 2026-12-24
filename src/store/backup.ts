@@ -181,6 +181,7 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
         entry.updatedBy = { personId: by.personId, name: by.name };
     }
     if (typeof value.videoTitle === 'string' && value.videoTitle.trim()) entry.videoTitle = value.videoTitle.trim();
+    if (value.hidden === true) entry.hidden = true;
     return entry;
 }
 

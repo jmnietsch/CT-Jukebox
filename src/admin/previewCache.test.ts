@@ -41,6 +41,18 @@ describe('preview cache', () => {
     });
 
     /**
+     * Claim: The ids of hidden services are kept with the list; a broken list of ids is dropped, the rest of the cache stays.
+     * Checks: hiddenIds [2064] reads back; hiddenIds ["x"] reads back as the cache without hiddenIds.
+     */
+    it('keeps the hidden services with the list', () => {
+        const storage = memoryStorage();
+        writePreviewCache('jukebox:u17', { ...cache, hiddenIds: [2064] }, storage);
+        expect(readPreviewCache('jukebox:u17', storage)?.hiddenIds).toEqual([2064]);
+        writePreviewCache('jukebox:u17', { ...cache, hiddenIds: ['x' as unknown as number] }, storage);
+        expect(readPreviewCache('jukebox:u17', storage)).toEqual(cache);
+    });
+
+    /**
      * Claim: The cache of one person is not read for another person, nor for another extension key.
      * Checks: a list written under the scope of key "jukebox" and person 17 is read back under that scope and is null for person 18, for no person, and for the key "jukebox-sermon".
      */
