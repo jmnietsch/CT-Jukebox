@@ -44,7 +44,10 @@ function setup(): Harness {
     const widgetId = Number(new URL(iframe.src).searchParams.get('widgetid'));
     const sent: Harness['sent'] = [];
     vi.spyOn(iframe.contentWindow!, 'postMessage').mockImplementation(((message: unknown, targetOrigin: unknown) => {
-        sent.push({ message: JSON.parse(String(message)) as Record<string, unknown>, targetOrigin: String(targetOrigin) });
+        sent.push({
+            message: JSON.parse(String(message)) as Record<string, unknown>,
+            targetOrigin: String(targetOrigin),
+        });
     }) as Window['postMessage']);
     return {
         player,
@@ -200,7 +203,11 @@ describe('EmbedPlayer: state from the embed', () => {
         expect(h.player.getPlayerState()).toBe(-1);
         h.fromPlayer(JSON.stringify({ event: 'initialDelivery', id: h.widgetId, info: { duration: 300, volume: 80 } }));
         h.fromPlayer(
-            JSON.stringify({ event: 'infoDelivery', id: h.widgetId, info: { currentTime: 61.2, muted: true, playerState: 1 } }),
+            JSON.stringify({
+                event: 'infoDelivery',
+                id: h.widgetId,
+                info: { currentTime: 61.2, muted: true, playerState: 1 },
+            }),
         );
         expect(h.player.getDuration()).toBe(300);
         expect(h.player.getVolume()).toBe(80);

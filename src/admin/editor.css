@@ -1,56 +1,56 @@
 /* Timing editor (?view=editor). Builds on admin.css and the jukebox's base.css tokens. */
 
 .admin-log.is-error {
-  color: var(--danger);
+    color: var(--danger);
 }
 
 /* Top card (E8): breadcrumb, title, recording and the Ablaufplan link on one row. */
 .editor-breadcrumb {
-  display: inline-block;
-  margin-bottom: 6px;
-  font-size: 0.85rem;
-  text-decoration: none;
+    display: inline-block;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+    text-decoration: none;
 }
 
 .editor-head-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px 20px;
 }
 
 .editor-video-label {
-  display: flex;
-  flex: 0 1 46ch;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-width: 0;
-  font-size: 0.875rem;
+    display: flex;
+    flex: 0 1 46ch;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    min-width: 0;
+    font-size: 0.875rem;
 }
 
 .editor-video-label .field-control {
-  flex: 1 1 18ch;
-  min-width: 0;
+    flex: 1 1 18ch;
+    min-width: 0;
 }
 
 .editor-head h1 {
-  margin-bottom: 12px;
+    margin-bottom: 12px;
 }
 
 .editor-head-row {
-  align-items: center;
+    align-items: center;
 }
 
 .editor-ct-link {
-  padding: 10px 0;
-  font-size: 0.875rem;
+    padding: 10px 0;
+    font-size: 0.875rem;
 }
 
 .editor-head .admin-muted:not(:empty) {
-  display: block;
-  margin-top: 6px;
-  font-size: 0.85rem;
+    display: block;
+    margin-top: 6px;
+    font-size: 0.85rem;
 }
 
 /*
@@ -58,599 +58,598 @@
  * below both. On narrow screens the DOM order applies: player, Zeitmarke, list, details.
  */
 .editor-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
 }
 
 .editor .card {
-  min-width: 0;
+    min-width: 0;
 }
 
 .editor-main {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
+    display: grid;
+    gap: 16px;
+    min-width: 0;
 }
 
 @media (min-width: 900px) {
-  .editor-layout {
-    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
-    align-items: start;
-  }
+    .editor-layout {
+        grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+        align-items: start;
+    }
 
-  /* Sticky inside the two-column block only, so it never covers the details below. */
-  .editor-list {
-    position: sticky;
-    top: 16px;
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100vh - 96px);
-  }
+    /* Sticky inside the two-column block only, so it never covers the details below. */
+    .editor-list {
+        position: sticky;
+        top: 16px;
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 96px);
+    }
 
-  .editor-list .editor-items {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
+    .editor-list .editor-items {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+    }
 }
 
 .editor-player {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  /* Leaves room for the Zeitmarke block on laptop screens; YouTube letterboxes the video. */
-  max-height: 38vh;
-  width: 100%;
-  background: #000;
-  border-radius: var(--radius-md, 8px);
-  overflow: hidden;
+    position: relative;
+    aspect-ratio: 16 / 9;
+    /* Leaves room for the Zeitmarke block on laptop screens; YouTube letterboxes the video. */
+    max-height: 38vh;
+    width: 100%;
+    background: #000;
+    border-radius: var(--radius-md, 8px);
+    overflow: hidden;
 }
 
 /* Same as the jukebox: no light box in the dark theme before the video has loaded. */
 .editor-player iframe {
-  color-scheme: light;
+    color-scheme: light;
 }
 
 .editor-player iframe,
 .editor-player .editor-player-box {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
 }
 
 .editor-timeline-block {
-  margin-top: 12px;
+    margin-top: 12px;
 }
 
 .editor-timeline {
-  width: 100%;
-  height: 8px;
-  appearance: none;
-  border-radius: 4px;
-  background: var(--track);
+    width: 100%;
+    height: 8px;
+    appearance: none;
+    border-radius: 4px;
+    background: var(--track);
 }
 
 .editor-timeline-ends {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
 .editor-transport {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
 }
 
 .editor-clock {
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
 }
 
 .editor-hint {
-  margin: 8px 0 0;
-  font-size: 0.8rem;
+    margin: 8px 0 0;
+    font-size: 0.8rem;
 }
 
 /* E10: one short muted line; no keyboard on touch devices. */
 .editor-keys {
-  margin: 8px 0 0;
-  font-size: 0.75rem;
+    margin: 8px 0 0;
+    font-size: 0.75rem;
 }
 
 @media (hover: none) {
-  .editor-keys {
-    display: none;
-  }
+    .editor-keys {
+        display: none;
+    }
 }
 
 /* E4: mark buttons are accent outlines; only "Speichern" is filled. */
 .admin .editor-accent:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent-text);
+    border-color: var(--accent);
+    color: var(--accent-text);
 }
 
 .editor-listen {
-  width: 44px;
-  padding: 0;
-  font-size: 0.85rem;
+    width: 44px;
+    padding: 0;
+    font-size: 0.85rem;
 }
 
 .editor-small {
-  padding: 4px 10px;
-  min-height: 0;
-  font-size: 0.85rem;
+    padding: 4px 10px;
+    min-height: 0;
+    font-size: 0.85rem;
 }
 
 .editor-marks {
-  display: grid;
-  gap: 12px;
+    display: grid;
+    gap: 12px;
 }
 
 .editor-marks-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
 .editor-marks-title {
-  flex: 1 1 auto;
-  min-width: 0;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .admin .editor-selected-title {
-  margin: 0;
-  font-size: 1.15rem;
-  overflow-wrap: anywhere;
+    margin: 0;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
 }
 
 .editor-selected-meta {
-  margin: 2px 0 0;
-  font-size: 0.8rem;
+    margin: 2px 0 0;
+    font-size: 0.8rem;
 }
 
 .editor-step {
-  flex: 0 0 auto;
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  font-size: 1.3rem;
-  line-height: 1;
+    flex: 0 0 auto;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 1.3rem;
+    line-height: 1;
 }
 
 .editor-mark-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
 }
 
 @media (max-width: 480px) {
-  .editor-mark-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
+    .editor-mark-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .editor-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 8px;
 }
 
 .editor-fields label {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  font-size: 0.85rem;
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    font-size: 0.85rem;
 }
 
 .editor-fields .field-control {
-  width: 100%;
-  min-width: 0;
+    width: 100%;
+    min-width: 0;
 }
 
 @media (max-width: 480px) {
-  .editor-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+    .editor-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .editor-mark {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm, 6px);
 }
 
 .editor-mark-label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
 }
 
 .editor-mark-value {
-  font-size: 1.6rem;
-  font-weight: 600;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
 }
 
 .editor-mark-buttons {
-  display: flex;
-  gap: 6px;
+    display: flex;
+    gap: 6px;
 }
 
 .editor-mark-buttons .editor-accent {
-  flex: 1 1 auto;
+    flex: 1 1 auto;
 }
 
 .editor-nudges {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
 }
 
 .admin .editor-nudges .button {
-  min-width: 0;
-  padding: 4px 0;
-  font-size: 0.8rem;
+    min-width: 0;
+    padding: 4px 0;
+    font-size: 0.8rem;
 }
 
 .editor-gain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
 }
 
 .editor-gain input {
-  flex: 1 1 120px;
-  max-width: 360px;
+    flex: 1 1 120px;
+    max-width: 360px;
 }
 
 .editor-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
 }
 
 .editor-item-header {
-  margin-top: 10px;
-  padding: 4px 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+    margin-top: 10px;
+    padding: 4px 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
 }
 
 .editor-items {
-  position: relative;
+    position: relative;
 }
 
 .editor-item-button {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm, 6px);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm, 6px);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
 }
 
 .editor-item-button:hover {
-  background: var(--surface-subtle);
+    background: var(--surface-subtle);
 }
 
-.editor-item-button[aria-current="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.editor-item-button[aria-current='true'] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
 }
 
 .editor-item.is-other .editor-item-title {
-  color: var(--text-muted);
+    color: var(--text-muted);
 }
 
 .editor-item-title {
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
 }
 
 /* Kind chip, only for segments that are not songs. */
 .editor-kind {
-  display: inline-block;
-  padding: 0 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  text-decoration: none;
-  vertical-align: 1px;
+    display: inline-block;
+    padding: 0 7px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    text-decoration: none;
+    vertical-align: 1px;
 }
 
 .editor-progress {
-  margin: 0;
-  color: var(--warning);
-  font-size: 0.85rem;
-  font-weight: 600;
+    margin: 0;
+    color: var(--warning);
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 
 .editor-progress.is-done {
-  color: var(--success);
+    color: var(--success);
 }
 
 .editor-list .admin-actions {
-  margin: 8px 0 4px;
+    margin: 8px 0 4px;
 }
 
 /* Disclosures: "Mehr" in the list, "Weitere Optionen" in the details (E3, E7). */
 .editor-more {
-  margin: 4px 0 8px;
+    margin: 4px 0 8px;
 }
 
 .editor-more summary {
-  width: fit-content;
-  padding: 6px 0;
-  color: var(--accent);
-  cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 600;
+    width: fit-content;
+    padding: 6px 0;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 600;
 }
 
 .editor-more-body {
-  display: grid;
-  gap: 10px;
-  padding: 6px 0 4px;
+    display: grid;
+    gap: 10px;
+    padding: 6px 0 4px;
 }
 
 .editor-more-body .admin-hint {
-  margin: 0;
+    margin: 0;
 }
 
 .editor-tool {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
+    display: grid;
+    justify-items: start;
+    gap: 4px;
 }
 
 .editor-details {
-  display: grid;
-  gap: 12px;
+    display: grid;
+    gap: 12px;
 }
 
 .editor-details h2 {
-  margin: 0;
+    margin: 0;
 }
 
 .editor-item-timing {
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
 .editor-item-timing.is-done {
-  color: var(--success);
+    color: var(--success);
 }
 
 .editor-item-timing.is-missing {
-  color: var(--warning);
+    color: var(--warning);
 }
 
-
 .editor-orphan-list {
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  list-style: none;
+    display: grid;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
 }
 
 .editor-orphan-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
 }
 
 /* E5: a slim one-row bar at the bottom; the page has room for it. */
 .admin.editor {
-  padding-bottom: 96px;
+    padding-bottom: 96px;
 }
 
 .editor-savebar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 10px max(16px, calc((100% - 1100px) / 2 + 16px));
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: 0 -6px 20px rgb(0 0 0 / 12%);
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 10px max(16px, calc((100% - 1100px) / 2 + 16px));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 12%);
 }
 
 .editor-savebar .admin-log {
-  flex: 1 1 240px;
-  margin: 0;
-  max-height: 30vh;
-  overflow-y: auto;
+    flex: 1 1 240px;
+    margin: 0;
+    max-height: 30vh;
+    overflow-y: auto;
 }
 
 .editor-savebar.is-confirming > .button {
-  display: none;
+    display: none;
 }
 
 .editor-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
 }
 
 .editor-confirm[hidden] {
-  display: none;
+    display: none;
 }
 
 .admin .editor-danger:not(:disabled) {
-  border-color: var(--danger);
-  color: var(--danger);
+    border-color: var(--danger);
+    color: var(--danger);
 }
 
 .editor-dirty {
-  font-size: 0.85rem;
-  color: var(--success);
+    font-size: 0.85rem;
+    color: var(--success);
 }
 
 .editor-dirty.is-dirty {
-  color: var(--warning);
+    color: var(--warning);
 }
 
 @media (max-width: 700px) {
-  .admin.editor {
-    padding-bottom: 150px;
-  }
+    .admin.editor {
+        padding-bottom: 150px;
+    }
 
-  .editor-savebar {
-    padding: 8px 10px;
-  }
+    .editor-savebar {
+        padding: 8px 10px;
+    }
 
-  .editor-savebar .button {
-    min-height: 40px;
-    padding: 0 12px;
-  }
+    .editor-savebar .button {
+        min-height: 40px;
+        padding: 0 12px;
+    }
 }
 
 .editor-fields .editor-wide {
-  grid-column: 1 / -1;
+    grid-column: 1 / -1;
 }
 
 .editor-song {
-  display: grid;
-  gap: 6px;
-  font-size: 0.85rem;
+    display: grid;
+    gap: 6px;
+    font-size: 0.85rem;
 }
 
 .editor-song label {
-  display: grid;
-  gap: 4px;
+    display: grid;
+    gap: 4px;
 }
 
 .editor-song-linked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
 }
 
 .editor-song-results {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-  max-height: 220px;
-  overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+    max-height: 220px;
+    overflow-y: auto;
 }
 
 .editor-song-pick {
-  width: 100%;
-  text-align: left;
-  justify-content: flex-start;
+    width: 100%;
+    text-align: left;
+    justify-content: flex-start;
 }
 
 .editor-list-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
 }
 
 .editor-list-head h2 {
-  margin: 0;
+    margin: 0;
 }
 
 .editor-item.is-part .editor-item-button {
-  padding-left: 28px;
+    padding-left: 28px;
 }
 
 .editor-item.is-part .editor-item-title::before {
-  content: "↳ ";
-  color: var(--text-muted);
+    content: '↳ ';
+    color: var(--text-muted);
 }
 
 .editor-team {
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  font-size: 0.9rem;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm, 6px);
+    font-size: 0.9rem;
 }
 
 .editor-team legend {
-  padding: 0 4px;
-  font-size: 0.85rem;
+    padding: 0 4px;
+    font-size: 0.85rem;
 }
 
 .editor-team-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
 }
 
 .editor-team-person {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
 }
 
 .editor-hidden-field[hidden] {
-  display: none;
+    display: none;
 }
 
 .editor-hidden-field {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  font-size: 0.85rem;
-  cursor: pointer;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: 0.85rem;
+    cursor: pointer;
 }
 
 .editor-item.is-hidden .editor-item-title {
-  text-decoration: line-through;
-  color: var(--text-muted);
+    text-decoration: line-through;
+    color: var(--text-muted);
 }
 
 .editor-item-timing.is-suggested {
-  color: var(--warning, #b7791f);
-  font-style: italic;
+    color: var(--warning, #b7791f);
+    font-style: italic;
 }
 
 .editor-suggestion-note {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  background: color-mix(in srgb, var(--warning, #b7791f) 14%, transparent);
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    background: color-mix(in srgb, var(--warning, #b7791f) 14%, transparent);
 }

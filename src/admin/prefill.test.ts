@@ -10,11 +10,13 @@ const items: PrefillItem[] = [
 
 describe('parseChapters', () => {
     it('reads timestamp lines', () => {
-        expect(parseChapters('Intro\n0:00 Begrüßung\n05:12 - Groß ist unser Gott\n1:02:03 Segen\n7:99 kaputt')).toEqual([
-            { startSec: 0, title: 'Begrüßung' },
-            { startSec: 312, title: 'Groß ist unser Gott' },
-            { startSec: 3723, title: 'Segen' },
-        ]);
+        expect(parseChapters('Intro\n0:00 Begrüßung\n05:12 - Groß ist unser Gott\n1:02:03 Segen\n7:99 kaputt')).toEqual(
+            [
+                { startSec: 0, title: 'Begrüßung' },
+                { startSec: 312, title: 'Groß ist unser Gott' },
+                { startSec: 3723, title: 'Segen' },
+            ],
+        );
     });
 });
 
@@ -44,7 +46,9 @@ describe('prefillMarks', () => {
     });
 
     it('prefers chapters and ends at the next chapter', () => {
-        const chapters = parseChapters('0:00 Begrüßung\n6:10 Groß ist unser Gott\n10:30 Das ist mein König\n12:00 Gebet');
+        const chapters = parseChapters(
+            '0:00 Begrüßung\n6:10 Groß ist unser Gott\n10:30 Das ist mein König\n12:00 Gebet',
+        );
         const marks = prefillMarks({ items, anchors: [], liveStart: null, chapters, videoDuration: 5000 });
         expect(marks.get('1')).toEqual({ startSec: 370, endSec: 630, source: 'chapter' });
         expect(marks.get('2')).toEqual({ startSec: 630, endSec: 720, source: 'chapter' });
@@ -52,7 +56,13 @@ describe('prefillMarks', () => {
     });
 
     it('keeps marks inside the video', () => {
-        const marks = prefillMarks({ items, anchors: [], liveStart: '2026-11-08T08:55:00Z', chapters: [], videoDuration: 2000 });
+        const marks = prefillMarks({
+            items,
+            anchors: [],
+            liveStart: '2026-11-08T08:55:00Z',
+            chapters: [],
+            videoDuration: 2000,
+        });
         expect(marks.get('3')?.endSec).toBe(2000);
     });
 });

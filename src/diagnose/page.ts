@@ -1,28 +1,25 @@
-// Registers the CSP violation listeners. Since Phase 1 this page is loaded on demand
-// (?view=diagnose), so violations from before it loads are not seen.
+// Registers the CSP violation listeners. This page is loaded on demand (?view=diagnose), so
+// violations from before it loads are not seen.
 import './earlyCsp';
-import './spike.css';
-import { contextPanel } from '../panels/contextPanel';
-import { kvPanel } from '../panels/kvPanel';
-import { navPanel } from '../panels/navPanel';
-import { sessionPanel } from '../panels/sessionPanel';
-import { youtubePanel } from '../panels/youtubePanel';
+import './diagnose.css';
+import { contextPanel } from './contextPanel';
+import { kvPanel } from './kvPanel';
+import { sessionPanel } from './sessionPanel';
+import { youtubePanel } from './youtubePanel';
 import { h } from './dom';
 import { report, reportMarkdown } from './report';
 
-/*
- * Phase-0 spike page. Based on src/main.ts from churchtools/extension-boilerplate (aaddfe6):
- * base URL from window.settings, VITE_KEY. Dev login is done by the Vite proxy instead
- * (login token header added server-side, see vite.config.ts), so no credentials reach the bundle.
+/**
+ * Diagnostics page (?view=diagnose): checks the YouTube embed, response headers, session and
+ * key-value store inside ChurchTools. Opened from the Verwaltung; results can be copied as a report.
  */
-
-export async function mountSpike(app: HTMLElement, KEY: string, apiBase: string): Promise<void> {
-
+export async function mountDiagnose(app: HTMLElement, KEY: string, apiBase: string): Promise<void> {
     report.meta = {
         Zeit: new Date().toISOString(),
         Extension: `${KEY} (Build ${import.meta.env.MODE})`,
         'API-Basis': apiBase,
-        'base_url aus window.settings': (window as { settings?: { base_url?: string } }).settings?.base_url ?? '(nicht gesetzt)',
+        'base_url aus window.settings':
+            (window as { settings?: { base_url?: string } }).settings?.base_url ?? '(nicht gesetzt)',
     };
 
     const copyStatus = h('span', { class: 'muted' });
@@ -43,7 +40,7 @@ export async function mountSpike(app: HTMLElement, KEY: string, apiBase: string)
 
     const header = h(
         'header',
-        { class: 'spike-header' },
+        { class: 'diagnose-header' },
         h('p', {}, h('a', { href: `${window.location.pathname}?view=admin` }, '‹ Zur Verwaltung')),
         h('h1', {}, 'Diagnose'),
         h(
@@ -56,10 +53,10 @@ export async function mountSpike(app: HTMLElement, KEY: string, apiBase: string)
         reportBox,
     );
 
-    const root = h('main', { class: 'spike' }, header);
+    const root = h('main', { class: 'diagnose' }, header);
     app.replaceChildren(root);
     root.append(youtubePanel(), contextPanel());
 
     const { el: sessionEl, session } = await sessionPanel(apiBase);
-    root.append(sessionEl, kvPanel(KEY, session.label), navPanel());
+    root.append(sessionEl, kvPanel(KEY, session.label));
 }

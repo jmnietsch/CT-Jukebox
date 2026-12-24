@@ -1,5 +1,5 @@
-/* Scoped under .spike so it doesn't fight ChurchTools' own styles if the page isn't framed. */
-.spike {
+/* Scoped under .diagnose so it doesn't fight ChurchTools' own styles if the page isn't framed. */
+.diagnose {
     --bg: #f3f5f8;
     --ink: #0f1b2d;
     --muted: #5b6678;
@@ -14,45 +14,49 @@
     padding: 16px;
     background: var(--bg);
     color: var(--ink);
-    font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font:
+        15px/1.5 system-ui,
+        -apple-system,
+        'Segoe UI',
+        sans-serif;
 }
-.spike *,
-.spike *::before,
-.spike *::after {
+.diagnose *,
+.diagnose *::before,
+.diagnose *::after {
     box-sizing: inherit;
 }
-.spike h1 {
+.diagnose h1 {
     font-size: 1.5rem;
     margin: 0 0 8px;
 }
-.spike h2 {
+.diagnose h2 {
     font-size: 1.2rem;
     margin: 0 0 4px;
 }
-.spike h3 {
+.diagnose h3 {
     font-size: 1rem;
     margin: 16px 0 6px;
 }
-.spike .spike-header,
-.spike .panel {
+.diagnose .diagnose-header,
+.diagnose .panel {
     background: #fff;
     border: 1px solid var(--line);
     border-radius: 8px;
     padding: 16px;
     margin-bottom: 16px;
 }
-.spike .intro,
-.spike .muted {
+.diagnose .intro,
+.diagnose .muted {
     color: var(--muted);
 }
-.spike .row {
+.diagnose .row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     margin: 8px 0;
 }
-.spike button {
+.diagnose button {
     min-height: 44px;
     padding: 0 16px;
     border: 1px solid var(--line);
@@ -62,57 +66,57 @@
     font: inherit;
     cursor: pointer;
 }
-.spike button.primary {
+.diagnose button.primary {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
 }
-.spike button:disabled {
+.diagnose button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
-.spike .player {
+.diagnose .player {
     position: relative;
     width: 100%;
     max-width: 640px;
     aspect-ratio: 16 / 9;
     background: #000;
 }
-.spike .player iframe,
-.spike .player > div {
+.diagnose .player iframe,
+.diagnose .player > div {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     border: 0;
 }
-.spike .grid2 {
+.diagnose .grid2 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: 16px;
 }
-.spike figure {
+.diagnose figure {
     margin: 0;
 }
-.spike figcaption {
+.diagnose figcaption {
     font-size: 12px;
     color: var(--muted);
     word-break: break-all;
 }
-.spike table {
+.diagnose table {
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
 }
-.spike th,
-.spike td {
+.diagnose th,
+.diagnose td {
     text-align: left;
     vertical-align: top;
     padding: 4px 8px;
     border-bottom: 1px solid var(--line);
     word-break: break-word;
 }
-.spike .badge {
+.diagnose .badge {
     display: inline-block;
     padding: 1px 8px;
     border-radius: 999px;
@@ -121,33 +125,51 @@
     color: #fff;
     white-space: nowrap;
 }
-.spike .badge-ok { background: var(--ok); }
-.spike .badge-fail { background: var(--fail); }
-.spike .badge-warn { background: var(--warn); }
-.spike .badge-wait,
-.spike .badge-info { background: var(--muted); }
-.spike .verdict {
+.diagnose .badge-ok {
+    background: var(--ok);
+}
+.diagnose .badge-fail {
+    background: var(--fail);
+}
+.diagnose .badge-warn {
+    background: var(--warn);
+}
+.diagnose .badge-wait,
+.diagnose .badge-info {
+    background: var(--muted);
+}
+.diagnose .verdict {
     font-size: 1.05rem;
 }
-.spike .log {
-    font: 12px/1.4 ui-monospace, Consolas, monospace;
+.diagnose .log {
+    font:
+        12px/1.4 ui-monospace,
+        Consolas,
+        monospace;
     max-height: 240px;
     overflow: auto;
     padding-left: 24px;
 }
-.spike .log-ok { color: var(--ok); }
-.spike .log-fail { color: var(--fail); }
-.spike pre.json,
-.spike textarea.report {
+.diagnose .log-ok {
+    color: var(--ok);
+}
+.diagnose .log-fail {
+    color: var(--fail);
+}
+.diagnose pre.json,
+.diagnose textarea.report {
     width: 100%;
     max-height: 320px;
     overflow: auto;
-    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    font:
+        12px/1.4 ui-monospace,
+        Consolas,
+        monospace;
     background: var(--bg);
     padding: 8px;
     border: 1px solid var(--line);
     white-space: pre-wrap;
 }
-.spike details {
+.diagnose details {
     margin-top: 12px;
 }

@@ -25,7 +25,9 @@ describe('parseChannel', () => {
         expect(parseChannel('example-church')).toEqual({ handle: '@example-church' });
         expect(parseChannel('https://www.youtube.com/@example-church/streams')).toEqual({ handle: '@example-church' });
         expect(parseChannel('UCabcdefghijklmnopqrstuv')).toEqual({ id: 'UCabcdefghijklmnopqrstuv' });
-        expect(parseChannel('youtube.com/channel/UCabcdefghijklmnopqrstuv')).toEqual({ id: 'UCabcdefghijklmnopqrstuv' });
+        expect(parseChannel('youtube.com/channel/UCabcdefghijklmnopqrstuv')).toEqual({
+            id: 'UCabcdefghijklmnopqrstuv',
+        });
         expect(parseChannel('https://www.youtube.com/watch?v=abc')).toBeNull();
         expect(parseChannel('')).toBeNull();
     });
@@ -70,13 +72,25 @@ describe('suggestRecordings', () => {
     });
 
     it('uses the date in the title when the upload is from another day', () => {
-        const videos = [video({ videoId: 'titled', title: 'Gottesdienst 25.01.2026 - Aufbruch', publishedAt: '2026-01-27T10:00:00Z' })];
-        expect(suggestRecordings([sunday], videos).get(10)).toMatchObject({ videoId: 'titled', matchedBy: 'titleDate', confidence: 'high' });
+        const videos = [
+            video({
+                videoId: 'titled',
+                title: 'Gottesdienst 25.01.2026 - Aufbruch',
+                publishedAt: '2026-01-27T10:00:00Z',
+            }),
+        ];
+        expect(suggestRecordings([sunday], videos).get(10)).toMatchObject({
+            videoId: 'titled',
+            matchedBy: 'titleDate',
+            confidence: 'high',
+        });
     });
 
     it('rates same-day uploads by title', () => {
         expect(suggestRecordings([sunday], [video({ videoId: 'a' })]).get(10)?.confidence).toBe('medium');
-        expect(suggestRecordings([sunday], [video({ videoId: 'b', title: 'Konzert' })]).get(10)?.confidence).toBe('low');
+        expect(suggestRecordings([sunday], [video({ videoId: 'b', title: 'Konzert' })]).get(10)?.confidence).toBe(
+            'low',
+        );
     });
 
     it('skips short, private, non-embeddable, upcoming and taken videos', () => {
@@ -91,7 +105,9 @@ describe('suggestRecordings', () => {
     });
 
     it('does not match a stream from another day by its publish date', () => {
-        const videos = [video({ videoId: 'x', actualStartTime: '2026-02-01T09:00:00Z', publishedAt: '2026-01-25T08:00:00Z' })];
+        const videos = [
+            video({ videoId: 'x', actualStartTime: '2026-02-01T09:00:00Z', publishedAt: '2026-01-25T08:00:00Z' }),
+        ];
         expect(suggestRecordings([sunday], videos).size).toBe(0);
     });
 });
@@ -112,7 +128,11 @@ describe('fetchChannelVideos', () => {
                 items: [
                     {
                         id: 'v1',
-                        snippet: { title: 'Gottesdienst 01.03.2026', publishedAt: '2026-03-01T09:00:00Z', liveBroadcastContent: 'none' },
+                        snippet: {
+                            title: 'Gottesdienst 01.03.2026',
+                            publishedAt: '2026-03-01T09:00:00Z',
+                            liveBroadcastContent: 'none',
+                        },
                         contentDetails: { duration: 'PT1H30M' },
                         liveStreamingDetails: { actualStartTime: '2026-03-01T09:01:00Z' },
                         status: { embeddable: true, privacyStatus: 'public' },
@@ -125,13 +145,26 @@ describe('fetchChannelVideos', () => {
             const parsed = new URL(url);
             const endpoint = parsed.pathname.split('/').pop() ?? '';
             const answer = parsed.searchParams.get('pageToken')
-                ? { items: [{ contentDetails: { videoId: 'v-old', videoPublishedAt: '2024-06-01T09:00:00Z' } }], nextPageToken: 'more' }
+                ? {
+                      items: [{ contentDetails: { videoId: 'v-old', videoPublishedAt: '2024-06-01T09:00:00Z' } }],
+                      nextPageToken: 'more',
+                  }
                 : answers[endpoint];
             return { ok: true, status: 200, json: async () => answer };
         };
-        const videos = await fetchChannelVideos({ apiKey: 'k', channel: '@example', since: '2026-01-01', fetch: fetchFn });
+        const videos = await fetchChannelVideos({
+            apiKey: 'k',
+            channel: '@example',
+            since: '2026-01-01',
+            fetch: fetchFn,
+        });
         expect(videos).toEqual([
-            expect.objectContaining({ videoId: 'v1', durationSec: 5400, actualStartTime: '2026-03-01T09:01:00Z', embeddable: true }),
+            expect.objectContaining({
+                videoId: 'v1',
+                durationSec: 5400,
+                actualStartTime: '2026-03-01T09:01:00Z',
+                embeddable: true,
+            }),
         ]);
         expect(calls[0]).toContain('forHandle=%40example');
         expect(calls[3]).toContain('id=v1');
@@ -143,10 +176,12 @@ describe('fetchChannelVideos', () => {
         const fetchFn: FetchLike = async () => ({
             ok: false,
             status: 403,
-            json: async () => ({ error: { message: 'Requests from referer https://x/ are blocked.', errors: [{ reason: 'forbidden' }] } }),
+            json: async () => ({
+                error: { message: 'Requests from referer https://x/ are blocked.', errors: [{ reason: 'forbidden' }] },
+            }),
         });
-        await expect(fetchChannelVideos({ apiKey: 'k', channel: '@example', since: '2026-01-01', fetch: fetchFn })).rejects.toThrow(
-            /nicht freigegeben/,
-        );
+        await expect(
+            fetchChannelVideos({ apiKey: 'k', channel: '@example', since: '2026-01-01', fetch: fetchFn }),
+        ).rejects.toThrow(/nicht freigegeben/);
     });
 });

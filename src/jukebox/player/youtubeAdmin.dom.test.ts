@@ -85,7 +85,11 @@ describe('YouTubeAdminPlayer', () => {
     it('applies video and gain chosen before ready', () => {
         let atReady: { setVolume: unknown[][]; cue: unknown[][]; total: number } | undefined;
         h.onReady.mockImplementation(() => {
-            atReady = { setVolume: h.commands('setVolume'), cue: h.commands('cueVideoById'), total: h.commands().length };
+            atReady = {
+                setVolume: h.commands('setVolume'),
+                cue: h.commands('cueVideoById'),
+                total: h.commands().length,
+            };
         });
         h.admin.setVideo('rec1', 95);
         h.admin.setGain(-6);

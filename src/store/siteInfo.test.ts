@@ -68,7 +68,9 @@ describe('modes for listeners (site info in the catalog)', () => {
         expect((await readListenerCatalog(store)).offer).toEqual(both);
         const sermonsFirst: ModeOffer = { ...both, start: 'sermons' };
         expect(await publishSiteInfo(store, sermonsFirst)).toBe(true);
-        expect(kv.dump().catalog).toEqual([{ type: 'site', version: 1, focus: 'sermons', modes: ['songs', 'sermons'] }]);
+        expect(kv.dump().catalog).toEqual([
+            { type: 'site', version: 1, focus: 'sermons', modes: ['songs', 'sermons'] },
+        ]);
         expect((await readListenerCatalog(store)).offer).toEqual(sermonsFirst);
         expect(await publishSiteInfo(store, only('songs'))).toBe(true);
         expect(kv.dump().catalog).toEqual([{ type: 'site', version: 1, focus: 'songs' }]);

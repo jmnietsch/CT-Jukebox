@@ -32,12 +32,7 @@ import { YouTubeAdminPlayer } from '../jukebox/player/youtubeAdmin';
 import { formatDate } from '../jukebox/ui/format';
 import { icon } from '../jukebox/ui/icons';
 import { initThemeToggle } from '../jukebox/ui/theme';
-import {
-    publishService,
-    readRecordings,
-    RecordingConflictError,
-    saveRecordingChecked,
-} from '../store/jukeboxData';
+import { publishService, readRecordings, RecordingConflictError, saveRecordingChecked } from '../store/jukeboxData';
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import { button, el, errorText } from './dom';
 import { appName } from '../utils/appName';
@@ -59,7 +54,14 @@ import {
     roundTenth,
 } from './editorModel';
 import { parseYouTubeId } from './youtubeId';
-import { parseChapters, prefillMarks, type PrefillAnchor, type PrefillItem, type PrefillMark, type PrefillSource } from './prefill';
+import {
+    parseChapters,
+    prefillMarks,
+    type PrefillAnchor,
+    type PrefillItem,
+    type PrefillMark,
+    type PrefillSource,
+} from './prefill';
 import { DEFAULT_JUKEBOX_SETTINGS, readSettings, serviceNames, timeZoneOf } from '../store/settings';
 import { audioMarksFor, parseSegmentsFile, type AudioSuggestions } from './segmentsFile';
 import { fetchVideo, type ChannelVideo } from '../youtube/dataApi';
@@ -87,7 +89,7 @@ interface Whoami {
 type KindChoice = SegmentKind | 'none' | 'auto';
 
 /**
- * Timing editor (Phase 2, D6): for one service, the admin sets the recording, plays it and
+ * Timing editor: for one service, the admin sets the recording, plays it and
  * marks start and end of each segment, sets kind and tags, and saves. Saving writes the
  * service's recording entry and republishes its catalog value, so listeners see it at once.
  */
@@ -144,12 +146,19 @@ async function load(main: HTMLElement, options: EditorOptions): Promise<void> {
     };
     if (!agenda) {
         main.replaceChildren(
-            el('p', { class: 'banner error-message' }, t('Dieser Gottesdienst hat keinen Ablaufplan. Bitte zuerst in ChurchTools anlegen.')),
+            el(
+                'p',
+                { class: 'banner error-message' },
+                t('Dieser Gottesdienst hat keinen Ablaufplan. Bitte zuerst in ChurchTools anlegen.'),
+            ),
         );
         return;
     }
     const songsById = await getSongs(api, linkedSongIds(agenda, recordings.get(eventId)?.data));
-    const by = { personId: me.id, name: [me.firstName, me.lastName].filter(Boolean).join(' ') || t('Person {id}', { id: me.id }) };
+    const by = {
+        personId: me.id,
+        name: [me.firstName, me.lastName].filter(Boolean).join(' ') || t('Person {id}', { id: me.id }),
+    };
     new Editor(main, options, store, {
         event,
         agenda,
@@ -238,7 +247,12 @@ class Editor {
         placeholder: t('z. B. ostern, taufe'),
     });
     private readonly titleInput = el('input', { type: 'text', class: 'field-control', id: 'editor-title' });
-    private readonly titleField = el('label', { for: 'editor-title', class: 'editor-wide' }, t('Titel'), this.titleInput);
+    private readonly titleField = el(
+        'label',
+        { for: 'editor-title', class: 'editor-wide' },
+        t('Titel'),
+        this.titleInput,
+    );
     private readonly songSearch = el('input', {
         type: 'search',
         class: 'field-control',
@@ -275,7 +289,11 @@ class Editor {
         { class: 'editor-team' },
         this.teamLegend,
         this.teamBox,
-        el('p', { class: 'admin-muted editor-hint' }, t('Wer bei diesem Abschnitt nicht gespielt hat, abwählen. Die Jukebox filtert danach.')),
+        el(
+            'p',
+            { class: 'admin-muted editor-hint' },
+            t('Wer bei diesem Abschnitt nicht gespielt hat, abwählen. Die Jukebox filtert danach.'),
+        ),
     );
     private readonly reloadAgendaButton = button(t('Ablauf neu laden'));
     private readonly prefillButton = button(t('Zeitmarken vorschlagen'));
@@ -307,22 +325,42 @@ class Editor {
     private readonly markEnd = button(t('Setzen (E)'), 'secondary', 'editor-accent');
     private readonly playFromStart = el(
         'button',
-        { type: 'button', class: 'button button-secondary editor-listen', title: t('Ab Start'), 'aria-label': t('Ab Start anhören') },
+        {
+            type: 'button',
+            class: 'button button-secondary editor-listen',
+            title: t('Ab Start'),
+            'aria-label': t('Ab Start anhören'),
+        },
         '▶',
     );
     private readonly playBeforeEnd = el(
         'button',
-        { type: 'button', class: 'button button-secondary editor-listen', title: t('Vor dem Ende'), 'aria-label': t('Vor dem Ende anhören') },
+        {
+            type: 'button',
+            class: 'button button-secondary editor-listen',
+            title: t('Vor dem Ende'),
+            'aria-label': t('Vor dem Ende anhören'),
+        },
         '▶',
     );
     private readonly previousButton = el(
         'button',
-        { type: 'button', class: 'button button-secondary editor-step', title: t('Voriger Abschnitt (↑)'), 'aria-label': t('Voriger Abschnitt') },
+        {
+            type: 'button',
+            class: 'button button-secondary editor-step',
+            title: t('Voriger Abschnitt (↑)'),
+            'aria-label': t('Voriger Abschnitt'),
+        },
         '‹',
     );
     private readonly nextButton = el(
         'button',
-        { type: 'button', class: 'button button-secondary editor-step', title: t('Nächster Abschnitt (↓)'), 'aria-label': t('Nächster Abschnitt') },
+        {
+            type: 'button',
+            class: 'button button-secondary editor-step',
+            title: t('Nächster Abschnitt (↓)'),
+            'aria-label': t('Nächster Abschnitt'),
+        },
         '›',
     );
     private readonly progressText = el('p', { class: 'editor-progress' });
@@ -362,7 +400,9 @@ class Editor {
         this.options = options;
         this.store = store;
         this.data = data;
-        this.teamLegend.textContent = t('Mitwirkende (Dienst „{names}“)', { names: data.settings.musicServiceNames.join('“, „') });
+        this.teamLegend.textContent = t('Mitwirkende (Dienst „{names}“)', {
+            names: data.settings.musicServiceNames.join('“, „'),
+        });
         this.items = [...data.agenda.items].sort((a, b) => a.position - b.position);
         this.itemIds = new Set(this.items.map((item) => item.id));
         this.loaded = data.loaded;
@@ -400,7 +440,10 @@ class Editor {
         try {
             this.audio = parseSegmentsFile(JSON.parse(await file.text()), this.options.eventId, this.videoId);
         } catch (error) {
-            this.setStatus(error instanceof SyntaxError ? t('Datei nicht verwendbar: kein gültiges JSON.') : errorText(error), true);
+            this.setStatus(
+                error instanceof SyntaxError ? t('Datei nicht verwendbar: kein gültiges JSON.') : errorText(error),
+                true,
+            );
             return;
         } finally {
             this.segmentsInput.value = '';
@@ -446,16 +489,33 @@ class Editor {
         this.playButton.setAttribute('aria-label', t('Abspielen'));
         this.playButton.addEventListener('click', () => this.togglePlay());
         for (const kind of ['auto', ...SEGMENT_KINDS, 'none'] as const) {
-            this.kindSelect.append(el('option', { value: kind }, kind === 'none' ? t('Kein Abschnitt') : kind === 'auto' ? t('Automatisch') : SEGMENT_KIND_LABELS[kind]));
+            this.kindSelect.append(
+                el(
+                    'option',
+                    { value: kind },
+                    kind === 'none'
+                        ? t('Kein Abschnitt')
+                        : kind === 'auto'
+                          ? t('Automatisch')
+                          : SEGMENT_KIND_LABELS[kind],
+                ),
+            );
         }
         const nudgeRow = (which: 'startSec' | 'endSec') =>
             el(
                 'div',
-                { class: 'editor-nudges', role: 'group', 'aria-label': which === 'startSec' ? t('Start verschieben') : t('Ende verschieben') },
+                {
+                    class: 'editor-nudges',
+                    role: 'group',
+                    'aria-label': which === 'startSec' ? t('Start verschieben') : t('Ende verschieben'),
+                },
                 ...[-5, -1, -0.5, 0.5, 1, 5].map((offset) => {
                     const label = `${offset > 0 ? '+' : '−'}${Math.abs(offset).toLocaleString(locale())}`;
                     const nudge = button(label, 'secondary', 'editor-small');
-                    nudge.title = which === 'startSec' ? t('Start um {offset} s verschieben', { offset: label }) : t('Ende um {offset} s verschieben', { offset: label });
+                    nudge.title =
+                        which === 'startSec'
+                            ? t('Start um {offset} s verschieben', { offset: label })
+                            : t('Ende um {offset} s verschieben', { offset: label });
                     nudge.addEventListener('click', () => this.nudge(which, offset));
                     this.nudgeButtons.push(nudge);
                     return nudge;
@@ -496,7 +556,9 @@ class Editor {
                 el(
                     'p',
                     { class: 'admin-hint' },
-                    t('Macht diesen Abschnitt leiser, damit Aufnahmen ähnlich laut klingen; der Player hier spielt mit diesem Pegel.'),
+                    t(
+                        'Macht diesen Abschnitt leiser, damit Aufnahmen ähnlich laut klingen; der Player hier spielt mit diesem Pegel.',
+                    ),
                 ),
                 this.hiddenField,
                 el('div', { class: 'admin-actions' }, this.clearButton, this.splitButton, this.deleteManualButton),
@@ -527,7 +589,12 @@ class Editor {
                 el(
                     'div',
                     { class: 'editor-head-row' },
-                    el('label', { for: 'editor-video', class: 'editor-video-label' }, t('YouTube-Aufnahme'), this.videoInput),
+                    el(
+                        'label',
+                        { for: 'editor-video', class: 'editor-video-label' },
+                        t('YouTube-Aufnahme'),
+                        this.videoInput,
+                    ),
                     ctLink,
                 ),
                 this.videoState,
@@ -546,12 +613,24 @@ class Editor {
                             'div',
                             { class: 'editor-timeline-block' },
                             this.timeline,
-                            el('div', { class: 'editor-timeline-ends' }, this.timelineStart, this.timelineLabel, this.timelineEnd),
+                            el(
+                                'div',
+                                { class: 'editor-timeline-ends' },
+                                this.timelineStart,
+                                this.timelineLabel,
+                                this.timelineEnd,
+                            ),
                         ),
                         el(
                             'div',
                             { class: 'editor-transport' },
-                            el('div', { class: 'button-group', role: 'group', 'aria-label': t('Wiedergabe') }, this.backButton, this.playButton, this.forwardButton),
+                            el(
+                                'div',
+                                { class: 'button-group', role: 'group', 'aria-label': t('Wiedergabe') },
+                                this.backButton,
+                                this.playButton,
+                                this.forwardButton,
+                            ),
                             this.currentTime,
                             this.timelineModeButton,
                         ),
@@ -584,12 +663,7 @@ class Editor {
                 el(
                     'section',
                     { class: 'card editor-list' },
-                    el(
-                        'div',
-                        { class: 'editor-list-head' },
-                        el('h2', {}, t('Ablaufplan')),
-                        this.progressText,
-                    ),
+                    el('div', { class: 'editor-list-head' }, el('h2', {}, t('Ablaufplan')), this.progressText),
                     el('div', { class: 'admin-actions' }, this.prefillButton, this.dropSuggestionsButton),
                     el(
                         'details',
@@ -601,7 +675,9 @@ class Editor {
                             el(
                                 'p',
                                 { class: 'admin-hint' },
-                                t('„Zeitmarken vorschlagen“ setzt Start und Ende aller Abschnitte ohne Zeitmarke nach Kapitelmarken oder geplanten Zeiten; am genauesten, wenn das erste Lied markiert ist.'),
+                                t(
+                                    '„Zeitmarken vorschlagen“ setzt Start und Ende aller Abschnitte ohne Zeitmarke nach Kapitelmarken oder geplanten Zeiten; am genauesten, wenn das erste Lied markiert ist.',
+                                ),
                             ),
                             tool(
                                 this.segmentsButton,
@@ -610,10 +686,15 @@ class Editor {
                                 t(', entpacken, setup.bat starten, Anleitung in README.md).'),
                             ),
                             this.segmentsInput,
-                            tool(this.reloadAgendaButton, t('Nach Änderungen am Ablaufplan in ChurchTools; ungespeicherte Marken bleiben.')),
+                            tool(
+                                this.reloadAgendaButton,
+                                t('Nach Änderungen am Ablaufplan in ChurchTools; ungespeicherte Marken bleiben.'),
+                            ),
                             tool(
                                 this.addButton,
-                                t('Für Abschnitte, die nicht im Ablauf stehen. Einen Ablaufpunkt mit mehreren Liedern unter „Weitere Optionen“ teilen.'),
+                                t(
+                                    'Für Abschnitte, die nicht im Ablauf stehen. Einen Ablaufpunkt mit mehreren Liedern unter „Weitere Optionen“ teilen.',
+                                ),
                             ),
                         ),
                     ),
@@ -768,7 +849,9 @@ class Editor {
         const manual = this.manual.get(key);
         if (manual) return manual.kind;
         const item = this.item(key);
-        return item ? effectiveSegmentKind(item, this.overrides.get(item.id), this.data.settings.sermonServiceNames) : null;
+        return item
+            ? effectiveSegmentKind(item, this.overrides.get(item.id), this.data.settings.sermonServiceNames)
+            : null;
     }
 
     private titleOf = (key: string): string => {
@@ -817,7 +900,9 @@ class Editor {
     /** Hand-added segments that belong to no (existing) agenda item, by start time. */
     private freeManualKeys(): string[] {
         return [...this.manual]
-            .filter(([, manual]) => manual.parentAgendaItemId === undefined || !this.itemIds.has(manual.parentAgendaItemId))
+            .filter(
+                ([, manual]) => manual.parentAgendaItemId === undefined || !this.itemIds.has(manual.parentAgendaItemId),
+            )
             .map(([key]) => key)
             .sort((a, b) => this.startOf(a) - this.startOf(b) || compareKeys(a, b));
     }
@@ -949,7 +1034,10 @@ class Editor {
         const draft = this.draft(true)!;
         const value = roundTenth(time);
         if (which === 'endSec' && draft.startSec !== null && value <= draft.startSec) {
-            this.setStatus(t('Das Ende muss nach dem Start ({start}) liegen.', { start: formatClock(draft.startSec, true) }), true);
+            this.setStatus(
+                t('Das Ende muss nach dem Start ({start}) liegen.', { start: formatClock(draft.startSec, true) }),
+                true,
+            );
             return;
         }
         draft.youtubeVideoId ||= this.selectedVideo();
@@ -1152,14 +1240,21 @@ class Editor {
                     this.songResults.replaceChildren(
                         ...songs.map((song) => {
                             if (song.id !== undefined) this.data.songsById.set(song.id, song);
-                            const pick = button(song.name ?? t('Lied {id}', { id: song.id ?? '?' }), 'secondary', 'editor-small editor-song-pick');
+                            const pick = button(
+                                song.name ?? t('Lied {id}', { id: song.id ?? '?' }),
+                                'secondary',
+                                'editor-small editor-song-pick',
+                            );
                             pick.addEventListener('click', () => this.linkSong(song));
                             return el('li', {}, pick);
                         }),
                     );
-                    if (songs.length === 0) this.songResults.append(el('li', { class: 'admin-muted' }, t('Kein Lied gefunden.')));
+                    if (songs.length === 0)
+                        this.songResults.append(el('li', { class: 'admin-muted' }, t('Kein Lied gefunden.')));
                 })
-                .catch((error: unknown) => this.setStatus(t('Liedsuche fehlgeschlagen: {error}', { error: errorText(error) }), true));
+                .catch((error: unknown) =>
+                    this.setStatus(t('Liedsuche fehlgeschlagen: {error}', { error: errorText(error) }), true),
+                );
         }, 300);
     }
 
@@ -1229,7 +1324,9 @@ class Editor {
             else this.renderAll();
             this.setStatus(
                 t('Vorschlag für „{title}“ übernommen.', { title: this.titleOf(key) }) +
-                    (this.suggested.size ? t(' Noch {count} zu prüfen.', { count: this.suggested.size }) : t(' Alle Vorschläge geprüft.')),
+                    (this.suggested.size
+                        ? t(' Noch {count} zu prüfen.', { count: this.suggested.size })
+                        : t(' Alle Vorschläge geprüft.')),
             );
         }
     }
@@ -1250,7 +1347,11 @@ class Editor {
         if (this.videoInfo.has(videoId)) return { info: this.videoInfo.get(videoId) ?? null, note: '' };
         const settings = await readSettings(this.store);
         const apiKey = settings?.data.youtubeApiKey;
-        if (!apiKey) return { info: null, note: t('Kein YouTube-API-Schlüssel in der Verwaltung, daher ohne Livestream-Start und Kapitel.') };
+        if (!apiKey)
+            return {
+                info: null,
+                note: t('Kein YouTube-API-Schlüssel in der Verwaltung, daher ohne Livestream-Start und Kapitel.'),
+            };
         try {
             const info = await fetchVideo(apiKey, videoId);
             this.videoInfo.set(videoId, info);
@@ -1335,8 +1436,11 @@ class Editor {
             const missing = items.length - total;
             if (total === 0) {
                 this.setStatus(
-                    t('Kein Vorschlag möglich: zuerst das erste Lied von Hand markieren (oder in der Verwaltung den YouTube-Schlüssel eintragen, ') +
-                        t('dann zählt der Livestream-Start). ') + note,
+                    t(
+                        'Kein Vorschlag möglich: zuerst das erste Lied von Hand markieren (oder in der Verwaltung den YouTube-Schlüssel eintragen, ',
+                    ) +
+                        t('dann zählt der Livestream-Start). ') +
+                        note,
                     true,
                 );
                 return;
@@ -1344,17 +1448,29 @@ class Editor {
             const how = [
                 audio.size ? t('{count} aus der Audio-Analyse', { count: audio.size }) : '',
                 sources.get('chapter') ? t('{count} aus Kapitelmarken', { count: sources.get('chapter')! }) : '',
-                sources.get('anchor') ? t('{count} nach den geplanten Zeiten ab den markierten Abschnitten', { count: sources.get('anchor')! }) : '',
-                sources.get('liveStart') ? t('{count} nach den geplanten Zeiten ab Livestream-Start', { count: sources.get('liveStart')! }) : '',
+                sources.get('anchor')
+                    ? t('{count} nach den geplanten Zeiten ab den markierten Abschnitten', {
+                          count: sources.get('anchor')!,
+                      })
+                    : '',
+                sources.get('liveStart')
+                    ? t('{count} nach den geplanten Zeiten ab Livestream-Start', { count: sources.get('liveStart')! })
+                    : '',
             ].filter(Boolean);
             this.markDirty();
             const first = this.segmentKeys().find((key) => this.suggested.has(key));
             if (first) this.select(first);
             this.setStatus(
                 t('{total} Vorschläge eingetragen ({how})', { total, how: how.join(', ') }) +
-                    (missing ? t(', {missing} ohne Vorschlag (eigene Abschnitte ohne geplante Zeit)', { missing }) : '') +
+                    (missing
+                        ? t(', {missing} ohne Vorschlag (eigene Abschnitte ohne geplante Zeit)', { missing })
+                        : '') +
                     t('. Jeden kurz anhören und korrigieren oder „Vorschlag passt“. ') +
-                    (sources.get('liveStart') ? t('Tipp: erst das erste Lied genau markieren und erneut vorschlagen, dann passen die übrigen besser. ') : '') +
+                    (sources.get('liveStart')
+                        ? t(
+                              'Tipp: erst das erste Lied genau markieren und erneut vorschlagen, dann passen die übrigen besser. ',
+                          )
+                        : '') +
                     note,
             );
         } catch (error) {
@@ -1370,9 +1486,13 @@ class Editor {
         if (this.suggested.size > 0) {
             const titles = [...this.suggested].map((key) => `– ${this.titleOf(key)}`);
             this.setStatus(
-                t('Nicht gespeichert: {count} grobe Vorschläge sind noch nicht geprüft:', { count: this.suggested.size }) +
+                t('Nicht gespeichert: {count} grobe Vorschläge sind noch nicht geprüft:', {
+                    count: this.suggested.size,
+                }) +
                     `\n${titles.join('\n')}\n` +
-                    t('Jeden anhören und korrigieren oder „Vorschlag passt“ klicken, oder „Ungeprüfte Vorschläge verwerfen“.'),
+                    t(
+                        'Jeden anhören und korrigieren oder „Vorschlag passt“ klicken, oder „Ungeprüfte Vorschläge verwerfen“.',
+                    ),
                 true,
             );
             return;
@@ -1412,10 +1532,14 @@ class Editor {
             const timed = service.segments.filter((segment) => segment.timing).length;
             this.setStatus(
                 entry.hidden
-                    ? t('Gespeichert: {timed} von {count} Abschnitten mit Zeitmarke. ', { timed, count: service.segments.length }) +
-                          t('Der Gottesdienst ist in der Verwaltung ausgeblendet und wird nicht veröffentlicht. ')
-                    : t('Gespeichert und veröffentlicht: {timed} von {count} Abschnitten mit Zeitmarke. ', { timed, count: service.segments.length }) +
-                          t('In der Jukebox sichtbar nach Neuladen der Seite. '),
+                    ? t('Gespeichert: {timed} von {count} Abschnitten mit Zeitmarke. ', {
+                          timed,
+                          count: service.segments.length,
+                      }) + t('Der Gottesdienst ist in der Verwaltung ausgeblendet und wird nicht veröffentlicht. ')
+                    : t('Gespeichert und veröffentlicht: {timed} von {count} Abschnitten mit Zeitmarke. ', {
+                          timed,
+                          count: service.segments.length,
+                      }) + t('In der Jukebox sichtbar nach Neuladen der Seite. '),
             );
             this.status.append(el('a', { href: this.options.adminHref }, t('Zurück zur Verwaltung')));
         } catch (error) {
@@ -1461,7 +1585,9 @@ class Editor {
             }
             this.setStatus(
                 t('Ablaufplan neu geladen: {added} Punkte neu, {removed} entfernt.', { added, removed }) +
-                    (orphanIds(this.drafts, this.overrides, this.itemIds).length ? t(' Zeitmarken ohne Ablaufpunkt bitte unten zuordnen.') : ''),
+                    (orphanIds(this.drafts, this.overrides, this.itemIds).length
+                        ? t(' Zeitmarken ohne Ablaufpunkt bitte unten zuordnen.')
+                        : ''),
             );
         } catch (error) {
             this.setStatus(t('Neu laden fehlgeschlagen: {error}', { error: errorText(error) }), true);
@@ -1562,16 +1688,23 @@ class Editor {
             this.selectedMeta.textContent = '';
         } else if (manual) {
             this.selectedTitle.textContent = this.titleOf(key);
-            const parent = manual.parentAgendaItemId !== undefined ? this.item(String(manual.parentAgendaItemId)) : undefined;
+            const parent =
+                manual.parentAgendaItemId !== undefined ? this.item(String(manual.parentAgendaItemId)) : undefined;
             this.selectedMeta.textContent =
-                (parent ? t('Weiterer Teil von „{title}“', { title: this.titleOf(String(parent.id)) }) : t('Eigener Abschnitt (nicht im Ablauf)')) +
-                (draft?.youtubeVideoId && draft.youtubeVideoId !== this.videoId ? t(' · eigenes Video {id}', { id: draft.youtubeVideoId }) : '');
+                (parent
+                    ? t('Weiterer Teil von „{title}“', { title: this.titleOf(String(parent.id)) })
+                    : t('Eigener Abschnitt (nicht im Ablauf)')) +
+                (draft?.youtubeVideoId && draft.youtubeVideoId !== this.videoId
+                    ? t(' · eigenes Video {id}', { id: draft.youtubeVideoId })
+                    : '');
             this.kindSelect.value = manual.kind;
             if (document.activeElement !== this.titleInput) this.titleInput.value = manual.title;
             if (document.activeElement !== this.tagsInput) this.tagsInput.value = (manual.tags ?? []).join(', ');
             const song = manual.songId !== undefined ? this.data.songsById.get(manual.songId) : undefined;
             this.songLinked.textContent =
-                manual.songId === undefined ? t('Kein Lied verknüpft.') : t('Verknüpft: {name}', { name: song?.name ?? t('Lied {id}', { id: manual.songId }) });
+                manual.songId === undefined
+                    ? t('Kein Lied verknüpft.')
+                    : t('Verknüpft: {name}', { name: song?.name ?? t('Lied {id}', { id: manual.songId }) });
             this.songUnlink.hidden = manual.songId === undefined;
         } else if (item) {
             const kind = this.kindOf(key);
@@ -1581,7 +1714,9 @@ class Editor {
                 t('Ablaufpunkt {id}', { id: item.position }) +
                 ` · ${kind ? t(SEGMENT_KIND_LABELS[kind]) : t('kein Abschnitt')}` +
                 (auto ? t(' (laut Ablauf: {kind})', { kind: t(SEGMENT_KIND_LABELS[auto]) }) : '') +
-                (draft?.youtubeVideoId && draft.youtubeVideoId !== this.videoId ? t(' · eigenes Video {id}', { id: draft.youtubeVideoId }) : '');
+                (draft?.youtubeVideoId && draft.youtubeVideoId !== this.videoId
+                    ? t(' · eigenes Video {id}', { id: draft.youtubeVideoId })
+                    : '');
             const override = this.overrides.get(item.id);
             this.kindSelect.value = override?.kind ?? 'auto';
             if (document.activeElement !== this.titleInput) this.titleInput.value = override?.title ?? '';
@@ -1601,7 +1736,9 @@ class Editor {
         if (autoOption) {
             // E9: say what "Automatisch" resolves to for this agenda item.
             const auto = item ? autoSegmentKind(item, this.data.settings.sermonServiceNames) : null;
-            autoOption.textContent = item ? t('Automatisch ({kind})', { kind: auto ? t(SEGMENT_KIND_LABELS[auto]) : t('kein Abschnitt') }) : t('Automatisch');
+            autoOption.textContent = item
+                ? t('Automatisch ({kind})', { kind: auto ? t(SEGMENT_KIND_LABELS[auto]) : t('kein Abschnitt') })
+                : t('Automatisch');
         }
         if (this.needsMoreOptions()) this.moreOptions.open = true;
         this.renderTeam();
@@ -1645,7 +1782,8 @@ class Editor {
     }
 
     private renderControls(): void {
-        const selected = this.selectedKey !== null && (Boolean(this.item(this.selectedKey)) || this.manual.has(this.selectedKey));
+        const selected =
+            this.selectedKey !== null && (Boolean(this.item(this.selectedKey)) || this.manual.has(this.selectedKey));
         const draft = this.draft();
         const ready = this.playerReady && Boolean(this.selectedVideo());
         for (const control of [this.playButton, this.backButton, this.forwardButton]) control.disabled = !ready;
@@ -1682,7 +1820,8 @@ class Editor {
                   : '';
         const title = el('span', { class: 'editor-item-title' }, this.titleOf(key));
         // Compact rows (E1): the kind only as a chip when it is not a song; tags stay in the details.
-        if (kind && kind !== 'song' && t(SEGMENT_KIND_LABELS[kind]) !== this.titleOf(key)) title.append(' ', el('span', { class: 'editor-kind' }, t(SEGMENT_KIND_LABELS[kind])));
+        if (kind && kind !== 'song' && t(SEGMENT_KIND_LABELS[kind]) !== this.titleOf(key))
+            title.append(' ', el('span', { class: 'editor-kind' }, t(SEGMENT_KIND_LABELS[kind])));
         if (this.isHidden(key)) title.append(' ', el('span', { class: 'editor-kind' }, t('ausgeblendet')));
         const entry = el(
             'button',
@@ -1701,7 +1840,11 @@ class Editor {
             ),
         );
         entry.addEventListener('click', () => this.select(key));
-        return el('li', { class: `${className}${kind ? '' : ' is-other'}${this.isHidden(key) ? ' is-hidden' : ''}` }, entry);
+        return el(
+            'li',
+            { class: `${className}${kind ? '' : ' is-other'}${this.isHidden(key) ? ' is-hidden' : ''}` },
+            entry,
+        );
     }
 
     private renderItems(): void {
@@ -1722,7 +1865,9 @@ class Editor {
         this.itemList.replaceChildren(...rows);
         this.keepSelectedInView();
         const keys = this.segmentKeys().filter((key) => !this.isHidden(key));
-        const done = keys.filter((key) => isCompleteDraft(this.drafts.get(key) ?? null) && !this.suggested.has(key)).length;
+        const done = keys.filter(
+            (key) => isCompleteDraft(this.drafts.get(key) ?? null) && !this.suggested.has(key),
+        ).length;
         this.progressText.textContent = t('{done} von {count} markiert', { done, count: keys.length });
         this.progressText.classList.toggle('is-done', keys.length > 0 && done === keys.length);
     }
@@ -1751,14 +1896,19 @@ class Editor {
             el(
                 'p',
                 { class: 'admin-muted' },
-                t('Diese Ablaufpunkte gibt es im Ablaufplan nicht mehr (wurde er nachträglich geändert?). Einem Ablaufpunkt zuordnen oder entfernen.'),
+                t(
+                    'Diese Ablaufpunkte gibt es im Ablaufplan nicht mehr (wurde er nachträglich geändert?). Einem Ablaufpunkt zuordnen oder entfernen.',
+                ),
             ),
             el(
                 'ul',
                 { class: 'editor-orphan-list' },
                 ...orphans.map((id) => {
                     const draft = this.drafts.get(String(id));
-                    const select = el('select', { class: 'field-control', 'aria-label': t('Zeitmarke {id} zuordnen', { id }) });
+                    const select = el('select', {
+                        class: 'field-control',
+                        'aria-label': t('Zeitmarke {id} zuordnen', { id }),
+                    });
                     select.append(el('option', { value: '' }, t('Zuordnen zu …')));
                     for (const target of targets) {
                         select.append(el('option', { value: String(target.id) }, this.titleOf(String(target.id))));
@@ -1771,7 +1921,11 @@ class Editor {
                     return el(
                         'li',
                         {},
-                        el('span', {}, `${t('Ablaufpunkt {id}', { id })}: ${draft ? `${formatClock(draft.startSec)}–${formatClock(draft.endSec)}` : t('nur Art/Tags')}`),
+                        el(
+                            'span',
+                            {},
+                            `${t('Ablaufpunkt {id}', { id })}: ${draft ? `${formatClock(draft.startSec)}–${formatClock(draft.endSec)}` : t('nur Art/Tags')}`,
+                        ),
                         select,
                         remove,
                     );

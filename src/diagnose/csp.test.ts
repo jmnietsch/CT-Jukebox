@@ -15,7 +15,7 @@ describe('parseCsp', () => {
     });
 
     it('keeps the first occurrence of a duplicate directive', () => {
-        const [p] = parseCsp("script-src a.com; script-src b.com");
+        const [p] = parseCsp('script-src a.com; script-src b.com');
         expect(p.get('script-src')).toEqual(['a.com']);
     });
 });
@@ -78,7 +78,8 @@ describe('toViolationRecord', () => {
 
 describe('embedVerdict', () => {
     const base = { apiReady: false, apiPlayed: false, apiErrorCode: null, plainIframeLoaded: false, violations: [] };
-    const v = (directive: string) => toViolationRecord({ effectiveDirective: directive, blockedURI: 'https://www.youtube.com' }, 'event');
+    const v = (directive: string) =>
+        toViolationRecord({ effectiveDirective: directive, blockedURI: 'https://www.youtube.com' }, 'event');
 
     it('detects a frame-src block', () => {
         expect(embedVerdict({ ...base, violations: [v('frame-src')] })).toBe('frame-blocked');

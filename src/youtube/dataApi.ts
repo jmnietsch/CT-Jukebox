@@ -94,7 +94,10 @@ function errorFrom(status: number, payload: unknown): YouTubeApiError {
     let german = `YouTube-API: ${message}`;
     if (reason === 'quotaExceeded') german = t('YouTube-API: Tageskontingent aufgebraucht, morgen wieder.');
     else if (/referer|referrer/i.test(message) || (reason === 'forbidden' && /blocked/i.test(message))) {
-        german = t('YouTube-API: Der Schlüssel ist für diese Seite ({host}) nicht freigegeben. In der Google Cloud Console unter „Websites“ die ChurchTools-Adresse ergänzen.', { host: globalThis.location?.host ?? '?' });
+        german = t(
+            'YouTube-API: Der Schlüssel ist für diese Seite ({host}) nicht freigegeben. In der Google Cloud Console unter „Websites“ die ChurchTools-Adresse ergänzen.',
+            { host: globalThis.location?.host ?? '?' },
+        );
     } else if (reason === 'keyInvalid' || /API key not valid/i.test(message)) {
         german = t('YouTube-API: Der API-Schlüssel ist ungültig.');
     } else if (reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(message)) {
@@ -111,7 +114,7 @@ async function call(
 ): Promise<Record<string, unknown>> {
     const query = new URLSearchParams({ ...params, key: apiKey });
     const response = await fetchFn(`${API_URL}/${endpoint}?${query.toString()}`);
-    let payload: unknown = null;
+    let payload: unknown;
     try {
         payload = await response.json();
     } catch {
@@ -152,7 +155,12 @@ const LOOKBACK_DAYS = 30;
 export async function fetchChannelVideos(options: FetchVideosOptions): Promise<ChannelVideo[]> {
     const fetchFn: FetchLike = options.fetch ?? ((url) => fetch(url));
     const ref = parseChannel(options.channel);
-    if (!ref) throw new Error(t('Kanal „{channel}“ nicht erkannt (erwartet @name, UC… oder einen Kanal-Link).', { channel: options.channel }));
+    if (!ref)
+        throw new Error(
+            t('Kanal „{channel}“ nicht erkannt (erwartet @name, UC… oder einen Kanal-Link).', {
+                channel: options.channel,
+            }),
+        );
     if (!options.apiKey.trim()) throw new Error(t('Kein YouTube-API-Schlüssel eingetragen.'));
     const key = options.apiKey.trim();
 

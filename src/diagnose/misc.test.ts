@@ -19,7 +19,12 @@ describe('counter', () => {
     });
     it('increments without metadata field names', () => {
         const next = incrementCounter(defaultCounter(), 'Test', new Date('2026-01-01T00:00:00Z'));
-        expect(next).toEqual({ kind: 'spike-counter', counter: 1, updatedBy: 'Test', updatedAt: '2026-01-01T00:00:00.000Z' });
+        expect(next).toEqual({
+            kind: 'spike-counter',
+            counter: 1,
+            updatedBy: 'Test',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+        });
         expect(next).not.toHaveProperty('id');
         expect(next).not.toHaveProperty('dataCategoryId');
     });

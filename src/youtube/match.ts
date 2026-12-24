@@ -87,7 +87,9 @@ export function suggestRecordings(
     options: MatchOptions = {},
 ): Map<number, RecordingSuggestion> {
     const zone = options.timeZone ?? browserTimeZone();
-    const candidates = videos.filter((video) => isCandidate(video, options.minimumDurationMin) && !taken.has(video.videoId));
+    const candidates = videos.filter(
+        (video) => isCandidate(video, options.minimumDurationMin) && !taken.has(video.videoId),
+    );
 
     interface Pair {
         service: ServiceRef;
@@ -110,7 +112,13 @@ export function suggestRecordings(
             } else if (!video.actualStartTime && sameDay(video.publishedAt)) matchedBy = 'publishedAt';
             if (!matchedBy) continue;
             const distance = Math.abs(Date.parse(videoTime) - serviceTime);
-            pairs.push({ service, video, matchedBy, videoTime, distance: Number.isNaN(distance) ? Infinity : distance });
+            pairs.push({
+                service,
+                video,
+                matchedBy,
+                videoTime,
+                distance: Number.isNaN(distance) ? Infinity : distance,
+            });
         }
     }
 

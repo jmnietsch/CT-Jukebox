@@ -106,13 +106,7 @@ export function predictAllowed(
     return false;
 }
 
-export type EmbedVerdict =
-    | 'ok'
-    | 'script-blocked'
-    | 'frame-blocked'
-    | 'youtube-error'
-    | 'pending'
-    | 'unclear';
+export type EmbedVerdict = 'ok' | 'script-blocked' | 'frame-blocked' | 'youtube-error' | 'pending' | 'unclear';
 
 export interface EmbedObservation {
     /** IFrame API: did window.YT.Player become available and onReady fire? */

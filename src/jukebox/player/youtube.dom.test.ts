@@ -295,7 +295,10 @@ describe('YouTubeController: stopping at the end second', () => {
         h.tick({ currentTime: 10, playerState: 1 });
         expect(h.commands('seekTo')).toEqual([[30, true]]);
         h.tick({ currentTime: 28.9, playerState: 1 });
-        expect(h.commands('seekTo')).toEqual([[30, true], [30, true]]);
+        expect(h.commands('seekTo')).toEqual([
+            [30, true],
+            [30, true],
+        ]);
         h.tick({ currentTime: 29, playerState: 1 });
         h.tick({ currentTime: 29.5, playerState: 1 });
         expect(h.commands('seekTo')).toHaveLength(2);
@@ -454,7 +457,9 @@ describe('YouTubeController: switching songs', () => {
         h.onDuration.mockClear();
 
         h.controller.setSong(song({ agendaItemId: 903, startSec: 300, endSec: 480 }), true);
-        expect(h.commands('loadVideoById').at(-1)).toEqual([{ videoId: 'vidA0000000', startSeconds: 300, endSeconds: 480 }]);
+        expect(h.commands('loadVideoById').at(-1)).toEqual([
+            { videoId: 'vidA0000000', startSeconds: 300, endSeconds: 480 },
+        ]);
         expect(h.onDuration).not.toHaveBeenCalledWith(0);
         expect(h.controller.duration).toBe(3600);
 
@@ -471,7 +476,9 @@ describe('YouTubeController: switching songs', () => {
         h.controller.setSong(song(), true);
         h.tick({ currentTime: 60, playerState: 1, duration: 3600 });
         h.controller.setSong(song({ youtubeVideoId: 'vidB0000000', startSec: 12, endSec: 150 }), true);
-        expect(h.commands('loadVideoById').at(-1)).toEqual([{ videoId: 'vidB0000000', startSeconds: 12, endSeconds: 150 }]);
+        expect(h.commands('loadVideoById').at(-1)).toEqual([
+            { videoId: 'vidB0000000', startSeconds: 12, endSeconds: 150 },
+        ]);
         expect(h.onDuration).toHaveBeenLastCalledWith(0);
         expect(h.controller.duration).toBe(0);
         h.tick({ duration: 1800 });

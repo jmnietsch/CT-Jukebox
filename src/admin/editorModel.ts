@@ -1,4 +1,11 @@
-import { MANUAL_KEY, type ManualSegment, type RecordingEntry, type SegmentKind, type SegmentOverride, type SegmentTiming } from '../catalog/types';
+import {
+    MANUAL_KEY,
+    type ManualSegment,
+    type RecordingEntry,
+    type SegmentKind,
+    type SegmentOverride,
+    type SegmentTiming,
+} from '../catalog/types';
 import { normalizeGainDb } from '../jukebox/lib/gain';
 import type { TimingDraft } from '../jukebox/editor/timings';
 import { t } from '../i18n/i18n';
@@ -115,7 +122,11 @@ export function draftProblems(drafts: ReadonlyMap<string, TimingDraft>, titleOf:
     for (const [id, draft] of drafts) {
         if (draft.startSec === null && draft.endSec === null) continue;
         if (draft.startSec === null || draft.endSec === null) {
-            problems.push(draft.startSec === null ? t('„{title}“: Start fehlt.', { title: titleOf(id) }) : t('„{title}“: Ende fehlt.', { title: titleOf(id) }));
+            problems.push(
+                draft.startSec === null
+                    ? t('„{title}“: Start fehlt.', { title: titleOf(id) })
+                    : t('„{title}“: Ende fehlt.', { title: titleOf(id) }),
+            );
         } else if (!(draft.endSec > draft.startSec) || draft.startSec < 0) {
             problems.push(t('„{title}“: das Ende liegt nicht nach dem Start.', { title: titleOf(id) }));
         } else if (!draft.youtubeVideoId) {
@@ -171,7 +182,9 @@ export function entryFromDrafts(input: EntryInput): RecordingEntry {
                         ...rest,
                         title: rest.title.trim(),
                         ...(tags && tags.length > 0 ? { tags } : {}),
-                        ...(without && without.length > 0 ? { without: [...new Set(without)].sort((a, b) => a - b) } : {}),
+                        ...(without && without.length > 0
+                            ? { without: [...new Set(without)].sort((a, b) => a - b) }
+                            : {}),
                         ...(hidden ? { hidden: true } : {}),
                     },
                 ];

@@ -1,9 +1,9 @@
-import { embedVerdict, type EmbedVerdict, type ViolationRecord } from '../spike/csp';
-import { badge, h, logList, replace, section, table, type Status } from '../spike/dom';
-import { onViolation, violations } from '../spike/earlyCsp';
-import { report } from '../spike/report';
-import { loadYouTubeApi, type YTPlayer } from '../spike/youtubeApi';
-import { embedUrl, errorName, isPlaybackProof, stateName, TEST_SEGMENT } from '../spike/youtubeStates';
+import { embedVerdict, type EmbedVerdict, type ViolationRecord } from './csp';
+import { badge, h, logList, replace, section, table, type Status } from './dom';
+import { onViolation, violations } from './earlyCsp';
+import { report } from './report';
+import { loadYouTubeApi, type YTPlayer } from './youtubeApi';
+import { embedUrl, errorName, isPlaybackProof, stateName, TEST_SEGMENT } from './youtubeStates';
 
 const VERDICT_TEXT: Record<EmbedVerdict, [Status, string]> = {
     ok: ['ok', 'YouTube-Einbettung funktioniert (Player hat Medien abgespielt).'],
@@ -18,7 +18,7 @@ export function youtubePanel(): HTMLElement {
     const { root, body } = section(
         'youtube',
         '1. YouTube-Einbettung',
-        `Testsegment: ${TEST_SEGMENT.label}, Video ${TEST_SEGMENT.videoId}. ` +
+        `Testvideo ${TEST_SEGMENT.videoId}. ` +
             'A nutzt die IFrame-API, B und C sind reine iframes ohne Skript. ' +
             'Geht A nicht, aber B, ist script-src das Problem. Gehen alle nicht, frame-src.',
     );
@@ -33,7 +33,13 @@ export function youtubePanel(): HTMLElement {
         const [status, text] = VERDICT_TEXT[verdict];
         replace(verdictEl, badge(status, verdict), ' ', text);
         report.youtube = { verdict, log: log.lines };
-        report.violations = all.map(({ time, directive, blockedUri, source, via }) => ({ time, directive, blockedUri, source, via }));
+        report.violations = all.map(({ time, directive, blockedUri, source, via }) => ({
+            time,
+            directive,
+            blockedUri,
+            source,
+            via,
+        }));
         replace(violationsEl, renderViolations(all));
     }
     onViolation(update);
@@ -125,8 +131,12 @@ export function youtubePanel(): HTMLElement {
         h('h3', {}, 'A: IFrame Player API'),
         playerHost,
         h('div', { class: 'row' }, playBtn, muteBtn),
-        h('div', { class: 'grid2' }, h('div', {}, h('h3', {}, 'B: youtube.com/embed'), plain('B', 'www.youtube.com')),
-            h('div', {}, h('h3', {}, 'C: youtube-nocookie.com/embed'), plain('C', 'www.youtube-nocookie.com'))),
+        h(
+            'div',
+            { class: 'grid2' },
+            h('div', {}, h('h3', {}, 'B: youtube.com/embed'), plain('B', 'www.youtube.com')),
+            h('div', {}, h('h3', {}, 'C: youtube-nocookie.com/embed'), plain('C', 'www.youtube-nocookie.com')),
+        ),
         h('h3', {}, 'CSP-Verstöße (live)'),
         violationsEl,
         h('h3', {}, 'Player-Log'),

@@ -28,7 +28,7 @@ function kvLines(rec: Record<string, string>): string[] {
 
 export function reportMarkdown(r: Report): string {
     const out: string[] = [];
-    out.push('## Spike-Bericht', '', ...kvLines(r.meta), '');
+    out.push('## Diagnose-Bericht', '', ...kvLines(r.meta), '');
     out.push('### YouTube', '', `Verdict: **${r.youtube.verdict}**`, '', '```', ...r.youtube.log, '```', '');
     out.push('### CSP-Verstöße', '');
     if (r.violations.length === 0) out.push('(keine)');
@@ -37,7 +37,14 @@ export function reportMarkdown(r: Report): string {
     for (const h of r.headers) out.push(`- ${h.name}: ${h.value ?? '(nicht gesetzt)'}`);
     out.push('', '### Kontext', '', ...kvLines(r.context), '');
     out.push('### Session', '', ...kvLines(r.session), '');
-    out.push('### Berechtigungen (/permissions/global, Auszug)', '', '```json', r.permissions || '(nicht geladen)', '```', '');
+    out.push(
+        '### Berechtigungen (/permissions/global, Auszug)',
+        '',
+        '```json',
+        r.permissions || '(nicht geladen)',
+        '```',
+        '',
+    );
     out.push('### KV-Store', '');
     for (const s of r.kv) out.push(`- ${s.ok ? 'OK ' : 'FAIL'} ${s.label} — ${s.request} — ${s.detail}`);
     return out.join('\n');

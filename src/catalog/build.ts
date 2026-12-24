@@ -15,9 +15,9 @@ import {
 } from './types';
 
 /*
- * Minimal structural views of the ChurchTools responses we read (full types in
- * src/utils/ct-types.d.ts). Kept loose on purpose: the generated AgendaItemSong type even
- * says `type: 'header'`, and fields differ slightly between ChurchTools versions.
+ * Minimal structural views of the ChurchTools responses we read. Kept loose on purpose:
+ * ChurchTools' OpenAPI spec even says `type: 'header'` for a song item, and fields differ
+ * slightly between ChurchTools versions.
  */
 export interface CtPersonLike {
     domainIdentifier: string;
@@ -64,7 +64,7 @@ export interface CtSongLike {
 }
 
 export interface CatalogSettings {
-    /** Dienst names that count as "who played" (D3: only "Musik"). Set in the Einstellungen. */
+    /** Dienst names that count as "who played" (default "Musik"). Set in the Einstellungen. */
     musicServiceNames: string[];
     /** Service ids of those Dienste, for the eventServices fallback. */
     musicServiceIds: number[];
@@ -127,7 +127,7 @@ function toPerson(person: CtPersonLike | null | undefined): CatalogPerson | null
 
 /**
  * Who played: accepted persons of the music Dienst, taken from the song items'
- * `responsible` ("[Musik]"), else from the event's eventServices. First names only (D4).
+ * `responsible` ("[Musik]"), else from the event's eventServices. First names only.
  */
 export function musicTeam(event: CtEventLike, agenda: CtAgendaLike, settings: CatalogSettings): CatalogPerson[] {
     return servicePeople(event, agenda, settings.musicServiceNames, settings.musicServiceIds);
@@ -187,7 +187,10 @@ function afterSermonWord(title: string, sermonNames: readonly string[]): string 
 }
 
 /** Sermon items: a sermon name ("Predigt …") as title, or that Dienst ("[Predigt]") as responsible. */
-export function isSermonItem(item: CtAgendaItemLike, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): boolean {
+export function isSermonItem(
+    item: CtAgendaItemLike,
+    sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES,
+): boolean {
     if (item.type !== 'text' && item.type !== 'normal') return false;
     if (afterSermonWord(item.title, sermonNames) !== null) return true;
     const responsible = normalizeName(item.responsible?.text ?? '');
@@ -205,7 +208,10 @@ export function sermonTitle(item: CtAgendaItemLike, sermonNames: readonly string
 }
 
 /** The kind the Ablaufplan suggests, before the admin's choice; null = not a segment. */
-export function autoSegmentKind(item: CtAgendaItemLike, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): SegmentKind | null {
+export function autoSegmentKind(
+    item: CtAgendaItemLike,
+    sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES,
+): SegmentKind | null {
     if (item.type === 'song' && item.song?.songId !== undefined) return 'song';
     if (item.type !== 'text' && item.type !== 'normal') return null;
     if (isSermonItem(item, sermonNames)) return 'sermon';
@@ -332,7 +338,9 @@ export function catalogSegments(
         if (manual.parentAgendaItemId !== undefined && order.has(manual.parentAgendaItemId)) {
             anchor = order.get(manual.parentAgendaItemId)!;
         } else if (timing) {
-            const before = agendaPlaced.filter((entry) => entry.segment.timing && entry.segment.timing.startSec <= timing.startSec);
+            const before = agendaPlaced.filter(
+                (entry) => entry.segment.timing && entry.segment.timing.startSec <= timing.startSec,
+            );
             anchor = before.length ? Math.max(...before.map((entry) => entry.anchor)) : 0;
         } else {
             anchor = Number.MAX_SAFE_INTEGER;
@@ -362,7 +370,8 @@ export function catalogSegments(
         (a, b) =>
             a.anchor - b.anchor ||
             a.rank - b.rank ||
-            (a.segment.timing?.startSec ?? Number.POSITIVE_INFINITY) - (b.segment.timing?.startSec ?? Number.POSITIVE_INFINITY),
+            (a.segment.timing?.startSec ?? Number.POSITIVE_INFINITY) -
+                (b.segment.timing?.startSec ?? Number.POSITIVE_INFINITY),
     );
     const counts = new Map<SegmentKind, number>();
     return placed.map(({ segment }) => {

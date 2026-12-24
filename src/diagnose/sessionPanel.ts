@@ -1,7 +1,7 @@
 import { churchtoolsClient } from '@churchtools/churchtools-client';
-import { badge, h, section, table } from '../spike/dom';
-import { describeError } from '../spike/errors';
-import { report } from '../spike/report';
+import { badge, h, section, table } from './dom';
+import { describeError } from './errors';
+import { report } from './report';
 
 interface PersonLike {
     id: number;
@@ -15,7 +15,7 @@ export interface SessionInfo {
 }
 
 /**
- * /whoami is in our instance's OpenAPI spec (checked 2026-11-25). Without login it answers
+ * GET /whoami: without login it answers
  * 200 with id -1 "Anonymous"; with ?only_allow_authenticated=true it answers 401.
  */
 export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; session: SessionInfo }> {
@@ -32,11 +32,19 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         const anon = person.id === -1;
         rows.push([
             'GET /whoami (Client, mit Sitzung)',
-            h('span', {}, badge(anon ? 'warn' : 'ok', anon ? 'anonym' : 'angemeldet'), ` id=${person.id} ${person.firstName ?? ''} ${person.lastName ?? ''}`),
+            h(
+                'span',
+                {},
+                badge(anon ? 'warn' : 'ok', anon ? 'anonym' : 'angemeldet'),
+                ` id=${person.id} ${person.firstName ?? ''} ${person.lastName ?? ''}`,
+            ),
         ]);
     } catch (error) {
         const e = describeError(error);
-        rows.push(['GET /whoami (Client, mit Sitzung)', h('span', {}, badge('fail', String(e.status ?? '–')), ` ${e.hint} ${e.message}`)]);
+        rows.push([
+            'GET /whoami (Client, mit Sitzung)',
+            h('span', {}, badge('fail', String(e.status ?? '–')), ` ${e.hint} ${e.message}`),
+        ]);
     }
 
     // The same call without cookies shows what an anonymous visitor gets.
@@ -47,7 +55,7 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         try {
             const res = await fetch(`${apiBase}/api/whoami${query}`, {
                 credentials: 'omit',
-                headers: { Accept: 'application/json', 'X-Spike-Anonymous': '1' },
+                headers: { Accept: 'application/json', 'X-Diagnose-Anonymous': '1' },
             });
             let detail = `HTTP ${res.status}`;
             try {
@@ -62,7 +70,10 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         }
     }
 
-    const label = person && person.id !== -1 ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() || `#${person.id}` : 'anonym';
+    const label =
+        person && person.id !== -1
+            ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() || `#${person.id}`
+            : 'anonym';
     report.session = Object.fromEntries(rows.map(([k, v]) => [k, typeof v === 'string' ? v : (v.textContent ?? '')]));
 
     // Global permissions: shows whether the user has rights for our custom module.
@@ -72,7 +83,9 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         .then((perms) => {
             const modules = Object.keys(perms);
             const custom = Object.fromEntries(
-                Object.entries(perms).filter(([, v]) => v && typeof v === 'object' && 'view custom data' in (v as object)),
+                Object.entries(perms).filter(
+                    ([, v]) => v && typeof v === 'object' && 'view custom data' in (v as object),
+                ),
             );
             const text =
                 `Module mit Rechten: ${modules.join(', ')}\n\n` +
@@ -88,10 +101,6 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
             report.permissions = permsEl.textContent;
         });
 
-    body.append(
-        table(['Anfrage', 'Ergebnis'], rows),
-        h('h3', {}, 'Berechtigungen (GET /permissions/global)'),
-        permsEl,
-    );
+    body.append(table(['Anfrage', 'Ergebnis'], rows), h('h3', {}, 'Berechtigungen (GET /permissions/global)'), permsEl);
     return { el: root, session: { person, label } };
 }

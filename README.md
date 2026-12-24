@@ -5,7 +5,7 @@ YouTube service recordings, using the official embedded YouTube player. Nothing 
 or re-hosted. It runs at `/ccm/jukebox/` on a ChurchTools instance, with the
 visitor's own ChurchTools session.
 
-**Version 1.0.** Pages: the jukebox (default), `?view=admin` (Verwaltung: settings, recordings,
+Pages: the jukebox (default), `?view=admin` (Verwaltung: settings, recordings,
 publishing, backup), `?view=editor&event=<id>` (timing editor) and `?view=diagnose`
 (diagnostics). Install, rights, updates and backups: [INSTALL.md](INSTALL.md). Day-to-day work
 for editors (German): [docs/anleitung-bearbeiter.md](docs/anleitung-bearbeiter.md).
@@ -32,8 +32,7 @@ The editor pre-fills a sermon's title from the YouTube video's title, to shorten
 ![Timing editor with a sermon selected and its title pre-filled from the video](docs/screenshots/sermon-editor.png)
 
 Based on [churchtools/extension-boilerplate](https://github.com/churchtools/extension-boilerplate)
-(commit aaddfe6). The reference app (Vite jukebox, admin page, Python tools) lives in the
-separate `Youtube_Jukebox` project and is only copied from, never changed.
+(commit aaddfe6).
 
 ## Requirements
 
@@ -45,11 +44,17 @@ Node.js 20.19+ or 22.12+, npm.
 npm install
 npm run dev            # dev server, http://localhost:5173/ccm/jukebox/
 npm test               # Vitest
+npm run lint           # ESLint
+npm run format         # Prettier, rewrites files (format:check only reports)
 npm run build          # type check + build into dist/
 npm run deploy         # build + zip into releases/ (index.html at the zip root)
 npm run deploy:folder  # same, but files inside a dist/ folder in the zip
 npm run release        # build every flavour (extension.config.json) into releases/<key>-v<version>.zip
 ```
+
+CI runs the type check, lint, `format:check`, the tests and the build on every pull request. The
+commit that first applied Prettier is listed in `.git-blame-ignore-revs`; GitHub skips it in blame,
+local git does after `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## Tests
 
@@ -71,15 +76,15 @@ starts failing and is turned into a normal `it`. The segment finder has its own 
 
 ## Layout
 
-- `src/main.ts`: picks the view (jukebox, admin, diagnose).
+- `src/main.ts`: picks the view (jukebox, admin, editor, diagnose).
 - `src/modes.ts`: the modes listeners can switch between (songs, sermons), with their wording.
-- `src/jukebox/`: jukebox logic and UI ported from `Youtube_Jukebox` (`app.ts` is the page).
+- `src/jukebox/`: the listeners' jukebox (`app.ts` is the page).
 - `src/catalog/`: builds the published catalog (services with segments) from ChurchTools data.
 - `src/store/`: the extension's key-value store (`catalog`, `recordings`, `settings`).
 - `src/admin/`: the admin view, the timing editor, YouTube link parsing.
-- `src/youtube/`: channel video list via the YouTube Data API and the recording suggestions (Phase 3).
-- `src/spike/`, `src/panels/`: the Phase-0 diagnostics page.
-- `data/import/` (git-ignored, not in the repo): optional private prototype data for the
+- `src/youtube/`: channel video list via the YouTube Data API and the recording suggestions.
+- `src/diagnose/`: the diagnostics page (`?view=diagnose`).
+- `data/import/` (git-ignored, not in the repo): optional private data for the
   segment finder's `--prototype` mode and its accuracy tests.
 
 ## Configuration
@@ -134,7 +139,7 @@ Dienst Predigt, defaults „Musik“ and „Predigt“), see INSTALL.md.
 
 Copy `.env-example` to `.env` (git-ignored) for local development. See the comments there.
 
-## Local development against our instance
+## Local development against a ChurchTools instance
 
 The dev server proxies `/api` to `CT_BASE_URL`. That has three effects:
 
@@ -152,21 +157,20 @@ The dev server proxies `/api` to `CT_BASE_URL`. That has three effects:
 
 Without the proxy (`VITE_DEV_API=direct`), the browser calls the instance directly. Then add
 `http://localhost:5173` under *System settings → Integrations → API → Cross-Origin Resource
-Sharing* in ChurchTools (path from the boilerplate README, unverified on our version), and log
-in to ChurchTools in the same browser.
+Sharing* in ChurchTools, and log in to ChurchTools in the same browser.
 
 ## API notes
 
-Checked against our instance's OpenAPI spec (`/system/runtime/swagger/openapi.json`,
+Checked against a ChurchTools instance's OpenAPI spec (`/system/runtime/swagger/openapi.json`,
 OpenAPI 3.1, downloaded 2026-11-25):
 
 | Endpoint | In spec | Notes |
 |---|---|---|
 | `GET /whoami` | yes | Anonymous: 200 with `id: -1`. `?only_allow_authenticated=true`: 401. |
 | `GET /permissions/global` | yes | Per-module permissions; custom modules appear as extra keys. |
-| `GET /events`, `GET /events/{id}/agenda`, `GET /events/{id}/agenda/songs` | yes | For Phase 1. |
-| `GET /songs`, `GET /songs/{id}` (`include`) | yes | For Phase 1. |
-| `/custommodules/...` (KV store) | **no** | Only the schemas (`CustomModule*`) are in the spec, not the paths. Paths come from the boilerplate README. **Unverified.** On 2026-11-25, before the extension was installed, both `GET /custommodules` and `GET /custommodules/lobpreis-jukebox` answered 404 `Not found.`, with and without login. |
+| `GET /events`, `GET /events/{id}/agenda`, `GET /events/{id}/agenda/songs` | yes | Read by the Verwaltung and the editor. |
+| `GET /songs`, `GET /songs/{id}` (`include`) | yes | Read by the Verwaltung and the editor. |
+| `/custommodules/...` (KV store) | **no** | Only the schemas (`CustomModule*`) are in the spec. The paths are those of the boilerplate README and work on a real instance (see `src/store/kv.ts`). |
 
 Auth header format `Authorization: Login <token>` is from the spec's security schemes.
 

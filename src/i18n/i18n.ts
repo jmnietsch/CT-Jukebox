@@ -46,7 +46,9 @@ export function joinList(items: readonly string[]): string {
  * most ChurchTools installations).
  */
 export function chooseLanguage(signals: ReadonlyArray<string | null | undefined>): Language {
-    const present = signals.map((signal) => signal?.trim().toLowerCase()).filter((signal): signal is string => !!signal);
+    const present = signals
+        .map((signal) => signal?.trim().toLowerCase())
+        .filter((signal): signal is string => !!signal);
     for (const signal of present) {
         const base = signal.split(/[-_]/)[0];
         if ((LANGUAGES as readonly string[]).includes(base)) return base as Language;

@@ -40,7 +40,12 @@ describe('i18n', () => {
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
                 const full = path.join(dir, entry.name);
                 if (entry.isDirectory()) walk(full);
-                else if (/\.ts$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) && !full.includes(`${path.sep}i18n${path.sep}`)) files.push(full);
+                else if (
+                    /\.ts$/.test(entry.name) &&
+                    !/\.test\.ts$/.test(entry.name) &&
+                    !full.includes(`${path.sep}i18n${path.sep}`)
+                )
+                    files.push(full);
             }
         };
         walk(root);
@@ -48,7 +53,11 @@ describe('i18n', () => {
         const literal = /\bt\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/g;
         for (const file of files) {
             for (const match of fs.readFileSync(file, 'utf8').matchAll(literal)) {
-                const key = match[1].slice(1, -1).replace(/\\(['"])/g, '$1').replace(/\\n/g, '\n').normalize('NFC');
+                const key = match[1]
+                    .slice(1, -1)
+                    .replace(/\\(['"])/g, '$1')
+                    .replace(/\\n/g, '\n')
+                    .normalize('NFC');
                 if (!(key in EN)) missing.push(`${path.relative(root, file)}: ${key}`);
             }
         }

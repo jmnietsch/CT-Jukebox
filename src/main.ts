@@ -16,10 +16,10 @@ import { chooseLanguage, joinList, setLanguage, t } from './i18n/i18n';
  * server-side, see vite.config.ts), so no credentials reach the bundle.
  *
  * Views, chosen by the query string so the jukebox keeps the hash for its own state:
- * - (default) the jukebox for listeners, reading only the published catalog (D1);
+ * - (default) the jukebox for listeners, reading only the published catalog;
  * - ?view=admin the admin view that builds and publishes the catalog, with backup export/import;
- * - ?view=editor&event=<id> the timing editor for one service (Phase 2);
- * - ?view=diagnose the Phase-0 diagnostics page.
+ * - ?view=editor&event=<id> the timing editor for one service;
+ * - ?view=diagnose the diagnostics page.
  */
 
 if (import.meta.env.DEV) {
@@ -114,12 +114,12 @@ async function canBuildCatalog(): Promise<boolean> {
 }
 
 async function startJukebox(): Promise<void> {
-    const [catalog, isAdmin] = await Promise.all([
-        KvStore.open(kv, KEY).then(readListenerCatalog),
-        canBuildCatalog(),
-    ]);
+    const [catalog, isAdmin] = await Promise.all([KvStore.open(kv, KEY).then(readListenerCatalog), canBuildCatalog()]);
     const modes = catalog.offer.modes.map(jukeboxMode);
-    const songs = catalogToSongs(catalog.services, modes.flatMap((mode) => mode.kinds));
+    const songs = catalogToSongs(
+        catalog.services,
+        modes.flatMap((mode) => mode.kinds),
+    );
     const many = joinList(modes.map((mode) => mode.many));
     const { mountJukebox } = await import('./jukebox/app');
     mountJukebox(app, {
@@ -130,7 +130,10 @@ async function startJukebox(): Promise<void> {
         modes,
         startMode: catalog.offer.start,
         emptyMessage: isAdmin
-            ? t('Sobald Aufnahmen eingetragen und die {many} markiert sind, in der Verwaltung den Katalog veröffentlichen.', { many })
+            ? t(
+                  'Sobald Aufnahmen eingetragen und die {many} markiert sind, in der Verwaltung den Katalog veröffentlichen.',
+                  { many },
+              )
             : t('Hier erscheinen die {many}, sobald die ersten Aufnahmen veröffentlicht sind.', { many }),
     });
 }
@@ -138,8 +141,8 @@ async function startJukebox(): Promise<void> {
 async function start(): Promise<void> {
     const view = new URLSearchParams(window.location.search).get('view');
     if (view === 'diagnose') {
-        const { mountSpike } = await import('./spike/page');
-        await mountSpike(app, KEY, apiBase);
+        const { mountDiagnose } = await import('./diagnose/page');
+        await mountDiagnose(app, KEY, apiBase);
         return;
     }
 
@@ -187,13 +190,17 @@ async function start(): Promise<void> {
 start().catch((error: unknown) => {
     console.error(error);
     if (error instanceof ModuleNotFoundError) {
-        message(`${error.message} ${t('Bitte die Erweiterung in ChurchTools installieren oder den Schlüssel prüfen.')}`);
+        message(
+            `${error.message} ${t('Bitte die Erweiterung in ChurchTools installieren oder den Schlüssel prüfen.')}`,
+        );
         return;
     }
     const status = (error as { response?: { status?: number } })?.response?.status;
     message(
         status === 403
             ? t('Keine Berechtigung für die Daten der Erweiterung. Bitte die Rechte der Erweiterung prüfen.')
-            : t('Die Seite konnte nicht geladen werden: {error}', { error: error instanceof Error ? error.message : String(error) }),
+            : t('Die Seite konnte nicht geladen werden: {error}', {
+                  error: error instanceof Error ? error.message : String(error),
+              }),
     );
 });

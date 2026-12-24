@@ -142,7 +142,10 @@ export interface ModeOffer {
  * as in 1.0.0, the only one when there is no `modes` list. Ids this version doesn't know are
  * ignored, so data from a newer version still works.
  */
-export function modeOffer(stored: { focus?: unknown; modes?: unknown } | null | undefined, fallback: ModeId): ModeOffer {
+export function modeOffer(
+    stored: { focus?: unknown; modes?: unknown } | null | undefined,
+    fallback: ModeId,
+): ModeOffer {
     const listed: readonly unknown[] = Array.isArray(stored?.modes) ? stored.modes : [];
     const modes = MODE_IDS.filter((id) => listed.includes(id));
     const start = isModeId(stored?.focus) ? stored.focus : fallback;

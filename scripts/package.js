@@ -8,8 +8,8 @@
  *   Unix: a dist/ folder inside the zip). This version writes the zip in Node (fflate) with
  *   one layout on every OS.
  *
- * Layout (UNVERIFIED which one ChurchTools expects):
- *   default         index.html and assets/ at the zip root
+ * Layout:
+ *   default         index.html and assets/ at the zip root (what ChurchTools installs)
  *   --layout=folder everything inside a dist/ folder (what the boilerplate's Unix branch did)
  */
 import fs from 'node:fs';
