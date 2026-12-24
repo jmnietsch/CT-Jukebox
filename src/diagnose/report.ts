@@ -37,7 +37,14 @@ export function reportMarkdown(r: Report): string {
     for (const h of r.headers) out.push(`- ${h.name}: ${h.value ?? '(nicht gesetzt)'}`);
     out.push('', '### Kontext', '', ...kvLines(r.context), '');
     out.push('### Session', '', ...kvLines(r.session), '');
-    out.push('### Berechtigungen (/permissions/global, Auszug)', '', '```json', r.permissions || '(nicht geladen)', '```', '');
+    out.push(
+        '### Berechtigungen (/permissions/global, Auszug)',
+        '',
+        '```json',
+        r.permissions || '(nicht geladen)',
+        '```',
+        '',
+    );
     out.push('### KV-Store', '');
     for (const s of r.kv) out.push(`- ${s.ok ? 'OK ' : 'FAIL'} ${s.label} — ${s.request} — ${s.detail}`);
     return out.join('\n');

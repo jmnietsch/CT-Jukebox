@@ -39,22 +39,37 @@ function fail(message: string): never {
  * the Ablauf from ChurchTools) the same event. Broken marks are skipped.
  */
 export function parseSegmentsFile(value: unknown, eventId: number, videoId: string | null): AudioSuggestions {
-    if (!isRecord(value) || !(value.format === SEGMENTS_FORMAT || LEGACY_SEGMENTS_FORMATS.includes(value.format as string))) fail(t('keine Ergebnisdatei des Segment-Finders (…segments.json).'));
+    if (
+        !isRecord(value) ||
+        !(value.format === SEGMENTS_FORMAT || LEGACY_SEGMENTS_FORMATS.includes(value.format as string))
+    )
+        fail(t('keine Ergebnisdatei des Segment-Finders (…segments.json).'));
     if (value.version !== 1) fail(t('Version {version} wird nicht unterstützt.', { version: String(value.version) }));
     if (typeof value.youtubeVideoId !== 'string') fail(t('Video-ID fehlt.'));
     if (!videoId) fail(t('erst die YouTube-Aufnahme des Gottesdienstes eintragen.'));
     if (value.youtubeVideoId !== videoId) {
-        fail(t('sie gehört zum Video {file}, hier ist {here} eingetragen.', { file: value.youtubeVideoId, here: videoId }));
+        fail(
+            t('sie gehört zum Video {file}, hier ist {here} eingetragen.', {
+                file: value.youtubeVideoId,
+                here: videoId,
+            }),
+        );
     }
     const event = isRecord(value.event) ? value.event : null;
     if (event?.source === 'churchtools' && Number.isSafeInteger(event.eventId) && event.eventId !== eventId) {
-        fail(t('sie gehört zum Gottesdienst {file}, nicht zu diesem ({here}).', { file: String(event.eventId), here: eventId }));
+        fail(
+            t('sie gehört zum Gottesdienst {file}, nicht zu diesem ({here}).', {
+                file: String(event.eventId),
+                here: eventId,
+            }),
+        );
     }
     const items: Record<string, AudioMark> = {};
     for (const raw of Array.isArray(value.suggestions) ? value.suggestions : []) {
         if (!isRecord(raw) || typeof raw.key !== 'string' || !Number.isSafeInteger(raw.agendaItemId)) continue;
         const { startSec, endSec } = raw;
-        if (typeof startSec !== 'number' || typeof endSec !== 'number' || !(startSec >= 0) || !(endSec > startSec)) continue;
+        if (typeof startSec !== 'number' || typeof endSec !== 'number' || !(startSec >= 0) || !(endSec > startSec))
+            continue;
         items[raw.key] = {
             kind: typeof raw.kind === 'string' ? raw.kind : 'song',
             startSec: Math.round(startSec * 10) / 10,

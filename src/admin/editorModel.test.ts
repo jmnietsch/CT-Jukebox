@@ -13,7 +13,12 @@ import {
     parseTags,
 } from './editorModel';
 
-const draft = (startSec: number | null, endSec: number | null, youtubeVideoId = 'aaaaaaaaaaa', gainDb = 0): TimingDraft => ({
+const draft = (
+    startSec: number | null,
+    endSec: number | null,
+    youtubeVideoId = 'aaaaaaaaaaa',
+    gainDb = 0,
+): TimingDraft => ({
     youtubeVideoId,
     startSec,
     endSec,
@@ -87,7 +92,11 @@ describe('drafts and entries', () => {
     it('finds timings and overrides of agenda items that are gone', () => {
         expect(
             orphanIds(
-                new Map([['1', draft(1, 2)], ['7', draft(1, 2)], ['m1', draft(1, 2)]]),
+                new Map([
+                    ['1', draft(1, 2)],
+                    ['7', draft(1, 2)],
+                    ['m1', draft(1, 2)],
+                ]),
                 new Map([[9, { tags: ['x'] }]]),
                 new Set([1, 2]),
             ),

@@ -26,7 +26,9 @@ export function catalogToSongs(services: CatalogService[], kinds: readonly Segme
                     date: service.date,
                     eventId: service.eventId,
                     // A sermon's people are its preacher; never fall back to the band.
-                    team: (segment.team ?? (BAND_KINDS.has(segment.kind) ? service.team : [])).map((person) => person.firstName),
+                    team: (segment.team ?? (BAND_KINDS.has(segment.kind) ? service.team : [])).map(
+                        (person) => person.firstName,
+                    ),
                     position: segment.position,
                     youtubeVideoId: timing?.youtubeVideoId ?? service.youtubeVideoId ?? null,
                     startSec: timing?.startSec ?? null,

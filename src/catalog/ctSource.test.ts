@@ -8,7 +8,11 @@ function fakeApi(): CtApi & { calls: Array<[string, unknown]> } {
         calls,
         async get<T>(uri: string, params?: Record<string, unknown>) {
             calls.push([uri, params]);
-            if (uri === '/services') return [{ id: 7, name: 'Musik' }, { id: 3, name: 'Technik' }] as T;
+            if (uri === '/services')
+                return [
+                    { id: 7, name: 'Musik' },
+                    { id: 3, name: 'Technik' },
+                ] as T;
             if (uri === '/events/2064/agenda') return agenda as T;
             if (uri === '/events') {
                 if (params?.from !== '2026-11-01') return [] as T;
@@ -19,7 +23,8 @@ function fakeApi(): CtApi & { calls: Array<[string, unknown]> } {
                     { ...event, id: 2072, isCanceled: true },
                 ] as T;
             }
-            if (uri === '/events/2070/agenda') throw Object.assign(new Error('Not found'), { response: { status: 404 } });
+            if (uri === '/events/2070/agenda')
+                throw Object.assign(new Error('Not found'), { response: { status: 404 } });
             throw new Error(`unexpected ${uri}`);
         },
         async getAllPages<T>(uri: string, params?: Record<string, unknown>) {
@@ -53,7 +58,11 @@ describe('buildCatalog', () => {
     });
 
     it('takes over older Ablaufpläne and songs from a snapshot and reads recent ones again', async () => {
-        const first = await buildCatalog(fakeApi(), { from: '2026-11-01', until: '2026-12-31', calendarIds: ['2'] }, () => null);
+        const first = await buildCatalog(
+            fakeApi(),
+            { from: '2026-11-01', until: '2026-12-31', calendarIds: ['2'] },
+            () => null,
+        );
         expect(Object.keys(first.snapshot.agendas).sort()).toEqual(['2064', '2070']);
         expect(first.snapshot.agendas['2070']).toBeNull();
         expect(Object.keys(first.snapshot.songs).sort()).toEqual(['47', '65']);

@@ -7,7 +7,10 @@ const entry = (eventId: number, startSec = 10): RecordingEntry => ({
     eventId,
     youtubeVideoId: 'aaaaaaaaaaa',
     timings: { '100': { startSec, endSec: 200, gainDb: -2 }, m1: { startSec: 300, endSec: 400, gainDb: 0 } },
-    segments: { '100': { kind: 'presentation', tags: ['ostern'], without: [21] }, '101': { title: 'Lobpreis 1', songId: 47 } },
+    segments: {
+        '100': { kind: 'presentation', tags: ['ostern'], without: [21] },
+        '101': { title: 'Lobpreis 1', songId: 47 },
+    },
     manual: { m1: { title: 'Teil 2', kind: 'song', songId: 47, parentAgendaItemId: 100, tags: ['medley'] } },
     updatedAt: '2026-12-19T10:00:00.000Z',
     updatedBy: { personId: 17, name: 'Bot' },
@@ -17,7 +20,12 @@ const settings = { version: 1 as const, calendarNames: ['Gottesdienst'], fromDat
 
 describe('backup', () => {
     it('round-trips through JSON', () => {
-        const backup = buildBackup(settings, [entry(2), entry(1)], { host: 'x.church.tools', extensionKey: 'jbox' }, new Date('2026-12-19T12:00:00Z'));
+        const backup = buildBackup(
+            settings,
+            [entry(2), entry(1)],
+            { host: 'x.church.tools', extensionKey: 'jbox' },
+            new Date('2026-12-19T12:00:00Z'),
+        );
         expect(backup.recordings.map((value) => value.eventId)).toEqual([1, 2]);
         expect(backupFileName(backup)).toBe('jbox-backup-2026-12-19.json');
         expect(parseBackup(JSON.parse(JSON.stringify(backup)))).toEqual(backup);
@@ -28,11 +36,17 @@ describe('backup', () => {
      * and the main focus travels with the settings; an unknown focus is dropped.
      */
     it('reads older backups and keeps the focus', () => {
-        const backup = buildBackup({ ...settings, focus: 'sermons' }, [entry(1)], { host: 'x', extensionKey: 'jukebox' });
+        const backup = buildBackup({ ...settings, focus: 'sermons' }, [entry(1)], {
+            host: 'x',
+            extensionKey: 'jukebox',
+        });
         const legacy = parseBackup({ ...JSON.parse(JSON.stringify(backup)), format: 'lobpreis-jukebox-backup' });
         expect(legacy.format).toBe('jukebox-backup');
         expect(legacy.settings?.focus).toBe('sermons');
-        const odd = parseBackup({ ...JSON.parse(JSON.stringify(backup)), settings: { ...settings, focus: 'podcasts' } });
+        const odd = parseBackup({
+            ...JSON.parse(JSON.stringify(backup)),
+            settings: { ...settings, focus: 'podcasts' },
+        });
         expect(odd.settings).toEqual(settings);
     });
 
@@ -42,9 +56,13 @@ describe('backup', () => {
      */
     it('keeps the enabled modes', () => {
         const both = { ...settings, focus: 'songs' as const, modes: ['songs' as const, 'sermons' as const] };
-        const backup = JSON.parse(JSON.stringify(buildBackup(both, [entry(1)], { host: 'x', extensionKey: 'jukebox' })));
+        const backup = JSON.parse(
+            JSON.stringify(buildBackup(both, [entry(1)], { host: 'x', extensionKey: 'jukebox' })),
+        );
         expect(parseBackup(backup).settings).toEqual(both);
-        expect(parseBackup({ ...backup, settings: { ...both, modes: ['podcasts', 'sermons'] } }).settings?.modes).toEqual(['sermons']);
+        expect(
+            parseBackup({ ...backup, settings: { ...both, modes: ['podcasts', 'sermons'] } }).settings?.modes,
+        ).toEqual(['sermons']);
     });
 
     /**
@@ -52,9 +70,15 @@ describe('backup', () => {
      * Checks: a backup with timeZone "America/Chicago" parses to settings with that zone, and one with "Mars/Olympus" parses to the settings without a zone.
      */
     it('keeps the time zone of the settings', () => {
-        const backup = buildBackup({ ...settings, timeZone: 'America/Chicago' }, [entry(1)], { host: 'example.church.tools', extensionKey: 'jukebox' });
+        const backup = buildBackup({ ...settings, timeZone: 'America/Chicago' }, [entry(1)], {
+            host: 'example.church.tools',
+            extensionKey: 'jukebox',
+        });
         expect(parseBackup(JSON.parse(JSON.stringify(backup))).settings?.timeZone).toBe('America/Chicago');
-        const odd = parseBackup({ ...JSON.parse(JSON.stringify(backup)), settings: { ...settings, timeZone: 'Mars/Olympus' } });
+        const odd = parseBackup({
+            ...JSON.parse(JSON.stringify(backup)),
+            settings: { ...settings, timeZone: 'Mars/Olympus' },
+        });
         expect(odd.settings).toEqual(settings);
     });
 
@@ -63,11 +87,17 @@ describe('backup', () => {
      * Checks: an entry with hidden: true parses with hidden: true; one with hidden: "yes" parses without the field; a plain entry gets no field.
      */
     it('keeps hidden services hidden', () => {
-        const backup = buildBackup(settings, [{ ...entry(1), hidden: true }, entry(2)], { host: 'example.church.tools', extensionKey: 'jukebox' });
+        const backup = buildBackup(settings, [{ ...entry(1), hidden: true }, entry(2)], {
+            host: 'example.church.tools',
+            extensionKey: 'jukebox',
+        });
         const parsed = parseBackup(JSON.parse(JSON.stringify(backup)));
         expect(parsed.recordings[0].hidden).toBe(true);
         expect('hidden' in parsed.recordings[1]).toBe(false);
-        const odd = parseBackup({ ...JSON.parse(JSON.stringify(backup)), recordings: [{ ...entry(1), hidden: 'yes' }] });
+        const odd = parseBackup({
+            ...JSON.parse(JSON.stringify(backup)),
+            recordings: [{ ...entry(1), hidden: 'yes' }],
+        });
         expect('hidden' in odd.recordings[0]).toBe(false);
     });
 
@@ -108,7 +138,9 @@ describe('backup', () => {
 
     it('leaves the YouTube API key out of the file and keeps the one here on import', () => {
         const withKey = { ...settings, youtubeChannel: '@example', youtubeApiKey: 'secret' };
-        const backup = parseBackup(JSON.parse(JSON.stringify(buildBackup(withKey, [], { host: '', extensionKey: '' }))));
+        const backup = parseBackup(
+            JSON.parse(JSON.stringify(buildBackup(withKey, [], { host: '', extensionKey: '' }))),
+        );
         expect(backup.settings).toEqual({ ...settings, youtubeChannel: '@example' });
         expect(planBackupImport(backup, new Map(), withKey, 'replace').settings).toBeNull();
         const other = { ...withKey, youtubeChannel: '@old' };

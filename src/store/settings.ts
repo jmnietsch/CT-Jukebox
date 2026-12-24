@@ -3,7 +3,9 @@ import { isModeId, modeOffer, type ModeId, type ModeOffer } from '../modes';
 import type { KvStore, StoredValue } from './kv';
 
 /** The build's default mode (extension.config.json "focus" or VITE_DEFAULT_FOCUS); 'songs' if unset. */
-export const DEFAULT_MODE: ModeId = isModeId(import.meta.env.VITE_DEFAULT_FOCUS) ? import.meta.env.VITE_DEFAULT_FOCUS : 'songs';
+export const DEFAULT_MODE: ModeId = isModeId(import.meta.env.VITE_DEFAULT_FOCUS)
+    ? import.meta.env.VITE_DEFAULT_FOCUS
+    : 'songs';
 
 /** What listeners can choose from, by the settings or the published site info. */
 export function offerOf(stored: { focus?: unknown; modes?: unknown } | null | undefined): ModeOffer {
@@ -51,7 +53,9 @@ export function timeZoneOf(settings: JukeboxSettings | null | undefined): string
 export function serviceNames(settings: JukeboxSettings): { musicServiceNames: string[]; sermonServiceNames: string[] } {
     return {
         musicServiceNames: settings.musicServices?.length ? [...settings.musicServices] : [...DEFAULT_MUSIC_SERVICES],
-        sermonServiceNames: settings.sermonServices?.length ? [...settings.sermonServices] : [...DEFAULT_SERMON_SERVICES],
+        sermonServiceNames: settings.sermonServices?.length
+            ? [...settings.sermonServices]
+            : [...DEFAULT_SERMON_SERVICES],
     };
 }
 

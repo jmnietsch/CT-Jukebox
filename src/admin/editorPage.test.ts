@@ -248,7 +248,9 @@ async function overwriteStored(kv: FakeKv, entry: RecordingEntry): Promise<void>
     const categories = await kv.client.get<Array<{ id: number; shorty: string }>>(base);
     const categoryId = categories.find((category) => category.shorty === 'recordings')!.id;
     const values = await kv.client.get<Array<{ id: number; value: string }>>(`${base}/${categoryId}/customdatavalues`);
-    const value = values.find((candidate) => (JSON.parse(candidate.value) as RecordingEntry).eventId === entry.eventId)!;
+    const value = values.find(
+        (candidate) => (JSON.parse(candidate.value) as RecordingEntry).eventId === entry.eventId,
+    )!;
     await kv.client.put(`${base}/${categoryId}/customdatavalues/${value.id}`, { value: JSON.stringify(entry) });
 }
 
@@ -299,7 +301,9 @@ describe('editor page: loading a service', () => {
         ]);
         expect(rows[0].classList.contains('editor-item-header')).toBe(true);
         expect(app.querySelector('h1')?.textContent).toBe('15. November 2026 · Gottesdienst');
-        expect(app.querySelector('.editor-selected-meta')?.textContent).toBe('Ablaufpunkt 3 · Predigt (laut Ablauf: Predigt)');
+        expect(app.querySelector('.editor-selected-meta')?.textContent).toBe(
+            'Ablaufpunkt 3 · Predigt (laut Ablauf: Predigt)',
+        );
     });
 
     /**
@@ -340,7 +344,8 @@ describe('editor page: loading a service', () => {
         player.becomeReady();
 
         expect(app.querySelector<HTMLInputElement>('#editor-video')!.value).toBe('');
-        for (const title of ['FJ5, 126', 'Predigt', 'FJ4, 130', 'Großer Gott']) expect(timingOf(app, title)).toBe('fehlt');
+        for (const title of ['FJ5, 126', 'Predigt', 'FJ4, 130', 'Großer Gott'])
+            expect(timingOf(app, title)).toBe('fehlt');
         expect(app.querySelector('.editor-progress')?.textContent).toBe('0 von 4 markiert');
         expect(buttonNamed(app, 'Setzen (S)').disabled).toBe(true);
         expect(buttonNamed(app, 'Setzen (E)').disabled).toBe(true);
@@ -429,7 +434,9 @@ describe('editor page: editing and saving', () => {
             kind: 'sermon',
             timing: { startSec: 120.5, endSec: 1500, gainDb: 0 },
         });
-        expect(statusOf(app).textContent).toContain('Gespeichert und veröffentlicht: 2 von 4 Abschnitten mit Zeitmarke.');
+        expect(statusOf(app).textContent).toContain(
+            'Gespeichert und veröffentlicht: 2 von 4 Abschnitten mit Zeitmarke.',
+        );
         expect(dirtyText(app)).toBe('Alles gespeichert');
         expect(buttonNamed(app, 'Speichern und veröffentlichen').disabled).toBe(true);
     });
@@ -478,7 +485,9 @@ describe('editor page: editing and saving', () => {
      * Checks: the title field's value and placeholder, the dirty indicator, the row title, entry.segments["902"].title in the store and the catalog segment 902's title; then an emptied field gives "Predigt" in the catalog.
      */
     it('sermon title: pre-filled from the video title, shortened, saved; empty means Ablauf', async () => {
-        const { app, kv } = await mount({ recording: storedRecording({ videoTitle: 'Gottesdienst 15.11. – Hoffnung' }) });
+        const { app, kv } = await mount({
+            recording: storedRecording({ videoTitle: 'Gottesdienst 15.11. – Hoffnung' }),
+        });
 
         selectRow(app, 'Gottesdienst 15.11.');
         const title = app.querySelector<HTMLInputElement>('#editor-title')!;
@@ -544,7 +553,9 @@ describe('editor page: editing and saving', () => {
         setField(app.querySelector<HTMLInputElement>('#editor-song-search')!, 'großer', 'input');
         await waitFor(() => Boolean(app.querySelector('.editor-song-pick')), 'song results');
         buttonNamed(app, 'Großer Gott, wir loben dich').click();
-        expect(app.querySelector('.editor-song-linked')?.textContent).toContain('Verknüpft: Großer Gott, wir loben dich');
+        expect(app.querySelector('.editor-song-linked')?.textContent).toContain(
+            'Verknüpft: Großer Gott, wir loben dich',
+        );
         await save(app);
 
         expect(recordings(kv)[0].segments?.['901']).toEqual({ songId: 80 });
@@ -780,10 +791,16 @@ describe('editor page: editing and saving', () => {
         await waitFor(() => Boolean(app.querySelector('.editor-song-pick')), 'song results');
         expect(api.calls.some((call) => call.uri === '/songs' && call.params?.query === 'großer')).toBe(true);
         buttonNamed(app, 'Großer Gott, wir loben dich').click();
-        expect(app.querySelector('.editor-song-linked')?.textContent).toContain('Verknüpft: Großer Gott, wir loben dich');
+        expect(app.querySelector('.editor-song-linked')?.textContent).toContain(
+            'Verknüpft: Großer Gott, wir loben dich',
+        );
         await save(app);
 
-        expect(recordings(kv)[0].manual?.m1).toEqual({ title: 'Großer Gott, wir loben dich', kind: 'song', songId: 80 });
+        expect(recordings(kv)[0].manual?.m1).toEqual({
+            title: 'Großer Gott, wir loben dich',
+            kind: 'song',
+            songId: 80,
+        });
     });
 });
 
@@ -792,7 +809,7 @@ describe('editor page: save conflicts and failures', () => {
      * Claim: If another editor saved this service after the page loaded, saving is refused with a conflict message and the other editor's data is not overwritten.
      * Checks: the status text naming "Maria Anders", the is-error class, the now visible "Trotzdem speichern" button, the stored entry still being Maria's (timing 903, updatedBy), no catalog write, and the "Ungespeicherte Änderungen" marker.
      */
-    it('conflict: shows the error and keeps the other editor\'s entry', async () => {
+    it("conflict: shows the error and keeps the other editor's entry", async () => {
         const { app, kv, player } = await mount();
         player.becomeReady();
         markSelected(app, player, 400, 1500);
@@ -863,7 +880,13 @@ describe('editor page: save conflicts and failures', () => {
         const { app, kv, player } = await mount();
         player.becomeReady();
         markSelected(app, player, 400, 1500);
-        await overwriteStored(kv, storedRecording({ updatedAt: '2026-11-17T08:00:00.000Z', updatedBy: { personId: 77, name: 'Maria Anders' } }));
+        await overwriteStored(
+            kv,
+            storedRecording({
+                updatedAt: '2026-11-17T08:00:00.000Z',
+                updatedBy: { personId: 77, name: 'Maria Anders' },
+            }),
+        );
         await save(app);
 
         await save(app, 'Trotzdem speichern');
@@ -1012,7 +1035,7 @@ describe('editor page: discard, reload and leaving', () => {
      * Claim: After a save conflict, discarding loads the other editor's version so the admin can see it.
      * Checks: row 903 showing Maria's timing and row 902 losing the admin's unsaved timing after "Ja, verwerfen".
      */
-    it('discard after a conflict shows the other editor\'s version', async () => {
+    it("discard after a conflict shows the other editor's version", async () => {
         const { app, kv, player } = await mount();
         player.becomeReady();
         markSelected(app, player, 400, 1500);
@@ -1155,7 +1178,12 @@ describe('editor page: keyboard shortcuts', () => {
         expect(selectedRowTitle(app)).toBe('FJ5, 126 - Ich folge dir');
         keydown('ArrowUp');
         expect(selectedRowTitle(app)).toBe('FJ5, 126 - Ich folge dir');
-        expect(app.querySelector('.editor-items [aria-current="true"]')?.closest('li')?.classList.contains('editor-item-header')).toBe(false);
+        expect(
+            app
+                .querySelector('.editor-items [aria-current="true"]')
+                ?.closest('li')
+                ?.classList.contains('editor-item-header'),
+        ).toBe(false);
     });
 
     /**
@@ -1227,7 +1255,13 @@ describe('editor page: suggestions from a segment-finder file', () => {
     it('file suggestions are shown and block saving until checked', async () => {
         const { app, kv } = await mount();
 
-        loadFile(app, segmentsFile(VIDEO, [[903, 1600, 1800], [904, 1900, 2100]]));
+        loadFile(
+            app,
+            segmentsFile(VIDEO, [
+                [903, 1600, 1800],
+                [904, 1900, 2100],
+            ]),
+        );
         await waitFor(() => statusOf(app).textContent!.includes('Vorschläge eingetragen'), 'the suggestions');
 
         expect(timingOf(app, 'FJ4, 130')).toBe('Vorschlag 26:40–30:00');
@@ -1244,7 +1278,13 @@ describe('editor page: suggestions from a segment-finder file', () => {
      */
     it('"Vorschlag passt" accepts suggestions, which are then saved', async () => {
         const { app, kv } = await mount();
-        loadFile(app, segmentsFile(VIDEO, [[903, 1600, 1800], [904, 1900, 2100]]));
+        loadFile(
+            app,
+            segmentsFile(VIDEO, [
+                [903, 1600, 1800],
+                [904, 1900, 2100],
+            ]),
+        );
         await waitFor(() => statusOf(app).textContent!.includes('Vorschläge eingetragen'), 'the suggestions');
 
         buttonNamed(app, 'Vorschlag passt').click();
@@ -1264,7 +1304,13 @@ describe('editor page: suggestions from a segment-finder file', () => {
      */
     it('dropping unchecked suggestions removes them', async () => {
         const { app } = await mount();
-        loadFile(app, segmentsFile(VIDEO, [[903, 1600, 1800], [904, 1900, 2100]]));
+        loadFile(
+            app,
+            segmentsFile(VIDEO, [
+                [903, 1600, 1800],
+                [904, 1900, 2100],
+            ]),
+        );
         await waitFor(() => statusOf(app).textContent!.includes('Vorschläge eingetragen'), 'the suggestions');
 
         buttonNamed(app, 'Ungeprüfte Vorschläge verwerfen').click();

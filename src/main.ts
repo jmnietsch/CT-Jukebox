@@ -114,12 +114,12 @@ async function canBuildCatalog(): Promise<boolean> {
 }
 
 async function startJukebox(): Promise<void> {
-    const [catalog, isAdmin] = await Promise.all([
-        KvStore.open(kv, KEY).then(readListenerCatalog),
-        canBuildCatalog(),
-    ]);
+    const [catalog, isAdmin] = await Promise.all([KvStore.open(kv, KEY).then(readListenerCatalog), canBuildCatalog()]);
     const modes = catalog.offer.modes.map(jukeboxMode);
-    const songs = catalogToSongs(catalog.services, modes.flatMap((mode) => mode.kinds));
+    const songs = catalogToSongs(
+        catalog.services,
+        modes.flatMap((mode) => mode.kinds),
+    );
     const many = joinList(modes.map((mode) => mode.many));
     const { mountJukebox } = await import('./jukebox/app');
     mountJukebox(app, {
@@ -130,7 +130,10 @@ async function startJukebox(): Promise<void> {
         modes,
         startMode: catalog.offer.start,
         emptyMessage: isAdmin
-            ? t('Sobald Aufnahmen eingetragen und die {many} markiert sind, in der Verwaltung den Katalog veröffentlichen.', { many })
+            ? t(
+                  'Sobald Aufnahmen eingetragen und die {many} markiert sind, in der Verwaltung den Katalog veröffentlichen.',
+                  { many },
+              )
             : t('Hier erscheinen die {many}, sobald die ersten Aufnahmen veröffentlicht sind.', { many }),
     });
 }
@@ -187,13 +190,17 @@ async function start(): Promise<void> {
 start().catch((error: unknown) => {
     console.error(error);
     if (error instanceof ModuleNotFoundError) {
-        message(`${error.message} ${t('Bitte die Erweiterung in ChurchTools installieren oder den Schlüssel prüfen.')}`);
+        message(
+            `${error.message} ${t('Bitte die Erweiterung in ChurchTools installieren oder den Schlüssel prüfen.')}`,
+        );
         return;
     }
     const status = (error as { response?: { status?: number } })?.response?.status;
     message(
         status === 403
             ? t('Keine Berechtigung für die Daten der Erweiterung. Bitte die Rechte der Erweiterung prüfen.')
-            : t('Die Seite konnte nicht geladen werden: {error}', { error: error instanceof Error ? error.message : String(error) }),
+            : t('Die Seite konnte nicht geladen werden: {error}', {
+                  error: error instanceof Error ? error.message : String(error),
+              }),
     );
 });

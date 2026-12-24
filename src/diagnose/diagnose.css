@@ -14,7 +14,11 @@
     padding: 16px;
     background: var(--bg);
     color: var(--ink);
-    font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font:
+        15px/1.5 system-ui,
+        -apple-system,
+        'Segoe UI',
+        sans-serif;
 }
 .diagnose *,
 .diagnose *::before,
@@ -121,28 +125,46 @@
     color: #fff;
     white-space: nowrap;
 }
-.diagnose .badge-ok { background: var(--ok); }
-.diagnose .badge-fail { background: var(--fail); }
-.diagnose .badge-warn { background: var(--warn); }
+.diagnose .badge-ok {
+    background: var(--ok);
+}
+.diagnose .badge-fail {
+    background: var(--fail);
+}
+.diagnose .badge-warn {
+    background: var(--warn);
+}
 .diagnose .badge-wait,
-.diagnose .badge-info { background: var(--muted); }
+.diagnose .badge-info {
+    background: var(--muted);
+}
 .diagnose .verdict {
     font-size: 1.05rem;
 }
 .diagnose .log {
-    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    font:
+        12px/1.4 ui-monospace,
+        Consolas,
+        monospace;
     max-height: 240px;
     overflow: auto;
     padding-left: 24px;
 }
-.diagnose .log-ok { color: var(--ok); }
-.diagnose .log-fail { color: var(--fail); }
+.diagnose .log-ok {
+    color: var(--ok);
+}
+.diagnose .log-fail {
+    color: var(--fail);
+}
 .diagnose pre.json,
 .diagnose textarea.report {
     width: 100%;
     max-height: 320px;
     overflow: auto;
-    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    font:
+        12px/1.4 ui-monospace,
+        Consolas,
+        monospace;
     background: var(--bg);
     padding: 8px;
     border: 1px solid var(--line);

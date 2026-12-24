@@ -26,4 +26,6 @@ for (const name of fs.readdirSync(path.join(source, 'segfinder')).sort()) {
 }
 fs.mkdirSync(path.dirname(target), { recursive: true });
 fs.writeFileSync(target, zipSync(files, { level: 9 }));
-console.log(`segment-finder.zip: ${Object.keys(files).length} Dateien, ${Math.round(fs.statSync(target).size / 1024)} KB`);
+console.log(
+    `segment-finder.zip: ${Object.keys(files).length} Dateien, ${Math.round(fs.statSync(target).size / 1024)} KB`,
+);

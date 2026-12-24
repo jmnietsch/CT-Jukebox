@@ -14,8 +14,8 @@ const PROBES: [string, string][] = [
 /** Information about how the page is embedded. Cross-origin parents can't be inspected. */
 function frameContext(): Record<string, string> {
     const ctx: Record<string, string> = {
-        'URL': window.location.href,
-        'Origin': window.location.origin,
+        URL: window.location.href,
+        Origin: window.location.origin,
         'Gerahmt (window.top !== window)': String(window.top !== window),
         'document.referrer': document.referrer || '(leer)',
         'window.settings vorhanden': String(Boolean((window as unknown as { settings?: unknown }).settings)),
@@ -55,7 +55,10 @@ export function contextPanel(): HTMLElement {
     report.context = ctx;
     body.append(
         h('h3', {}, 'Kontext'),
-        table(['', ''], Object.entries(ctx).map(([k, v]) => [k, v])),
+        table(
+            ['', ''],
+            Object.entries(ctx).map(([k, v]) => [k, v]),
+        ),
         h('h3', {}, 'Antwort-Header'),
     );
     const headerArea = h('div', {}, badge('wait', 'lädt'));
@@ -69,11 +72,18 @@ export function contextPanel(): HTMLElement {
             const cspRo = res.headers.get('content-security-policy-report-only');
             headerArea.replaceChildren(
                 h('p', {}, `HTTP ${res.status} für ${res.url}`),
-                table(['Header', 'Wert'], rows.map((r) => [r.name, r.value ?? '(nicht gesetzt)'])),
+                table(
+                    ['Header', 'Wert'],
+                    rows.map((r) => [r.name, r.value ?? '(nicht gesetzt)']),
+                ),
                 h('h3', {}, 'Vorhersage aus der CSP'),
                 predictions(csp, 'enforce'),
                 cspRo ? predictions(cspRo, 'report-only') : '',
-                h('p', {}, `Permissions-Policy autoplay: ${permissionsPolicyFor(res.headers.get('permissions-policy'), 'autoplay') ?? '(nicht eingeschränkt)'}`),
+                h(
+                    'p',
+                    {},
+                    `Permissions-Policy autoplay: ${permissionsPolicyFor(res.headers.get('permissions-policy'), 'autoplay') ?? '(nicht eingeschränkt)'}`,
+                ),
             );
         })
         .catch((error: Error) => {
@@ -103,11 +113,27 @@ function devtoolsHelp(): Node {
             'ol',
             {},
             h('li', {}, 'DevTools öffnen (F12), Tab „Network“, „Disable cache“ an, Seite neu laden.'),
-            h('li', {}, 'Ganz oben die Anfrage vom Typ „document“ für /ccm/<key>/ anklicken, dann „Headers“ → „Response Headers“.'),
+            h(
+                'li',
+                {},
+                'Ganz oben die Anfrage vom Typ „document“ für /ccm/<key>/ anklicken, dann „Headers“ → „Response Headers“.',
+            ),
             h('li', {}, 'Dort Content-Security-Policy, X-Frame-Options und Permissions-Policy abschreiben.'),
-            h('li', {}, 'Ist die Seite in ChurchTools eingerahmt: dieselbe Prüfung für die äußere ChurchTools-Seite, und im Tab „Elements“ das <iframe> der Extension suchen (Attribute sandbox und allow).'),
-            h('li', {}, 'Tab „Console“: nach „Content-Security-Policy“ oder „Refused to“ filtern. Verstöße vor dem Start dieses Skripts stehen nur dort.'),
-            h('li', {}, 'Im YouTube-Player rechte Maustaste → „Statistiken für Interessierte“ zeigt, ob Video-Daten fließen.'),
+            h(
+                'li',
+                {},
+                'Ist die Seite in ChurchTools eingerahmt: dieselbe Prüfung für die äußere ChurchTools-Seite, und im Tab „Elements“ das <iframe> der Extension suchen (Attribute sandbox und allow).',
+            ),
+            h(
+                'li',
+                {},
+                'Tab „Console“: nach „Content-Security-Policy“ oder „Refused to“ filtern. Verstöße vor dem Start dieses Skripts stehen nur dort.',
+            ),
+            h(
+                'li',
+                {},
+                'Im YouTube-Player rechte Maustaste → „Statistiken für Interessierte“ zeigt, ob Video-Daten fließen.',
+            ),
         ),
     );
 }

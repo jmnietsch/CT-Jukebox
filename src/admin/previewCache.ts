@@ -71,7 +71,9 @@ export function readPreviewCache(scope: string, storage: Storage | null = browse
             typeof parsed.summary !== 'string' ||
             !Array.isArray(parsed.calendarNames) ||
             !Array.isArray(parsed.services) ||
-            !parsed.services.every((service) => Number.isSafeInteger(service?.eventId) && Array.isArray(service?.segments))
+            !parsed.services.every(
+                (service) => Number.isSafeInteger(service?.eventId) && Array.isArray(service?.segments),
+            )
         ) {
             return null;
         }
@@ -101,7 +103,11 @@ export function readPreviewCache(scope: string, storage: Storage | null = browse
 }
 
 /** Best effort: a full or blocked storage only means the next visit starts empty. */
-export function writePreviewCache(scope: string, cache: PreviewCache, storage: Storage | null = browserStorage()): void {
+export function writePreviewCache(
+    scope: string,
+    cache: PreviewCache,
+    storage: Storage | null = browserStorage(),
+): void {
     const write = (value: PreviewCache): void =>
         storage?.setItem(
             cacheKey(scope),

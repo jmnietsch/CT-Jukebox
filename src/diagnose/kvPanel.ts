@@ -39,14 +39,26 @@ export function kvPanel(extensionKey: string, userLabel: string): HTMLElement {
                 {},
                 badge(result.canRead ? 'ok' : 'fail', result.canRead ? 'Lesen OK' : 'Lesen nicht möglich'),
                 ' ',
-                write ? badge(result.canWrite ? 'ok' : 'fail', result.canWrite ? 'Schreiben OK' : 'Schreiben nicht möglich') : '',
+                write
+                    ? badge(
+                          result.canWrite ? 'ok' : 'fail',
+                          result.canWrite ? 'Schreiben OK' : 'Schreiben nicht möglich',
+                      )
+                    : '',
                 ' ',
-                result.before ? `Vorher: ${result.before.counter} (zuletzt ${result.before.updatedBy}, ${result.before.updatedAt})` : 'Vorher: kein Wert',
+                result.before
+                    ? `Vorher: ${result.before.counter} (zuletzt ${result.before.updatedBy}, ${result.before.updatedAt})`
+                    : 'Vorher: kein Wert',
                 result.after ? ` → Nachher: ${result.after.counter}` : '',
             ),
             table(
                 ['', 'Schritt', 'Anfrage', 'Ergebnis'],
-                result.steps.map((s) => [badge(s.ok ? 'ok' : 'fail', s.ok ? 'OK' : 'Fehler'), s.label, s.request, s.detail]),
+                result.steps.map((s) => [
+                    badge(s.ok ? 'ok' : 'fail', s.ok ? 'OK' : 'Fehler'),
+                    s.label,
+                    s.request,
+                    s.detail,
+                ]),
             ),
         );
         readBtn.disabled = writeBtn.disabled = false;

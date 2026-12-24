@@ -25,7 +25,12 @@ describe('modes', () => {
      */
     it('translates the wording', () => {
         setLanguage('en');
-        expect(jukeboxMode('sermons')).toMatchObject({ id: 'sermons', kinds: ['sermon'], many: 'Sermons', next: 'Next sermon' });
+        expect(jukeboxMode('sermons')).toMatchObject({
+            id: 'sermons',
+            kinds: ['sermon'],
+            many: 'Sermons',
+            next: 'Next sermon',
+        });
     });
 });
 
@@ -45,9 +50,18 @@ describe('modeOffer', () => {
      * Checks: a list with an unknown id, a start mode that is not enabled, and only unknown ids.
      */
     it('repairs what does not fit', () => {
-        expect(modeOffer({ focus: 'sermons', modes: ['podcasts', 'sermons', 'songs'] }, 'songs')).toEqual({ modes: ['songs', 'sermons'], start: 'sermons' });
-        expect(modeOffer({ focus: 'songs', modes: ['sermons'] }, 'songs')).toEqual({ modes: ['sermons'], start: 'sermons' });
-        expect(modeOffer({ focus: 'podcasts', modes: ['podcasts'] }, 'songs')).toEqual({ modes: ['songs'], start: 'songs' });
+        expect(modeOffer({ focus: 'sermons', modes: ['podcasts', 'sermons', 'songs'] }, 'songs')).toEqual({
+            modes: ['songs', 'sermons'],
+            start: 'sermons',
+        });
+        expect(modeOffer({ focus: 'songs', modes: ['sermons'] }, 'songs')).toEqual({
+            modes: ['sermons'],
+            start: 'sermons',
+        });
+        expect(modeOffer({ focus: 'podcasts', modes: ['podcasts'] }, 'songs')).toEqual({
+            modes: ['songs'],
+            start: 'songs',
+        });
     });
 
     /**
@@ -56,6 +70,9 @@ describe('modeOffer', () => {
      */
     it('stores a list only when there is a choice', () => {
         expect(storedOffer({ modes: ['sermons'], start: 'sermons' })).toEqual({ focus: 'sermons' });
-        expect(storedOffer({ modes: ['songs', 'sermons'], start: 'sermons' })).toEqual({ focus: 'sermons', modes: ['songs', 'sermons'] });
+        expect(storedOffer({ modes: ['songs', 'sermons'], start: 'sermons' })).toEqual({
+            focus: 'sermons',
+            modes: ['songs', 'sermons'],
+        });
     });
 });

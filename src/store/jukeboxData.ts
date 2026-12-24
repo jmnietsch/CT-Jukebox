@@ -188,7 +188,11 @@ export async function publishCatalog(store: KvStore, services: CatalogService[])
     const diff = diffCatalog(await readPublished(store), services);
     const writes: Array<() => Promise<unknown>> = [
         ...diff.created.map((service) => () => store.save('catalog', service)),
-        ...diff.updated.map(({ service, old }) => () => store.save('catalog', service, old.valueId)),
+        ...diff.updated.map(
+            ({ service, old }) =>
+                () =>
+                    store.save('catalog', service, old.valueId),
+        ),
         ...diff.removed.map((stale) => () => store.remove('catalog', stale.valueId)),
     ];
     // The category must exist before parallel writes, or each would try to create it.

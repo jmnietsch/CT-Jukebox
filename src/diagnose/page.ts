@@ -18,7 +18,8 @@ export async function mountDiagnose(app: HTMLElement, KEY: string, apiBase: stri
         Zeit: new Date().toISOString(),
         Extension: `${KEY} (Build ${import.meta.env.MODE})`,
         'API-Basis': apiBase,
-        'base_url aus window.settings': (window as { settings?: { base_url?: string } }).settings?.base_url ?? '(nicht gesetzt)',
+        'base_url aus window.settings':
+            (window as { settings?: { base_url?: string } }).settings?.base_url ?? '(nicht gesetzt)',
     };
 
     const copyStatus = h('span', { class: 'muted' });

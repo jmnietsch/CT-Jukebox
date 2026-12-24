@@ -22,8 +22,11 @@ interface ReportLike {
     type: string;
     body?: ViolationLike;
 }
-const RO = (window as unknown as { ReportingObserver?: new (cb: (reports: ReportLike[]) => void, opts: object) => { observe(): void } })
-    .ReportingObserver;
+const RO = (
+    window as unknown as {
+        ReportingObserver?: new (cb: (reports: ReportLike[]) => void, opts: object) => { observe(): void };
+    }
+).ReportingObserver;
 if (RO) {
     try {
         new RO(

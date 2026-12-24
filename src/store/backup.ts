@@ -77,7 +77,12 @@ function fail(message: string): never {
 function parseTiming(value: unknown, path: string): SegmentTiming {
     if (!isRecord(value)) fail(t('{path} ist kein Objekt', { path }));
     const { startSec, endSec, youtubeVideoId } = value;
-    if (typeof startSec !== 'number' || typeof endSec !== 'number' || !Number.isFinite(startSec) || !Number.isFinite(endSec)) {
+    if (
+        typeof startSec !== 'number' ||
+        typeof endSec !== 'number' ||
+        !Number.isFinite(startSec) ||
+        !Number.isFinite(endSec)
+    ) {
         fail(t('{path}: Start/Ende fehlen', { path }));
     }
     if (startSec < 0 || endSec <= startSec) fail(t('{path}: Ende liegt nicht nach dem Start', { path }));
@@ -93,11 +98,13 @@ function parseOverride(value: unknown, path: string): SegmentOverride {
     if (!isRecord(value)) fail(t('{path} ist kein Objekt', { path }));
     const override: SegmentOverride = {};
     if (value.kind !== undefined) {
-        if (value.kind !== 'none' && !isSegmentKind(value.kind)) fail(t('{path}: unbekannte Art „{kind}“', { path, kind: String(value.kind) }));
+        if (value.kind !== 'none' && !isSegmentKind(value.kind))
+            fail(t('{path}: unbekannte Art „{kind}“', { path, kind: String(value.kind) }));
         override.kind = value.kind;
     }
     if (value.tags !== undefined) {
-        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(t('{path}: Tags ungültig', { path }));
+        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string'))
+            fail(t('{path}: Tags ungültig', { path }));
         override.tags = value.tags as string[];
     }
     if (value.without !== undefined) override.without = parsePersonIds(value.without, path);
@@ -127,11 +134,13 @@ function parseManual(value: unknown, path: string): ManualSegment {
     for (const field of ['songId', 'parentAgendaItemId'] as const) {
         const id = value[field];
         if (id === undefined) continue;
-        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) fail(t('{path}: {field} ungültig', { path, field }));
+        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
+            fail(t('{path}: {field} ungültig', { path, field }));
         manual[field] = id;
     }
     if (value.tags !== undefined) {
-        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string')) fail(t('{path}: Tags ungültig', { path }));
+        if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === 'string'))
+            fail(t('{path}: Tags ungültig', { path }));
         manual.tags = value.tags as string[];
     }
     if (value.without !== undefined) manual.without = parsePersonIds(value.without, path);
@@ -143,7 +152,8 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
     const path = `recordings[${index}]`;
     if (!isRecord(value)) fail(t('{path} ist kein Objekt', { path }));
     const eventId = value.eventId;
-    if (typeof eventId !== 'number' || !Number.isSafeInteger(eventId) || eventId <= 0) fail(t('{path}: eventId fehlt', { path }));
+    if (typeof eventId !== 'number' || !Number.isSafeInteger(eventId) || eventId <= 0)
+        fail(t('{path}: eventId fehlt', { path }));
     const videoId = value.youtubeVideoId;
     if (videoId !== null && videoId !== undefined && (typeof videoId !== 'string' || !videoId)) {
         fail(t('{path}: youtubeVideoId ungültig', { path }));
@@ -151,7 +161,8 @@ function parseRecording(value: unknown, index: number): RecordingEntry {
     if (!isRecord(value.timings)) fail(t('{path}: timings fehlen', { path }));
     const timings: Record<string, SegmentTiming> = {};
     for (const [key, timing] of Object.entries(value.timings)) {
-        if (!/^\d+$/.test(key) && !MANUAL_KEY.test(key)) fail(t('{path}: Schlüssel „{key}“ ist keine Abschnitts-ID', { path, key }));
+        if (!/^\d+$/.test(key) && !MANUAL_KEY.test(key))
+            fail(t('{path}: Schlüssel „{key}“ ist keine Abschnitts-ID', { path, key }));
         timings[key] = parseTiming(timing, `${path}.timings.${key}`);
     }
     const entry: RecordingEntry = {
@@ -214,11 +225,19 @@ function parseSettings(value: unknown): JukeboxSettings | null {
 
 /** Validates a parsed backup file. Throws a German message the admin can act on. */
 export function parseBackup(value: unknown): JukeboxBackup {
-    if (!isRecord(value) || !(value.format === BACKUP_FORMAT || LEGACY_BACKUP_FORMATS.includes(value.format as string))) {
+    if (
+        !isRecord(value) ||
+        !(value.format === BACKUP_FORMAT || LEGACY_BACKUP_FORMATS.includes(value.format as string))
+    ) {
         fail(t('das ist keine Sicherung dieser Erweiterung'));
     }
     if (value.version !== BACKUP_VERSION) {
-        fail(t('Version {version} wird nicht unterstützt (erwartet {expected})', { version: String(value.version), expected: BACKUP_VERSION }));
+        fail(
+            t('Version {version} wird nicht unterstützt (erwartet {expected})', {
+                version: String(value.version),
+                expected: BACKUP_VERSION,
+            }),
+        );
     }
     if (!Array.isArray(value.recordings)) fail(t('recordings fehlt'));
     const recordings = value.recordings.map(parseRecording);

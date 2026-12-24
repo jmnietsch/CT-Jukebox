@@ -41,7 +41,12 @@ function ev(id: number, startDate: string, overrides: Partial<CtEventLike> = {})
 
 const musik = (p: CtPersonLike | null, accepted = true) => ({ service: 'Musik', accepted, person: p });
 
-function songItem(id: number, position: number, songId: number, extra: Partial<CtAgendaItemLike> = {}): CtAgendaItemLike {
+function songItem(
+    id: number,
+    position: number,
+    songId: number,
+    extra: Partial<CtAgendaItemLike> = {},
+): CtAgendaItemLike {
     return {
         id,
         type: 'song',
@@ -85,7 +90,9 @@ function ctApi(world: World) {
             const from = String(params!.from);
             const to = String(params!.to);
             if (world.eventsErrorFrom === from) throw httpError(500);
-            const inWindow = world.events.filter((e) => e.startDate!.slice(0, 10) >= from && e.startDate!.slice(0, 10) < to);
+            const inWindow = world.events.filter(
+                (e) => e.startDate!.slice(0, 10) >= from && e.startDate!.slice(0, 10) < to,
+            );
             return structuredClone(inWindow.slice(0, world.eventsCap ?? Number.POSITIVE_INFINITY));
         },
         '/songs': (params: Record<string, unknown> | undefined) => {
@@ -107,7 +114,11 @@ function ctApi(world: World) {
 const OPTIONS: SourceOptions = { from: '2026-01-01', until: '2026-12-20', calendarIds: [CAL] };
 const noRecording = () => null;
 
-async function build(world: World, options: SourceOptions = OPTIONS, recordingFor: (id: number) => RecordingEntry | null = noRecording) {
+async function build(
+    world: World,
+    options: SourceOptions = OPTIONS,
+    recordingFor: (id: number) => RecordingEntry | null = noRecording,
+) {
     const api = ctApi(world);
     const result = await buildCatalog(api, options, recordingFor);
     return { api, ...result };
@@ -336,7 +347,11 @@ describe('the same song twice, duplicate titles', () => {
      */
     it('keeps the same song twice in one service', async () => {
         const agenda: CtAgendaLike = {
-            items: [songItem(40, 1, 47), { id: 41, type: 'normal', position: 2, title: 'Predigt' }, songItem(42, 3, 47)],
+            items: [
+                songItem(40, 1, 47),
+                { id: 41, type: 'normal', position: 2, title: 'Predigt' },
+                songItem(42, 3, 47),
+            ],
         };
         const { api, services } = await build({ events: [ev(100, '2026-02-01T09:00:00Z')], agendas: { 100: agenda } });
         expect(songsOf(services[0]).map((s) => [s.agendaItemId, s.position, s.songId, s.title])).toEqual([
@@ -356,7 +371,11 @@ describe('the same song twice, duplicate titles', () => {
             { id: 51, name: 'Way Maker', ccli: null },
         ];
         const agenda: CtAgendaLike = { items: [songItem(43, 1, 50), songItem(44, 2, 51)] };
-        const { services } = await build({ events: [ev(100, '2026-02-01T09:00:00Z')], agendas: { 100: agenda }, songs });
+        const { services } = await build({
+            events: [ev(100, '2026-02-01T09:00:00Z')],
+            agendas: { 100: agenda },
+            songs,
+        });
         expect(songsOf(services[0]).map((s) => [s.title, s.songId, s.ccli])).toEqual([
             ['Way Maker', 50, '7115744'],
             ['Way Maker', 51, null],
@@ -415,7 +434,10 @@ describe('long date ranges and many services', () => {
      */
     it('does not lose services when a window has more than 100 events', async () => {
         const events = Array.from({ length: 130 }, (_, i) =>
-            ev(3000 + i, `${addDays('2026-03-01', Math.floor(i / 3))}T${String(8 + (i % 3) * 3).padStart(2, '0')}:00:00Z`),
+            ev(
+                3000 + i,
+                `${addDays('2026-03-01', Math.floor(i / 3))}T${String(8 + (i % 3) * 3).padStart(2, '0')}:00:00Z`,
+            ),
         );
         const agendas = Object.fromEntries(events.map((e, i) => [e.id!, simpleAgenda(6000 + i)]));
         const { services, api } = await build(
@@ -519,7 +541,13 @@ describe('publish safety net: failing ChurchTools calls must not delete publishe
     it('removes a service without agenda or cancelled, keeping its recording', async () => {
         for (const change of ['404', 'cancelled'] as const) {
             const { kv, store } = await publishedStore(twoServices());
-            const recording: RecordingEntry = { version: 1, eventId: 101, youtubeVideoId: 'vid', timings: {}, updatedAt: 'x' };
+            const recording: RecordingEntry = {
+                version: 1,
+                eventId: 101,
+                youtubeVideoId: 'vid',
+                timings: {},
+                updatedAt: 'x',
+            };
             kv.seed('recordings', recording);
 
             const next = twoServices();
@@ -551,9 +579,18 @@ describe('size of a production service', () => {
             ccli: String(7000000 + i),
         }));
         const timings = Object.fromEntries(
-            [...items.map((item) => item.id)].map((id, i) => [String(id), { youtubeVideoId: 'abcdefghijk', startSec: 100 * i + 0.5, endSec: 100 * i + 95.5, gainDb: -3.5 }]),
+            [...items.map((item) => item.id)].map((id, i) => [
+                String(id),
+                { youtubeVideoId: 'abcdefghijk', startSec: 100 * i + 0.5, endSec: 100 * i + 95.5, gainDb: -3.5 },
+            ]),
         );
-        const recording: RecordingEntry = { version: 1, eventId: 100, youtubeVideoId: 'testVideo01', timings, updatedAt: '' };
+        const recording: RecordingEntry = {
+            version: 1,
+            eventId: 100,
+            youtubeVideoId: 'testVideo01',
+            timings,
+            updatedAt: '',
+        };
         const { services } = await build(
             { events: [ev(100, '2026-02-01T09:00:00Z')], agendas: { 100: { items } }, songs },
             OPTIONS,

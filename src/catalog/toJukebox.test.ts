@@ -83,9 +83,9 @@ describe('catalogToSongs kinds', () => {
     it('shows songs by default and sermons only when asked', () => {
         const segments = [song(1, 'Way Maker', 1), song(2, 'Predigt', 1, null, 'sermon')];
         expect(catalogToSongs([service(5, '2026-11-22', null, segments)]).map((entry) => entry.kind)).toEqual(['song']);
-        expect(catalogToSongs([service(5, '2026-11-22', null, segments)], ['sermon']).map((entry) => entry.title)).toEqual([
-            'Predigt',
-        ]);
+        expect(
+            catalogToSongs([service(5, '2026-11-22', null, segments)], ['sermon']).map((entry) => entry.title),
+        ).toEqual(['Predigt']);
     });
 
     /**
@@ -94,7 +94,11 @@ describe('catalogToSongs kinds', () => {
      * Checks: titles and teams for a service with a song, a reading and a sermon without people of their own.
      */
     it('mixes kinds and names the band only where it plays', () => {
-        const segments = [song(1, 'Way Maker', 1), song(2, 'Psalm 23', 1, null, 'reading'), song(3, 'Gnade', 1, null, 'sermon')];
+        const segments = [
+            song(1, 'Way Maker', 1),
+            song(2, 'Psalm 23', 1, null, 'reading'),
+            song(3, 'Gnade', 1, null, 'sermon'),
+        ];
         const songs = catalogToSongs([service(5, '2026-11-22', null, segments)], ['sermon', 'reading', 'song']);
         expect(songs.map((entry) => [entry.title, entry.team])).toEqual([
             ['Way Maker', ['Anna', 'Miriam']],

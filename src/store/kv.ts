@@ -144,7 +144,12 @@ export class KvStore {
         const categoryId = (await this.categoryId(shorty, true))!;
         const value = JSON.stringify(data);
         if (value.length > MAX_VALUE_LENGTH) {
-            throw new Error(t('Eintrag zu groß für den Datenspeicher ({length} von {max} Zeichen).', { length: value.length, max: MAX_VALUE_LENGTH }));
+            throw new Error(
+                t('Eintrag zu groß für den Datenspeicher ({length} von {max} Zeichen).', {
+                    length: value.length,
+                    max: MAX_VALUE_LENGTH,
+                }),
+            );
         }
         const path = `${this.base()}/${categoryId}/customdatavalues`;
         if (valueId !== undefined) {

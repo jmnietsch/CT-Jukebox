@@ -33,7 +33,13 @@ export function youtubePanel(): HTMLElement {
         const [status, text] = VERDICT_TEXT[verdict];
         replace(verdictEl, badge(status, verdict), ' ', text);
         report.youtube = { verdict, log: log.lines };
-        report.violations = all.map(({ time, directive, blockedUri, source, via }) => ({ time, directive, blockedUri, source, via }));
+        report.violations = all.map(({ time, directive, blockedUri, source, via }) => ({
+            time,
+            directive,
+            blockedUri,
+            source,
+            via,
+        }));
         replace(violationsEl, renderViolations(all));
     }
     onViolation(update);
@@ -125,8 +131,12 @@ export function youtubePanel(): HTMLElement {
         h('h3', {}, 'A: IFrame Player API'),
         playerHost,
         h('div', { class: 'row' }, playBtn, muteBtn),
-        h('div', { class: 'grid2' }, h('div', {}, h('h3', {}, 'B: youtube.com/embed'), plain('B', 'www.youtube.com')),
-            h('div', {}, h('h3', {}, 'C: youtube-nocookie.com/embed'), plain('C', 'www.youtube-nocookie.com'))),
+        h(
+            'div',
+            { class: 'grid2' },
+            h('div', {}, h('h3', {}, 'B: youtube.com/embed'), plain('B', 'www.youtube.com')),
+            h('div', {}, h('h3', {}, 'C: youtube-nocookie.com/embed'), plain('C', 'www.youtube-nocookie.com')),
+        ),
         h('h3', {}, 'CSP-Verstöße (live)'),
         violationsEl,
         h('h3', {}, 'Player-Log'),

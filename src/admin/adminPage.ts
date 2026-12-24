@@ -46,17 +46,18 @@ import { initThemeToggle } from '../jukebox/ui/theme';
 import { icon } from '../jukebox/ui/icons';
 import { parseYouTubeId } from './youtubeId';
 import { fetchChannelVideos, parseChannel } from '../youtube/dataApi';
-import {
-    CONFIDENCE_LABELS,
-    MATCHED_BY_LABELS,
-    suggestRecordings,
-    type RecordingSuggestion,
-} from '../youtube/match';
+import { CONFIDENCE_LABELS, MATCHED_BY_LABELS, suggestRecordings, type RecordingSuggestion } from '../youtube/match';
 import '../jukebox/styles/base.css';
 import './admin.css';
 import { el, errorText } from './dom';
 import { serviceHref } from './serviceHref';
-import { cacheMatches, dropLegacyPreviewCache, previewCacheScope, readPreviewCache, writePreviewCache } from './previewCache';
+import {
+    cacheMatches,
+    dropLegacyPreviewCache,
+    previewCacheScope,
+    readPreviewCache,
+    writePreviewCache,
+} from './previewCache';
 import { appName } from '../utils/appName';
 import { joinList, locale, t } from '../i18n/i18n';
 import { setPageTitle } from '../utils/pageTitle';
@@ -114,8 +115,18 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const startSelect = el('select', { class: 'field-control', id: 'start-mode' });
     const startField = el('label', { for: 'start-mode' }, t('Startet mit'), startSelect);
     const markStep = el('span', {}, jukeboxMode('songs').markStep);
-    const musicInput = el('input', { type: 'text', class: 'field-control', id: 'music-services', placeholder: 'Musik' });
-    const sermonInput = el('input', { type: 'text', class: 'field-control', id: 'sermon-services', placeholder: 'Predigt' });
+    const musicInput = el('input', {
+        type: 'text',
+        class: 'field-control',
+        id: 'music-services',
+        placeholder: 'Musik',
+    });
+    const sermonInput = el('input', {
+        type: 'text',
+        class: 'field-control',
+        id: 'sermon-services',
+        placeholder: 'Predigt',
+    });
     const timeZoneInput = el('input', {
         type: 'text',
         class: 'field-control',
@@ -124,20 +135,40 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         autocomplete: 'off',
         spellcheck: 'false',
     });
-    const saveSettingsButton = el('button', { type: 'button', class: 'button button-secondary' }, t('Einstellungen speichern'));
+    const saveSettingsButton = el(
+        'button',
+        { type: 'button', class: 'button button-secondary' },
+        t('Einstellungen speichern'),
+    );
     const settingsStatus = el('p', { class: 'admin-log', role: 'status' });
     const reloadButton = el(
         'button',
         {
             type: 'button',
             class: 'button button-secondary',
-            title: t('Liest alle Abläufe neu aus ChurchTools. Sonst werden nur die der letzten {days} Tage neu gelesen.', { days: RECENT_DAYS }),
+            title: t(
+                'Liest alle Abläufe neu aus ChurchTools. Sonst werden nur die der letzten {days} Tage neu gelesen.',
+                { days: RECENT_DAYS },
+            ),
         },
         t('Neu laden'),
     );
-    const publishButton = el('button', { type: 'button', class: 'button button-secondary' }, t('Katalog veröffentlichen'));
-    const exportButton = el('button', { type: 'button', class: 'button button-secondary' }, t('Sicherung herunterladen'));
-    const importFile = el('input', { type: 'file', accept: 'application/json,.json', class: 'field-control', id: 'backup-file' });
+    const publishButton = el(
+        'button',
+        { type: 'button', class: 'button button-secondary' },
+        t('Katalog veröffentlichen'),
+    );
+    const exportButton = el(
+        'button',
+        { type: 'button', class: 'button button-secondary' },
+        t('Sicherung herunterladen'),
+    );
+    const importFile = el('input', {
+        type: 'file',
+        accept: 'application/json,.json',
+        class: 'field-control',
+        id: 'backup-file',
+    });
     const importMode = el(
         'select',
         { class: 'field-control', id: 'backup-mode' },
@@ -147,7 +178,12 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const importApply = el('button', { type: 'button', class: 'button button-secondary' }, t('Import ausführen'));
     importApply.hidden = true;
     const backupStatus = el('p', { class: 'admin-log', role: 'status' });
-    const channelInput = el('input', { type: 'text', class: 'field-control', id: 'yt-channel', placeholder: '@kanalname' });
+    const channelInput = el('input', {
+        type: 'text',
+        class: 'field-control',
+        id: 'yt-channel',
+        placeholder: '@kanalname',
+    });
     const apiKeyInput = el('input', {
         // Text, masked by CSS: a password field invites the browser to fill in the ChurchTools login.
         type: 'text',
@@ -160,7 +196,11 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const saveYouTubeButton = el('button', { type: 'button', class: 'button button-secondary' }, t('Speichern'));
     const youtubeSetupStatus = el('p', { class: 'admin-log', role: 'status' });
     const searchButton = el('button', { type: 'button', class: 'button button-secondary' }, t('Aufnahmen suchen'));
-    const acceptAllButton = el('button', { type: 'button', class: 'button button-secondary' }, t('Alle sicheren Vorschläge übernehmen'));
+    const acceptAllButton = el(
+        'button',
+        { type: 'button', class: 'button button-secondary' },
+        t('Alle sicheren Vorschläge übernehmen'),
+    );
     acceptAllButton.hidden = true;
     const youtubeStatus = el('p', { class: 'admin-log', role: 'status' });
     const tableBody = el('tbody');
@@ -195,7 +235,9 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const youtubeSection = section(
         t('YouTube-Kanal'),
         hint(
-            t('Damit werden die Aufnahmen der Gottesdienste im Kanal gesucht (Livestream am selben Tag, sonst Datum im Titel). '),
+            t(
+                'Damit werden die Aufnahmen der Gottesdienste im Kanal gesucht (Livestream am selben Tag, sonst Datum im Titel). ',
+            ),
             t('Der Schlüssel ist nur für Jukebox-Admins lesbar und kommt nicht in die Sicherung.'),
         ),
         el(
@@ -230,7 +272,12 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     ),
                     hint(t('Hörer sehen nur, was veröffentlicht ist, und nur Vornamen.')),
                 ),
-                el('div', { class: 'admin-publish' }, publishState, el('div', { class: 'admin-actions' }, publishButton, reloadButton)),
+                el(
+                    'div',
+                    { class: 'admin-publish' },
+                    publishState,
+                    el('div', { class: 'admin-actions' }, publishButton, reloadButton),
+                ),
                 status,
             ),
             section(
@@ -275,7 +322,9 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             section(
                 t('Sicherung'),
                 hint(
-                    t('Alles, was nur die Jukebox kennt (Aufnahmen, Zeitmarken, Arten, Tags, Einstellungen), als eine JSON-Datei. '),
+                    t(
+                        'Alles, was nur die Jukebox kennt (Aufnahmen, Zeitmarken, Arten, Tags, Einstellungen), als eine JSON-Datei. ',
+                    ),
                     t('Nach einer Neuinstallation hier importieren und dann „Katalog veröffentlichen“.'),
                 ),
                 el(
@@ -355,9 +404,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
      * Asks ChurchTools for the services and Ablaufpläne. On an ordinary visit only the
      * Ablaufpläne of the last RECENT_DAYS days and unknown ones are read; `full` reads all.
      */
-    function startSource(config: Pick<JukeboxSettings, 'fromDate' | 'calendarNames'>, full: boolean): Promise<CatalogSource> {
+    function startSource(
+        config: Pick<JukeboxSettings, 'fromDate' | 'calendarNames'>,
+        full: boolean,
+    ): Promise<CatalogSource> {
         const calendarIds = findCalendarIds(options.api, config.calendarNames).then((ids) => {
-            if (ids.length === 0) throw new Error(t('Kalender nicht gefunden: {names}', { names: config.calendarNames.join(', ') }));
+            if (ids.length === 0)
+                throw new Error(t('Kalender nicht gefunden: {names}', { names: config.calendarNames.join(', ') }));
             return ids;
         });
         return readSource(options.api, {
@@ -433,16 +486,27 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     /** The state of a service, and what its status cell shows: one part per enabled mode while something is open. */
     function serviceState(service: CatalogService): { state: ServiceState; parts: StatusPart[]; notes: string[] } {
-        if (!videoIdOf(service)) return { state: 'none', parts: [{ state: 'none', text: t('Keine Aufnahme') }], notes: [] };
+        if (!videoIdOf(service))
+            return { state: 'none', parts: [{ state: 'none', text: t('Keine Aufnahme') }], notes: [] };
         const { modes } = currentOffer();
         const states = modes.map((id) => modeState(service, jukeboxMode(id)));
         // Counted is what listeners see (the enabled modes); another mode is only worth a note.
         const notes = MODE_IDS.filter((id) => !modes.includes(id))
             .map(jukeboxMode)
-            .filter((mode) => mode.noteWhenOff && !modeState(service, mode).done && service.segments.some((segment) => mode.kinds.includes(segment.kind)))
+            .filter(
+                (mode) =>
+                    mode.noteWhenOff &&
+                    !modeState(service, mode).done &&
+                    service.segments.some((segment) => mode.kinds.includes(segment.kind)),
+            )
             .map((mode) => mode.noteWhenOff!);
-        if (states.every((entry) => entry.done)) return { state: 'done', parts: [{ state: 'done', text: t('Fertig') }], notes };
-        return { state: 'open', parts: states.map(({ done, text }) => ({ state: done ? 'done' : 'open', text })), notes };
+        if (states.every((entry) => entry.done))
+            return { state: 'done', parts: [{ state: 'done', text: t('Fertig') }], notes };
+        return {
+            state: 'open',
+            parts: states.map(({ done, text }) => ({ state: done ? 'done' : 'open', text })),
+            notes,
+        };
     }
 
     const PILL_TONE: Record<ServiceState, string> = { none: 'neutral', open: 'warning', done: 'success' };
@@ -478,7 +542,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     function renderFilters(): void {
         const shown = listed();
-        const counts: Record<Filter, number> = { all: shown.length, none: 0, open: 0, done: 0, hidden: preview.length - shown.length };
+        const counts: Record<Filter, number> = {
+            all: shown.length,
+            none: 0,
+            open: 0,
+            done: 0,
+            hidden: preview.length - shown.length,
+        };
         for (const service of shown) counts[serviceState(service).state] += 1;
         // Nothing hidden (any more): the chip goes, and with it its selection.
         if (counts.hidden === 0 && filter === 'hidden') filter = 'all';
@@ -490,19 +560,21 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             hidden: t('Ausgeblendet'),
         };
         filterBar.replaceChildren(
-            ...(Object.keys(labels) as Filter[]).filter((key) => key !== 'hidden' || counts.hidden > 0).map((key) => {
-                const chip = el(
-                    'button',
-                    { type: 'button', class: 'admin-chip', 'aria-pressed': String(filter === key) },
-                    `${labels[key]} `,
-                    el('span', { class: 'admin-chip-count' }, String(counts[key])),
-                );
-                chip.addEventListener('click', () => {
-                    filter = key;
-                    renderRows();
-                });
-                return chip;
-            }),
+            ...(Object.keys(labels) as Filter[])
+                .filter((key) => key !== 'hidden' || counts.hidden > 0)
+                .map((key) => {
+                    const chip = el(
+                        'button',
+                        { type: 'button', class: 'admin-chip', 'aria-pressed': String(filter === key) },
+                        `${labels[key]} `,
+                        el('span', { class: 'admin-chip-count' }, String(counts[key])),
+                    );
+                    chip.addEventListener('click', () => {
+                        filter = key;
+                        renderRows();
+                    });
+                    return chip;
+                }),
         );
     }
 
@@ -533,7 +605,11 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 : listed().filter((service) => filter === 'all' || serviceState(service).state === filter);
         if (visible.length === 0) {
             tableBody.replaceChildren(
-                messageRow(preview.length ? t('Keine Gottesdienste in dieser Auswahl.') : t('Keine Gottesdienste mit Ablaufplan im Zeitraum.')),
+                messageRow(
+                    preview.length
+                        ? t('Keine Gottesdienste in dieser Auswahl.')
+                        : t('Keine Gottesdienste mit Ablaufplan im Zeitraum.'),
+                ),
             );
             return;
         }
@@ -549,13 +625,17 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         });
         input.value = videoIdOf(service) ?? '';
         const state = el('span', { class: 'state' });
-        const videoLink = el('a', {
-            class: 'admin-video-link',
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            title: t('Video auf YouTube öffnen'),
-            'aria-label': t('Video vom {date} auf YouTube öffnen', { date: formatDate(service.date) }),
-        }, '↗');
+        const videoLink = el(
+            'a',
+            {
+                class: 'admin-video-link',
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                title: t('Video auf YouTube öffnen'),
+                'aria-label': t('Video vom {date} auf YouTube öffnen', { date: formatDate(service.date) }),
+            },
+            '↗',
+        );
         const statusCell = el('td', { class: 'admin-status' });
         const edit = el('a', { href: options.editorHref(service.eventId) }, t('Bearbeiten'));
         const hidden = isHidden(service);
@@ -583,7 +663,9 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             statusCell.replaceChildren(...pills);
             if (!hidden) for (const note of current.notes) statusCell.append(el('span', { class: 'admin-note' }, note));
             if (isUnpublished(service.eventId)) {
-                statusCell.append(el('span', { class: 'admin-note admin-note-unpublished' }, t('Nicht veröffentlicht')));
+                statusCell.append(
+                    el('span', { class: 'admin-note admin-note-unpublished' }, t('Nicht veröffentlicht')),
+                );
             }
             row.classList.toggle('is-unpublished', isUnpublished(service.eventId));
             const videoId = videoIdOf(service);
@@ -593,11 +675,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             edit.className = `button button-secondary admin-edit${look}`;
         }
 
-        input.addEventListener('change', () =>
-            void saveVideo(service, input, state).then(() => {
-                refresh();
-                renderFilters();
-            }),
+        input.addEventListener(
+            'change',
+            () =>
+                void saveVideo(service, input, state).then(() => {
+                    refresh();
+                    renderFilters();
+                }),
         );
         const suggestion = videoIdOf(service) ? undefined : suggestions.get(service.eventId);
         const suggestionBox = suggestion ? suggestionHint(service, suggestion, input, state) : null;
@@ -645,7 +729,10 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             updatePublishState();
             renderRows();
             status.textContent = hide
-                ? t('{name} ausgeblendet. Wieder einblenden unter „Ausgeblendet“; für Hörer weg nach „Katalog veröffentlichen“.', { name })
+                ? t(
+                      '{name} ausgeblendet. Wieder einblenden unter „Ausgeblendet“; für Hörer weg nach „Katalog veröffentlichen“.',
+                      { name },
+                  )
                 : t('{name} wieder eingeblendet. Für Hörer da nach „Katalog veröffentlichen“.', { name });
         } catch (error) {
             button.disabled = false;
@@ -679,7 +766,11 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             el('span', {}, t('Vorschlag: ')),
             el(
                 'a',
-                { href: `https://www.youtube.com/watch?v=${suggestion.videoId}`, target: '_blank', rel: 'noopener noreferrer' },
+                {
+                    href: `https://www.youtube.com/watch?v=${suggestion.videoId}`,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                },
                 suggestion.title || suggestion.videoId,
             ),
             el(
@@ -726,11 +817,14 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         acceptAllButton.hidden = sure === 0;
         const missing = open.length - suggestions.size;
         return (
-            t('{videos} Videos im Kanal gelesen. {found} von {open} Gottesdiensten ohne Aufnahme haben einen Vorschlag', {
-                videos: videos.length,
-                found: suggestions.size,
-                open: open.length,
-            }) +
+            t(
+                '{videos} Videos im Kanal gelesen. {found} von {open} Gottesdiensten ohne Aufnahme haben einen Vorschlag',
+                {
+                    videos: videos.length,
+                    found: suggestions.size,
+                    open: open.length,
+                },
+            ) +
             (sure ? t(' ({sure} sicher)', { sure }) : '') +
             (missing ? t(', {missing} ohne Treffer (Link dort von Hand eintragen).', { missing }) : '.')
         );
@@ -748,7 +842,12 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         }
     }
 
-    async function saveVideo(service: CatalogService, input: HTMLInputElement, state: HTMLElement, videoTitle?: string): Promise<void> {
+    async function saveVideo(
+        service: CatalogService,
+        input: HTMLInputElement,
+        state: HTMLElement,
+        videoTitle?: string,
+    ): Promise<void> {
         const text = input.value.trim();
         const videoId = text ? parseYouTubeId(text) : null;
         if (text && !videoId) {
@@ -840,7 +939,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         try {
             preview = await build(full, started);
         } catch (error) {
-            if (preview.length === 0) tableBody.replaceChildren(messageRow(t('Gottesdienste konnten nicht geladen werden.')));
+            if (preview.length === 0)
+                tableBody.replaceChildren(messageRow(t('Gottesdienste konnten nicht geladen werden.')));
             throw error;
         } finally {
             table.removeAttribute('aria-busy');
@@ -853,134 +953,174 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             // Not awaited: the page is usable while YouTube answers; the buttons stay free.
             void searchRecordings()
                 .then((text) => (youtubeStatus.textContent = text))
-                .catch((error: unknown) => (youtubeStatus.textContent = t('{label} fehlgeschlagen: {error}', { label: t('Aufnahmen suchen'), error: errorText(error) })));
+                .catch(
+                    (error: unknown) =>
+                        (youtubeStatus.textContent = t('{label} fehlgeschlagen: {error}', {
+                            label: t('Aufnahmen suchen'),
+                            error: errorText(error),
+                        })),
+                );
         }
         return '';
     }
 
-    saveSettingsButton.addEventListener('click', () =>
-        void run(t('Einstellungen speichern'), async () => {
-            const names = calendarsInput.value
-                .split(',')
-                .map((name) => name.trim())
-                .filter(Boolean);
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(fromInput.value) || names.length === 0) {
-                throw new Error(t('Bitte ein Datum und mindestens einen Kalender angeben.'));
-            }
-            const zone = timeZoneInput.value.trim();
-            if (!isTimeZone(zone)) {
-                throw new Error(t('Zeitzone nicht erkannt. Erwartet wird ein Name wie „Europe/Berlin“ oder „America/Chicago“.'));
-            }
-            const modes = checkedModes();
-            if (modes.length === 0) throw new Error(t('Bitte mindestens eines wählen, das Hörer finden.'));
-            const offer = offerOf({ focus: startSelect.value, modes });
-            const list = (input: HTMLInputElement) =>
-                input.value
-                    .split(',')
-                    .map((name) => name.trim())
-                    .filter(Boolean);
-            // Stored from the first save on, so the dates don't depend on where an admin's browser is.
-            const { modes: _previous, ...kept } = currentSettings();
-            const next: JukeboxSettings = { ...kept, ...storedOffer(offer), fromDate: fromInput.value, calendarNames: names, timeZone: zone };
-            const music = list(musicInput);
-            const sermon = list(sermonInput);
-            // Empty or the default: not stored, so the default applies.
-            if (music.length && music.join() !== DEFAULT_MUSIC_SERVICES.join()) next.musicServices = music;
-            else delete next.musicServices;
-            if (sermon.length && sermon.join() !== DEFAULT_SERMON_SERVICES.join()) next.sermonServices = sermon;
-            else delete next.sermonServices;
-            settings = await saveSettings(requireStore(), next, settings);
-            // Listeners can't read the settings: the modes take effect for them at once.
-            const offerChanged = await publishSiteInfo(requireStore(), offer);
-            await load();
-            return offerChanged
-                ? t('Einstellungen gespeichert. Hörer sehen jetzt {what}.', {
-                      what: joinList(offer.modes.map((id) => jukeboxMode(id).many)),
-                  })
-                : t('Einstellungen gespeichert.');
-        }, settingsStatus),
+    saveSettingsButton.addEventListener(
+        'click',
+        () =>
+            void run(
+                t('Einstellungen speichern'),
+                async () => {
+                    const names = calendarsInput.value
+                        .split(',')
+                        .map((name) => name.trim())
+                        .filter(Boolean);
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromInput.value) || names.length === 0) {
+                        throw new Error(t('Bitte ein Datum und mindestens einen Kalender angeben.'));
+                    }
+                    const zone = timeZoneInput.value.trim();
+                    if (!isTimeZone(zone)) {
+                        throw new Error(
+                            t(
+                                'Zeitzone nicht erkannt. Erwartet wird ein Name wie „Europe/Berlin“ oder „America/Chicago“.',
+                            ),
+                        );
+                    }
+                    const modes = checkedModes();
+                    if (modes.length === 0) throw new Error(t('Bitte mindestens eines wählen, das Hörer finden.'));
+                    const offer = offerOf({ focus: startSelect.value, modes });
+                    const list = (input: HTMLInputElement) =>
+                        input.value
+                            .split(',')
+                            .map((name) => name.trim())
+                            .filter(Boolean);
+                    // Stored from the first save on, so the dates don't depend on where an admin's browser is.
+                    const { modes: _previous, ...kept } = currentSettings();
+                    const next: JukeboxSettings = {
+                        ...kept,
+                        ...storedOffer(offer),
+                        fromDate: fromInput.value,
+                        calendarNames: names,
+                        timeZone: zone,
+                    };
+                    const music = list(musicInput);
+                    const sermon = list(sermonInput);
+                    // Empty or the default: not stored, so the default applies.
+                    if (music.length && music.join() !== DEFAULT_MUSIC_SERVICES.join()) next.musicServices = music;
+                    else delete next.musicServices;
+                    if (sermon.length && sermon.join() !== DEFAULT_SERMON_SERVICES.join()) next.sermonServices = sermon;
+                    else delete next.sermonServices;
+                    settings = await saveSettings(requireStore(), next, settings);
+                    // Listeners can't read the settings: the modes take effect for them at once.
+                    const offerChanged = await publishSiteInfo(requireStore(), offer);
+                    await load();
+                    return offerChanged
+                        ? t('Einstellungen gespeichert. Hörer sehen jetzt {what}.', {
+                              what: joinList(offer.modes.map((id) => jukeboxMode(id).many)),
+                          })
+                        : t('Einstellungen gespeichert.');
+                },
+                settingsStatus,
+            ),
     );
 
     // The button reads every Ablaufplan again, also the older ones an ordinary visit takes over.
     reloadButton.addEventListener('click', () => void run(t('Laden'), () => load(true)));
 
-    saveYouTubeButton.addEventListener('click', () =>
-        void runYouTube(t('Speichern'), async () => {
-            const channel = channelInput.value.trim();
-            const apiKey = apiKeyInput.value.trim();
-            if (channel && !parseChannel(channel)) {
-                throw new Error(t('Kanal nicht erkannt. Erwartet @name, eine Kanal-ID (UC…) oder einen Kanal-Link.'));
-            }
-            const next: JukeboxSettings = { ...currentSettings() };
-            if (channel) next.youtubeChannel = channel;
-            else delete next.youtubeChannel;
-            if (apiKey) next.youtubeApiKey = apiKey;
-            else delete next.youtubeApiKey;
-            settings = await saveSettings(requireStore(), next, settings);
-            if (!youtubeReady()) return t('Gespeichert. Für die Suche fehlen noch Kanal oder Schlüssel.');
-            try {
-                return `${t('Gespeichert.')} ${await searchRecordings()}`;
-            } catch (error) {
-                return t('Gespeichert, aber die Suche ging nicht: {error}', { error: errorText(error) });
-            }
-        }, youtubeSetupStatus),
+    saveYouTubeButton.addEventListener(
+        'click',
+        () =>
+            void runYouTube(
+                t('Speichern'),
+                async () => {
+                    const channel = channelInput.value.trim();
+                    const apiKey = apiKeyInput.value.trim();
+                    if (channel && !parseChannel(channel)) {
+                        throw new Error(
+                            t('Kanal nicht erkannt. Erwartet @name, eine Kanal-ID (UC…) oder einen Kanal-Link.'),
+                        );
+                    }
+                    const next: JukeboxSettings = { ...currentSettings() };
+                    if (channel) next.youtubeChannel = channel;
+                    else delete next.youtubeChannel;
+                    if (apiKey) next.youtubeApiKey = apiKey;
+                    else delete next.youtubeApiKey;
+                    settings = await saveSettings(requireStore(), next, settings);
+                    if (!youtubeReady()) return t('Gespeichert. Für die Suche fehlen noch Kanal oder Schlüssel.');
+                    try {
+                        return `${t('Gespeichert.')} ${await searchRecordings()}`;
+                    } catch (error) {
+                        return t('Gespeichert, aber die Suche ging nicht: {error}', { error: errorText(error) });
+                    }
+                },
+                youtubeSetupStatus,
+            ),
     );
 
-    searchButton.addEventListener('click', () => void runYouTube(t('Aufnahmen suchen'), searchRecordings, youtubeSetupStatus));
-
-    acceptAllButton.addEventListener('click', () =>
-        void runYouTube(t('Übernehmen'), async () => {
-            let saved = 0;
-            // As in saveVideo: work on what is stored now, not on the copy from page load.
-            recordings = await readRecordings(requireStore());
-            for (const suggestion of suggestions.values()) {
-                if (suggestion.confidence !== 'high') continue;
-                const existing = recordings.get(suggestion.eventId);
-                if (existing?.data.youtubeVideoId) continue;
-                const entry: RecordingEntry = {
-                    version: 1,
-                    eventId: suggestion.eventId,
-                    timings: {},
-                    ...existing?.data,
-                    youtubeVideoId: suggestion.videoId,
-                    updatedAt: new Date().toISOString(),
-                };
-                if (suggestion.title.trim()) entry.videoTitle = suggestion.title.trim();
-                recordings.set(suggestion.eventId, await saveRecording(requireStore(), entry, existing));
-                changedHere.add(suggestion.eventId);
-                saved += 1;
-            }
-            updatePublishState();
-            renderRows();
-            acceptAllButton.hidden = true;
-            return t('{saved} Aufnahmen übernommen. Für Hörer sichtbar nach „Katalog veröffentlichen“ oder beim Speichern der Zeitmarken.', { saved });
-        }),
+    searchButton.addEventListener(
+        'click',
+        () => void runYouTube(t('Aufnahmen suchen'), searchRecordings, youtubeSetupStatus),
     );
 
+    acceptAllButton.addEventListener(
+        'click',
+        () =>
+            void runYouTube(t('Übernehmen'), async () => {
+                let saved = 0;
+                // As in saveVideo: work on what is stored now, not on the copy from page load.
+                recordings = await readRecordings(requireStore());
+                for (const suggestion of suggestions.values()) {
+                    if (suggestion.confidence !== 'high') continue;
+                    const existing = recordings.get(suggestion.eventId);
+                    if (existing?.data.youtubeVideoId) continue;
+                    const entry: RecordingEntry = {
+                        version: 1,
+                        eventId: suggestion.eventId,
+                        timings: {},
+                        ...existing?.data,
+                        youtubeVideoId: suggestion.videoId,
+                        updatedAt: new Date().toISOString(),
+                    };
+                    if (suggestion.title.trim()) entry.videoTitle = suggestion.title.trim();
+                    recordings.set(suggestion.eventId, await saveRecording(requireStore(), entry, existing));
+                    changedHere.add(suggestion.eventId);
+                    saved += 1;
+                }
+                updatePublishState();
+                renderRows();
+                acceptAllButton.hidden = true;
+                return t(
+                    '{saved} Aufnahmen übernommen. Für Hörer sichtbar nach „Katalog veröffentlichen“ oder beim Speichern der Zeitmarken.',
+                    { saved },
+                );
+            }),
+    );
 
-    publishButton.addEventListener('click', () =>
-        void run(t('Veröffentlichen'), async () => {
-            // Time marks may have been saved in the editor (another tab, another admin) since
-            // this page loaded: publish what is stored now, not the copy from page load.
-            recordings = await readRecordings(requireStore());
-            // Publishing always works on every Ablaufplan as it is in ChurchTools now.
-            preview = await build(true);
-            renderRows();
-            // Hidden services are left out; published ones that are hidden now are removed.
-            const result = await publishCatalog(requireStore(), withoutHidden(preview, recordings));
-            // Also after an import, the settings' modes reach listeners with the catalog.
-            await publishSiteInfo(requireStore(), currentOffer());
-            await refreshPublishState();
-            renderRows();
-            return (
-                t('Katalog veröffentlicht: {created} neu, {updated} geändert, {unchanged} unverändert, {removed} entfernt.', {
-                    created: result.created,
-                    updated: result.updated,
-                    unchanged: result.unchanged,
-                    removed: result.removed,
-                })
-            );
-        }),
+    publishButton.addEventListener(
+        'click',
+        () =>
+            void run(t('Veröffentlichen'), async () => {
+                // Time marks may have been saved in the editor (another tab, another admin) since
+                // this page loaded: publish what is stored now, not the copy from page load.
+                recordings = await readRecordings(requireStore());
+                // Publishing always works on every Ablaufplan as it is in ChurchTools now.
+                preview = await build(true);
+                renderRows();
+                // Hidden services are left out; published ones that are hidden now are removed.
+                const result = await publishCatalog(requireStore(), withoutHidden(preview, recordings));
+                // Also after an import, the settings' modes reach listeners with the catalog.
+                await publishSiteInfo(requireStore(), currentOffer());
+                await refreshPublishState();
+                renderRows();
+                return t(
+                    'Katalog veröffentlicht: {created} neu, {updated} geändert, {unchanged} unverändert, {removed} entfernt.',
+                    {
+                        created: result.created,
+                        updated: result.updated,
+                        unchanged: result.unchanged,
+                        removed: result.removed,
+                    },
+                );
+            }),
     );
 
     function describePlan(plan: BackupImportPlan): string {
@@ -992,8 +1132,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 replaced,
                 kept: plan.kept,
                 unchanged: plan.unchanged,
-            }) +
-            (plan.settings ? t(', Einstellungen werden übernommen') : '')
+            }) + (plan.settings ? t(', Einstellungen werden übernommen') : '')
         );
     }
 
@@ -1017,28 +1156,37 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                 date: pendingBackup.exportedAt ? new Date(pendingBackup.exportedAt).toLocaleString(locale()) : '?',
             }) +
             (source.host ? ` (${source.host}, ${source.extensionKey})` : '') +
-            t(', {count} Gottesdienste. Import würde: {plan}.', { count: pendingBackup.recordings.length, plan: describePlan(plan) }) +
+            t(', {count} Gottesdienste. Import würde: {plan}.', {
+                count: pendingBackup.recordings.length,
+                plan: describePlan(plan),
+            }) +
             (importApply.hidden ? t(' Nichts zu tun.') : '');
     }
 
-    exportButton.addEventListener('click', () =>
-        void run(t('Sicherung'), async () => {
-            const current = await readRecordings(requireStore());
-            recordings = current;
-            const backup = buildBackup(
-                settings?.data ?? null,
-                [...current.values()].map((value) => value.data),
-                { host: window.location.host, extensionKey: options.extensionKey },
-            );
-            const blob = new Blob([`${JSON.stringify(backup, null, 2)}\n`], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = el('a', { href: url, download: backupFileName(backup) });
-            document.body.append(link);
-            link.click();
-            link.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            return t('Sicherung heruntergeladen: {count} Gottesdienste.', { count: backup.recordings.length });
-        }, backupStatus),
+    exportButton.addEventListener(
+        'click',
+        () =>
+            void run(
+                t('Sicherung'),
+                async () => {
+                    const current = await readRecordings(requireStore());
+                    recordings = current;
+                    const backup = buildBackup(
+                        settings?.data ?? null,
+                        [...current.values()].map((value) => value.data),
+                        { host: window.location.host, extensionKey: options.extensionKey },
+                    );
+                    const blob = new Blob([`${JSON.stringify(backup, null, 2)}\n`], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const link = el('a', { href: url, download: backupFileName(backup) });
+                    document.body.append(link);
+                    link.click();
+                    link.remove();
+                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    return t('Sicherung heruntergeladen: {count} Gottesdienste.', { count: backup.recordings.length });
+                },
+                backupStatus,
+            ),
     );
 
     importFile.addEventListener('change', () => {
@@ -1063,22 +1211,33 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
 
     importMode.addEventListener('change', showPlan);
 
-    importApply.addEventListener('click', () =>
-        void run(t('Import'), async () => {
-            const target = requireStore();
-            recordings = await readRecordings(target);
-            const plan = currentPlan();
-            if (!plan) throw new Error(t('Bitte zuerst eine Sicherungsdatei wählen.'));
-            for (const { entry } of plan.writes) {
-                recordings.set(entry.eventId, await saveRecording(target, entry, recordings.get(entry.eventId)));
-            }
-            if (plan.settings) settings = await saveSettings(target, plan.settings, settings);
-            pendingBackup = null;
-            importFile.value = '';
-            importApply.hidden = true;
-            await load();
-            return t('Import fertig: {plan}. Jetzt „Katalog veröffentlichen“, damit Hörer es sehen.', { plan: describePlan(plan) });
-        }, backupStatus),
+    importApply.addEventListener(
+        'click',
+        () =>
+            void run(
+                t('Import'),
+                async () => {
+                    const target = requireStore();
+                    recordings = await readRecordings(target);
+                    const plan = currentPlan();
+                    if (!plan) throw new Error(t('Bitte zuerst eine Sicherungsdatei wählen.'));
+                    for (const { entry } of plan.writes) {
+                        recordings.set(
+                            entry.eventId,
+                            await saveRecording(target, entry, recordings.get(entry.eventId)),
+                        );
+                    }
+                    if (plan.settings) settings = await saveSettings(target, plan.settings, settings);
+                    pendingBackup = null;
+                    importFile.value = '';
+                    importApply.hidden = true;
+                    await load();
+                    return t('Import fertig: {plan}. Jetzt „Katalog veröffentlichen“, damit Hörer es sehen.', {
+                        plan: describePlan(plan),
+                    });
+                },
+                backupStatus,
+            ),
     );
 
     void run(t('Laden'), () => load());

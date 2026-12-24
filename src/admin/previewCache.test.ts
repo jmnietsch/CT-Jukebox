@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogService } from '../catalog/types';
-import { cacheMatches, previewCacheScope, readPreviewCache, writePreviewCache, type PreviewCache } from './previewCache';
+import {
+    cacheMatches,
+    previewCacheScope,
+    readPreviewCache,
+    writePreviewCache,
+    type PreviewCache,
+} from './previewCache';
 
 function memoryStorage(initial: Record<string, string> = {}) {
     const data = new Map(Object.entries(initial));
@@ -68,11 +74,15 @@ describe('preview cache', () => {
     it('ignores damaged entries and other versions', () => {
         const key = 'lobpreis-jukebox:admin-preview';
         expect(readPreviewCache('lobpreis-jukebox', memoryStorage({ [key]: '{not json' }))).toBeNull();
-        expect(readPreviewCache('lobpreis-jukebox', memoryStorage({ [key]: JSON.stringify({ version: 99, ...cache }) }))).toBeNull();
+        expect(
+            readPreviewCache('lobpreis-jukebox', memoryStorage({ [key]: JSON.stringify({ version: 99, ...cache }) })),
+        ).toBeNull();
         expect(
             readPreviewCache(
                 'lobpreis-jukebox',
-                memoryStorage({ [key]: JSON.stringify({ version: 1, catalogVersion: 2, ...cache, services: [{ eventId: 'x' }] }) }),
+                memoryStorage({
+                    [key]: JSON.stringify({ version: 1, catalogVersion: 2, ...cache, services: [{ eventId: 'x' }] }),
+                }),
             ),
         ).toBeNull();
         expect(readPreviewCache('lobpreis-jukebox', null)).toBeNull();

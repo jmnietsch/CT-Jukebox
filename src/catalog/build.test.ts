@@ -44,7 +44,7 @@ describe('catalogSegments', () => {
         expect(result.find((segment) => segment.agendaItemId === 901)?.timing).toBeNull();
     });
 
-    it('applies the admin\'s kinds, exclusions and tags', () => {
+    it("applies the admin's kinds, exclusions and tags", () => {
         const withExtra = { items: [...agenda.items, { id: 905, type: 'normal', position: 6, title: 'Nachspiel' }] };
         const result = catalogSegments(withExtra, songsById, {
             segments: {
@@ -67,7 +67,7 @@ describe('catalogSegments', () => {
      * Claim: A song linked by the admin to an agenda item names it and brings its CCLI,
      * and wins over the Ablauf's link; the admin's own title wins over both.
      */
-    it('applies the admin\'s song link and title to agenda items', () => {
+    it("applies the admin's song link and title to agenda items", () => {
         const linked = catalogSegments(agenda, songsById, { segments: { '901': { songId: 65 } } });
         expect(linked[0]).toMatchObject({
             agendaItemId: 901,
@@ -222,7 +222,10 @@ describe('buildCatalogService', () => {
 });
 
 describe('sermons', () => {
-    const person = (id: number, firstName: string) => ({ domainIdentifier: String(id), domainAttributes: { firstName } });
+    const person = (id: number, firstName: string) => ({
+        domainIdentifier: String(id),
+        domainAttributes: { firstName },
+    });
     const withPreacher = {
         items: agenda.items.map((item) =>
             item.id === 902
@@ -244,7 +247,12 @@ describe('sermons', () => {
     it('recognises sermons by the configured names', () => {
         const names = ['Message'];
         expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Message: Hope' }, names)).toBe(true);
-        expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Talk', responsible: { text: '[message]' } }, names)).toBe(true);
+        expect(
+            isSermonItem(
+                { id: 1, type: 'text', position: 1, title: 'Talk', responsible: { text: '[message]' } },
+                names,
+            ),
+        ).toBe(true);
         expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Predigt' }, names)).toBe(false);
         expect(isSermonItem({ id: 1, type: 'text', position: 1, title: 'Messages from the team' }, names)).toBe(false);
     });

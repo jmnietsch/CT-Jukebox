@@ -159,7 +159,9 @@ describe('saveRecordingChecked', () => {
         const second = await saveRecordingChecked(store, recording('t2', 2), first);
         expect(second.valueId).toBe(first.valueId);
         // A second editor still holds `first`:
-        await expect(saveRecordingChecked(store, recording('t3', 3), first)).rejects.toBeInstanceOf(RecordingConflictError);
+        await expect(saveRecordingChecked(store, recording('t3', 3), first)).rejects.toBeInstanceOf(
+            RecordingConflictError,
+        );
         await expect(saveRecordingChecked(store, recording('t3', 3), first)).rejects.toThrow(/von Anna/);
         await saveRecordingChecked(store, recording('t3', 3), first, true);
         const stored = await readRecordings(store);
@@ -170,7 +172,9 @@ describe('saveRecordingChecked', () => {
     it('refuses to create a second entry when another editor created one first', async () => {
         const store = await KvStore.open(fakeClient().client, 'lobpreis-jukebox');
         await saveRecordingChecked(store, recording('t1'), undefined);
-        await expect(saveRecordingChecked(store, recording('t2'), undefined)).rejects.toBeInstanceOf(RecordingConflictError);
+        await expect(saveRecordingChecked(store, recording('t2'), undefined)).rejects.toBeInstanceOf(
+            RecordingConflictError,
+        );
     });
 });
 

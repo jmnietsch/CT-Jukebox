@@ -15,11 +15,18 @@ import { fileURLToPath } from 'node:url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const config = JSON.parse(fs.readFileSync(path.join(rootDir, 'extension.config.json'), 'utf8'));
-const flavours = config.flavours?.length ? config.flavours : [{ key: config.key, name: config.name, focus: config.focus }];
+const flavours = config.flavours?.length
+    ? config.flavours
+    : [{ key: config.key, name: config.name, focus: config.focus }];
 const withHash = process.argv.includes('--hash');
 
 function run(command, args, env = {}) {
-    execFileSync(command, args, { cwd: rootDir, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' });
+    execFileSync(command, args, {
+        cwd: rootDir,
+        stdio: 'inherit',
+        env: { ...process.env, ...env },
+        shell: process.platform === 'win32',
+    });
 }
 
 // Shared steps once: the segment finder bundle and the type check.

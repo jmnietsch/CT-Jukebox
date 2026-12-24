@@ -136,7 +136,9 @@ export function prefillMarks(input: PrefillInput): Map<string, PrefillMark> {
             // Nearest marked segment, preferring one before this item (drift builds up over time).
             const before = anchors.filter((anchor) => anchor.planned <= planned);
             const pool = before.length > 0 ? before : anchors;
-            const anchor = pool.reduce((a, b) => (Math.abs(b.planned - planned) < Math.abs(a.planned - planned) ? b : a));
+            const anchor = pool.reduce((a, b) =>
+                Math.abs(b.planned - planned) < Math.abs(a.planned - planned) ? b : a,
+            );
             startSec = anchor.videoSec + (planned - anchor.planned) / 1000;
         } else if (input.liveStart && !Number.isNaN(Date.parse(input.liveStart))) {
             startSec = (planned - Date.parse(input.liveStart)) / 1000;
@@ -145,7 +147,11 @@ export function prefillMarks(input: PrefillInput): Map<string, PrefillMark> {
         if (startSec === null) continue;
         startSec = Math.max(0, startSec);
         if (startSec >= limit) continue;
-        result.set(item.key, { startSec: round(startSec), endSec: round(Math.min(startSec + duration, limit)), source });
+        result.set(item.key, {
+            startSec: round(startSec),
+            endSec: round(Math.min(startSec + duration, limit)),
+            source,
+        });
     }
     return result;
 }

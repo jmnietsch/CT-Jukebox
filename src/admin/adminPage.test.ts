@@ -40,12 +40,21 @@ const NO_AGENDA = 2080;
 
 const timing = (startSec: number): SegmentTiming => ({ startSec, endSec: startSec + 120, gainDb: 0 });
 
-function recording(eventId: number, youtubeVideoId: string | null, timings: Record<string, SegmentTiming>): RecordingEntry {
+function recording(
+    eventId: number,
+    youtubeVideoId: string | null,
+    timings: Record<string, SegmentTiming>,
+): RecordingEntry {
     return { version: 1, eventId, youtubeVideoId, timings, updatedAt: '2026-12-01T10:00:00.000Z' };
 }
 
 /** Songs in the fixture agenda: items 901, 903 (linked) and 904 ("Lied: …" text item); 902 is the sermon. */
-const doneRecording = recording(DONE, 'aaaaaaaaaaa', { 901: timing(10), 902: timing(600), 903: timing(300), 904: timing(400) });
+const doneRecording = recording(DONE, 'aaaaaaaaaaa', {
+    901: timing(10),
+    902: timing(600),
+    903: timing(300),
+    904: timing(400),
+});
 const openRecording = recording(OPEN, 'bbbbbbbbbbb', { 901: timing(10) });
 
 const baseSettings: JukeboxSettings = { version: 1, calendarNames: ['Gottesdienst'], fromDate: '2026-11-01' };
@@ -154,7 +163,9 @@ async function mountPage(kv: FakeKv = seededKv(), api: FakeCtApi = ctApi(), pers
             return found;
         },
         section(title) {
-            const found = [...app.querySelectorAll('details')].find((d) => text(d.querySelector('summary h2')) === title);
+            const found = [...app.querySelectorAll('details')].find(
+                (d) => text(d.querySelector('summary h2')) === title,
+            );
             if (!found) throw new Error(`no section "${title}"`);
             return found;
         },
@@ -311,7 +322,9 @@ describe('admin page: loading', () => {
         expect(pills(OPEN).every((pill) => pill.classList.contains('admin-pill-warning'))).toBe(true);
         expect(pills(DONE).map(text)).toEqual(['Fertig']);
         expect(page.notesOf(OPEN)).not.toContain('Predigt ohne Zeitmarke');
-        [...page.app.querySelectorAll<HTMLButtonElement>('.admin-chip')].find((chip) => text(chip).startsWith('Zeitmarken offen'))!.click();
+        [...page.app.querySelectorAll<HTMLButtonElement>('.admin-chip')]
+            .find((chip) => text(chip).startsWith('Zeitmarken offen'))!
+            .click();
         expect(page.rowIds()).toEqual([OPEN]);
     });
 
@@ -354,7 +367,9 @@ describe('admin page: loading', () => {
      * Checks: the values of the "Gottesdienste ab" and "Kalender" inputs.
      */
     it('fills the settings form from the store', async () => {
-        const page = await mountPage(seededKv({ ...baseSettings, calendarNames: ['Gottesdienst', 'Abendgottesdienst'] }));
+        const page = await mountPage(
+            seededKv({ ...baseSettings, calendarNames: ['Gottesdienst', 'Abendgottesdienst'] }),
+        );
         expect(page.input('from-date').value).toBe('2026-11-01');
         expect(page.input('calendars').value).toBe('Gottesdienst, Abendgottesdienst');
     });
@@ -427,7 +442,8 @@ describe('admin page: loading', () => {
     it('reloads services with "Neu laden"', async () => {
         let extra = false;
         const api = ctApi({
-            '/events': () => (extra ? [...ctEvents(), { ...event, id: 2090, startDate: '2026-12-13T09:00:00Z' }] : ctEvents()),
+            '/events': () =>
+                extra ? [...ctEvents(), { ...event, id: 2090, startDate: '2026-12-13T09:00:00Z' }] : ctEvents(),
             '/events/2090/agenda': agenda,
         });
         const page = await mountPage(seededKv(), api);
@@ -525,7 +541,11 @@ describe('admin page: publishing', () => {
         const page = await mountPage(kv);
         const editor = await KvStore.open(kv.client, 'lobpreis-jukebox');
         const existing = (await readRecordings(editor)).get(OPEN)!;
-        await saveRecording(editor, { ...openRecording, timings: { ...openRecording.timings, 903: timing(300) } }, existing);
+        await saveRecording(
+            editor,
+            { ...openRecording, timings: { ...openRecording.timings, 903: timing(300) } },
+            existing,
+        );
 
         page.button('Katalog veröffentlichen').click();
         await page.settled();
@@ -681,7 +701,11 @@ describe('admin page: entering a recording', () => {
         const page = await mountPage(kv);
         const editor = await KvStore.open(kv.client, 'lobpreis-jukebox');
         const existing = (await readRecordings(editor)).get(OPEN)!;
-        await saveRecording(editor, { ...openRecording, timings: { ...openRecording.timings, 903: timing(300) } }, existing);
+        await saveRecording(
+            editor,
+            { ...openRecording, timings: { ...openRecording.timings, 903: timing(300) } },
+            existing,
+        );
 
         change(page.row(OPEN).querySelector<HTMLInputElement>('.admin-video input')!, 'dQw4w9WgXcQ');
         await flush();
@@ -722,7 +746,8 @@ describe('admin page: filters', () => {
     it('says when a filter matches nothing', async () => {
         const kv = fakeKv();
         kv.seed('settings', baseSettings);
-        for (const id of [DONE, OPEN, NONE]) kv.seed('recordings', { ...doneRecording, eventId: id, youtubeVideoId: `${id}xxxxxxx` });
+        for (const id of [DONE, OPEN, NONE])
+            kv.seed('recordings', { ...doneRecording, eventId: id, youtubeVideoId: `${id}xxxxxxx` });
         const page = await mountPage(kv);
         [...page.app.querySelectorAll<HTMLButtonElement>('.admin-chip')][1].click();
         expect(text(page.app.querySelector('tbody'))).toBe('Keine Gottesdienste in dieser Auswahl.');
@@ -735,7 +760,8 @@ describe('admin page: filters', () => {
 
 describe('admin page: hiding services', () => {
     const chips = (page: Page) => [...page.app.querySelectorAll<HTMLButtonElement>('.admin-chip')];
-    const hideButton = (page: Page, eventId: number) => page.row(eventId).querySelector<HTMLButtonElement>('.admin-hide')!;
+    const hideButton = (page: Page, eventId: number) =>
+        page.row(eventId).querySelector<HTMLButtonElement>('.admin-hide')!;
     const chip = (page: Page, label: string) => chips(page).find((c) => text(c).startsWith(label))!;
 
     /**
@@ -751,7 +777,12 @@ describe('admin page: hiding services', () => {
         expect(button.getAttribute('aria-label')).toBe(
             'Gottesdienst vom 29. November 2026 ausblenden (z. B. ohne Aufnahme): nicht im Katalog, nicht gezählt',
         );
-        expect(chips(page).map((c) => text(c))).toEqual(['Alle 3', 'Ohne Aufnahme 1', 'Zeitmarken offen 1', 'Fertig 1']);
+        expect(chips(page).map((c) => text(c))).toEqual([
+            'Alle 3',
+            'Ohne Aufnahme 1',
+            'Zeitmarken offen 1',
+            'Fertig 1',
+        ]);
     });
 
     /**
@@ -767,7 +798,13 @@ describe('admin page: hiding services', () => {
         const stored = storedRecordings(page.kv).find((entry) => entry.eventId === NONE)!;
         expect(stored).toMatchObject({ eventId: NONE, hidden: true, youtubeVideoId: null });
         expect(stored.timings).toEqual({});
-        expect(chips(page).map((c) => text(c))).toEqual(['Alle 2', 'Ohne Aufnahme 0', 'Zeitmarken offen 1', 'Fertig 1', 'Ausgeblendet 1']);
+        expect(chips(page).map((c) => text(c))).toEqual([
+            'Alle 2',
+            'Ohne Aufnahme 0',
+            'Zeitmarken offen 1',
+            'Fertig 1',
+            'Ausgeblendet 1',
+        ]);
         expect(page.mainStatus()).toBe(
             '„Gottesdienst“ 29. November 2026 ausgeblendet. Wieder einblenden unter „Ausgeblendet“; für Hörer weg nach „Katalog veröffentlichen“.',
         );
@@ -803,12 +840,19 @@ describe('admin page: hiding services', () => {
         expect(page.rowIds()).toEqual([NONE, DONE]);
         chip(page, 'Ausgeblendet').click();
         expect(page.rowIds()).toEqual([OPEN]);
-        expect(hideButton(page, OPEN).getAttribute('aria-label')).toBe('Gottesdienst vom 22. November 2026 wieder einblenden');
+        expect(hideButton(page, OPEN).getAttribute('aria-label')).toBe(
+            'Gottesdienst vom 22. November 2026 wieder einblenden',
+        );
 
         hideButton(page, OPEN).click();
         await vi.waitFor(() => expect(page.rowIds()).toEqual([NONE, OPEN, DONE]));
         expect('hidden' in storedRecordings(page.kv).find((entry) => entry.eventId === OPEN)!).toBe(false);
-        expect(chips(page).map((c) => text(c))).toEqual(['Alle 3', 'Ohne Aufnahme 1', 'Zeitmarken offen 1', 'Fertig 1']);
+        expect(chips(page).map((c) => text(c))).toEqual([
+            'Alle 3',
+            'Ohne Aufnahme 1',
+            'Zeitmarken offen 1',
+            'Fertig 1',
+        ]);
         expect(chips(page)[0].getAttribute('aria-pressed')).toBe('true');
     });
 
@@ -818,7 +862,14 @@ describe('admin page: hiding services', () => {
      */
     it('publishes without hidden services and removes newly hidden ones', async () => {
         const kv = seededKv();
-        kv.seed('recordings', { version: 1, eventId: NONE, youtubeVideoId: null, timings: {}, updatedAt: '', hidden: true });
+        kv.seed('recordings', {
+            version: 1,
+            eventId: NONE,
+            youtubeVideoId: null,
+            timings: {},
+            updatedAt: '',
+            hidden: true,
+        });
         const page = await mountPage(kv);
         page.button('Katalog veröffentlichen').click();
         await page.settled();
@@ -842,7 +893,14 @@ describe('admin page: hiding services', () => {
      */
     it('does not search recordings for hidden services', async () => {
         const kv = seededKv({ ...baseSettings, youtubeChannel: '@kanal', youtubeApiKey: 'AIzaTEST' });
-        kv.seed('recordings', { version: 1, eventId: NONE, youtubeVideoId: null, timings: {}, updatedAt: '', hidden: true });
+        kv.seed('recordings', {
+            version: 1,
+            eventId: NONE,
+            youtubeVideoId: null,
+            timings: {},
+            updatedAt: '',
+            hidden: true,
+        });
         const page = await mountPage(kv);
         expect(fetchVideos).not.toHaveBeenCalled();
         page.button('Aufnahmen suchen').click();
@@ -975,9 +1033,13 @@ describe('admin page: settings', () => {
         start.value = 'sermons';
         page.button('Einstellungen speichern').click();
         await page.settled();
-        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'sermons', modes: ['songs', 'sermons'], timeZone: 'Europe/Berlin' }]);
+        expect(kv.dump().settings).toEqual([
+            { ...baseSettings, focus: 'sermons', modes: ['songs', 'sermons'], timeZone: 'Europe/Berlin' },
+        ]);
         expect(site()).toEqual([{ type: 'site', version: 1, focus: 'sermons', modes: ['songs', 'sermons'] }]);
-        expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert. Hörer sehen jetzt Lieder und Predigten.');
+        expect(page.sectionStatus('Einstellungen')).toBe(
+            'Einstellungen gespeichert. Hörer sehen jetzt Lieder und Predigten.',
+        );
         expect(page.app.querySelector('.admin-steps')?.textContent).toContain('Zeitmarken setzen');
         expect(start.value).toBe('sermons');
 
@@ -1019,7 +1081,9 @@ describe('admin page: settings', () => {
         page.input('sermon-services').value = 'Predigt';
         page.button('Einstellungen speichern').click();
         await page.settled();
-        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'songs', timeZone: 'Europe/Berlin', musicServices: ['Band', 'Musik'] }]);
+        expect(kv.dump().settings).toEqual([
+            { ...baseSettings, focus: 'songs', timeZone: 'Europe/Berlin', musicServices: ['Band', 'Musik'] },
+        ]);
         expect(page.input('music-services').value).toBe('Band, Musik');
 
         page.input('music-services').value = 'Band';
@@ -1027,7 +1091,9 @@ describe('admin page: settings', () => {
         await page.settled();
         page.button('Katalog veröffentlichen').click();
         await page.settled();
-        const done = kv.dump().catalog.find((value) => (value as { eventId?: number }).eventId === DONE) as { team: unknown[] };
+        const done = kv.dump().catalog.find((value) => (value as { eventId?: number }).eventId === DONE) as {
+            team: unknown[];
+        };
         expect(done.team).toEqual([]);
     });
 
@@ -1038,7 +1104,8 @@ describe('admin page: settings', () => {
     it('refuses settings without a date or without calendar', async () => {
         const kv = seededKv();
         const page = await mountPage(kv);
-        const message = 'Einstellungen speichern fehlgeschlagen: Bitte ein Datum und mindestens einen Kalender angeben.';
+        const message =
+            'Einstellungen speichern fehlgeschlagen: Bitte ein Datum und mindestens einen Kalender angeben.';
 
         page.input('calendars').value = ' , ';
         page.button('Einstellungen speichern').click();
@@ -1068,7 +1135,13 @@ describe('admin page: settings', () => {
         page.button('Einstellungen speichern').click();
         await page.settled();
         expect(kv.dump().settings).toEqual([
-            { version: 1, fromDate: '2026-11-01', calendarNames: ['Gottesdienst'], focus: 'songs', timeZone: 'Europe/Berlin' },
+            {
+                version: 1,
+                fromDate: '2026-11-01',
+                calendarNames: ['Gottesdienst'],
+                focus: 'songs',
+                timeZone: 'Europe/Berlin',
+            },
         ]);
     });
 
@@ -1177,7 +1250,9 @@ describe('admin page: backup import', () => {
      * Checks: after choosing the exported file in a page on an empty KV, the plan text and "Import ausführen" button appear; after applying, the new KV's recordings equal the original ones, its settings equal the original settings (minus the key), and the status says the import is done.
      */
     it('restores an exported backup into an empty store', async () => {
-        const source = await mountPage(seededKv({ ...baseSettings, youtubeChannel: '@gemeinde', youtubeApiKey: 'AIza-secret' }));
+        const source = await mountPage(
+            seededKv({ ...baseSettings, youtubeChannel: '@gemeinde', youtubeApiKey: 'AIza-secret' }),
+        );
         const { raw } = await exportBackup(source);
 
         const fresh = fakeKv();
@@ -1211,13 +1286,12 @@ describe('admin page: backup import', () => {
     it('keep mode only adds missing services', async () => {
         const kv = seededKv();
         const page = await mountPage(kv);
-        const fromFile = [
-            { ...doneRecording, youtubeVideoId: 'fffffffffff' },
-            recording(NONE, 'ccccccccccc', {}),
-        ];
+        const fromFile = [{ ...doneRecording, youtubeVideoId: 'fffffffffff' }, recording(NONE, 'ccccccccccc', {})];
         chooseFile(page, backupFile(fromFile, { ...baseSettings, fromDate: '2025-01-01' }));
         await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toContain('Import würde'));
-        expect(page.sectionStatus('Sicherung')).toContain('Import würde: 1 Gottesdienste neu, 0 überschrieben, 1 behalten, 0 gleich.');
+        expect(page.sectionStatus('Sicherung')).toContain(
+            'Import würde: 1 Gottesdienste neu, 0 überschrieben, 1 behalten, 0 gleich.',
+        );
 
         page.button('Import ausführen').click();
         await page.settled();
@@ -1267,7 +1341,9 @@ describe('admin page: backup import', () => {
         const page = await mountPage(seededKv());
         chooseFile(page, backupFile([doneRecording, openRecording]));
         await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toContain('Import würde'));
-        expect(page.sectionStatus('Sicherung')).toContain('0 Gottesdienste neu, 0 überschrieben, 0 behalten, 2 gleich. Nichts zu tun.');
+        expect(page.sectionStatus('Sicherung')).toContain(
+            '0 Gottesdienste neu, 0 überschrieben, 0 behalten, 2 gleich. Nichts zu tun.',
+        );
         expect(page.button('Import ausführen').hidden).toBe(true);
     });
 
@@ -1287,7 +1363,9 @@ describe('admin page: backup import', () => {
 
         page.button('Import ausführen').click();
         await page.settled();
-        expect(page.sectionStatus('Sicherung')).toBe('Import fehlgeschlagen: Bitte zuerst eine Sicherungsdatei wählen.');
+        expect(page.sectionStatus('Sicherung')).toBe(
+            'Import fehlgeschlagen: Bitte zuerst eine Sicherungsdatei wählen.',
+        );
         expect(writes(kv)).toEqual([]);
     });
 
@@ -1318,7 +1396,9 @@ describe('admin page: backup import', () => {
         damaged.recordings[0].timings['901'] = { startSec: 50, endSec: 10, gainDb: 0 };
         chooseFile(page, JSON.stringify(damaged));
         await vi.waitFor(() => expect(page.sectionStatus('Sicherung')).toContain('timings.901'));
-        expect(page.sectionStatus('Sicherung')).toBe('Sicherung ungültig: recordings[0].timings.901: Ende liegt nicht nach dem Start');
+        expect(page.sectionStatus('Sicherung')).toBe(
+            'Sicherung ungültig: recordings[0].timings.901: Ende liegt nicht nach dem Start',
+        );
         expect(page.button('Import ausführen').hidden).toBe(true);
         page.button('Import ausführen').click();
         await page.settled();
@@ -1378,7 +1458,9 @@ describe('admin page: YouTube recording search', () => {
         expect(text(hint)).toContain('Vorschlag: Gottesdienst 29.11.');
         expect(text(hint)).toContain('Livestream am selben Tag');
         expect(hint?.querySelector('a')?.getAttribute('href')).toBe('https://www.youtube.com/watch?v=vvvvvvvvvvv');
-        expect(page.youtubeStatus()).toBe('1 Videos im Kanal gelesen. 1 von 1 Gottesdiensten ohne Aufnahme haben einen Vorschlag (1 sicher).');
+        expect(page.youtubeStatus()).toBe(
+            '1 Videos im Kanal gelesen. 1 von 1 Gottesdiensten ohne Aufnahme haben einen Vorschlag (1 sicher).',
+        );
         expect(page.button('Alle sicheren Vorschläge übernehmen').hidden).toBe(false);
         // Rows that already have a recording get no suggestion.
         expect(page.row(DONE).querySelector('.admin-suggestion')).toBeNull();
@@ -1411,7 +1493,12 @@ describe('admin page: YouTube recording search', () => {
         kv.seed('recordings', doneRecording);
         fetchVideos.mockResolvedValue([
             video({ videoId: 'sure1111111', actualStartTime: '2026-11-29T09:01:00Z' }),
-            video({ videoId: 'unsure22222', title: 'Probe', actualStartTime: null, publishedAt: '2026-11-22T15:00:00Z' }),
+            video({
+                videoId: 'unsure22222',
+                title: 'Probe',
+                actualStartTime: null,
+                publishedAt: '2026-11-22T15:00:00Z',
+            }),
         ]);
         const page = await mountPage(kv);
         await vi.waitFor(() => expect(page.youtubeStatus()).toContain('(1 sicher)'));
@@ -1438,7 +1525,11 @@ describe('admin page: YouTube recording search', () => {
         kv.seed('recordings', doneRecording);
         fetchVideos.mockResolvedValue([
             video({ videoId: 'sure1111111', actualStartTime: '2026-11-29T09:01:00Z' }),
-            video({ videoId: 'sure2222222', actualStartTime: '2026-11-22T09:01:00Z', publishedAt: '2026-11-22T08:50:00Z' }),
+            video({
+                videoId: 'sure2222222',
+                actualStartTime: '2026-11-22T09:01:00Z',
+                publishedAt: '2026-11-22T08:50:00Z',
+            }),
         ]);
         const page = await mountPage(kv);
         await vi.waitFor(() => expect(page.youtubeStatus()).toContain('(2 sicher)'));
@@ -1482,7 +1573,9 @@ describe('admin page: YouTube recording search', () => {
         page.button('Speichern').click();
         await page.settled();
 
-        expect(kv.dump().settings).toEqual([{ ...baseSettings, youtubeChannel: '@gemeinde', youtubeApiKey: 'AIza-new' }]);
+        expect(kv.dump().settings).toEqual([
+            { ...baseSettings, youtubeChannel: '@gemeinde', youtubeApiKey: 'AIza-new' },
+        ]);
         expect(fetchVideos).toHaveBeenCalledWith({ apiKey: 'AIza-new', channel: '@gemeinde', since: '2026-11-29' });
         expect(page.sectionStatus('YouTube-Kanal')).toBe(
             'Gespeichert. 0 Videos im Kanal gelesen. 0 von 1 Gottesdiensten ohne Aufnahme haben einen Vorschlag, 1 ohne Treffer (Link dort von Hand eintragen).',
@@ -1503,7 +1596,9 @@ describe('admin page: YouTube recording search', () => {
 
         expect(kv.dump().settings).toEqual([{ ...baseSettings, youtubeChannel: '@gemeinde' }]);
         expect(fetchVideos).not.toHaveBeenCalled();
-        expect(page.sectionStatus('YouTube-Kanal')).toBe('Gespeichert. Für die Suche fehlen noch Kanal oder Schlüssel.');
+        expect(page.sectionStatus('YouTube-Kanal')).toBe(
+            'Gespeichert. Für die Suche fehlen noch Kanal oder Schlüssel.',
+        );
     });
 
     /**

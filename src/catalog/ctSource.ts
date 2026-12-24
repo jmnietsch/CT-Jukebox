@@ -63,12 +63,20 @@ function daysBetween(from: string, to: string): number {
  * because publishing a catalog with missing services would delete their published entries.
  */
 async function readEventWindow(api: CtApi, from: string, to: string, out: Map<number, CtEventLike>): Promise<void> {
-    const events = await api.get<CtEventLike[]>('/events', { from, to, include: 'eventServices', limit: EVENTS_PER_CALL });
+    const events = await api.get<CtEventLike[]>('/events', {
+        from,
+        to,
+        include: 'eventServices',
+        limit: EVENTS_PER_CALL,
+    });
     if (events.length >= EVENTS_PER_CALL) {
         const days = daysBetween(from, to);
         if (days <= 1) {
             throw new Error(
-                t('Am {date} gibt es {count} oder mehr Termine; ChurchTools liefert nicht alle. Der Katalog wurde nicht gebaut.', { date: from, count: EVENTS_PER_CALL }),
+                t(
+                    'Am {date} gibt es {count} oder mehr Termine; ChurchTools liefert nicht alle. Der Katalog wurde nicht gebaut.',
+                    { date: from, count: EVENTS_PER_CALL },
+                ),
             );
         }
         const middle = addDays(from, Math.floor(days / 2));
@@ -156,7 +164,10 @@ export async function withServiceNames(
         source = { ...source, settings: { ...source.settings, timeZone: names.timeZone } };
     }
     const same = (a: readonly string[], b: readonly string[]) => a.join('\n') === b.join('\n');
-    if (same(source.settings.musicServiceNames, names.musicServiceNames) && same(source.settings.sermonServiceNames, names.sermonServiceNames)) {
+    if (
+        same(source.settings.musicServiceNames, names.musicServiceNames) &&
+        same(source.settings.sermonServiceNames, names.sermonServiceNames)
+    ) {
         return source;
     }
     const [musicIds, sermonIds] = await serviceIds(api, [names.musicServiceNames, names.sermonServiceNames]);
@@ -228,7 +239,14 @@ export async function readSource(api: CtApi, options: SourceOptions): Promise<Ca
     const knownSongs = new Map<number, CtSongLike>(
         Object.entries(reuse?.snapshot.songs ?? {}).map(([id, song]) => [Number(id), song]),
     );
-    return { events, agendas, withoutAgenda, settings: { ...base, musicServiceIds: musicIds, sermonServiceIds: sermonIds }, knownSongs, fresh };
+    return {
+        events,
+        agendas,
+        withoutAgenda,
+        settings: { ...base, musicServiceIds: musicIds, sermonServiceIds: sermonIds },
+        knownSongs,
+        fresh,
+    };
 }
 
 /** Merges the recordings into what readSource read, and reads the songs that are still unknown. */

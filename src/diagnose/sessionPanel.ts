@@ -32,11 +32,19 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         const anon = person.id === -1;
         rows.push([
             'GET /whoami (Client, mit Sitzung)',
-            h('span', {}, badge(anon ? 'warn' : 'ok', anon ? 'anonym' : 'angemeldet'), ` id=${person.id} ${person.firstName ?? ''} ${person.lastName ?? ''}`),
+            h(
+                'span',
+                {},
+                badge(anon ? 'warn' : 'ok', anon ? 'anonym' : 'angemeldet'),
+                ` id=${person.id} ${person.firstName ?? ''} ${person.lastName ?? ''}`,
+            ),
         ]);
     } catch (error) {
         const e = describeError(error);
-        rows.push(['GET /whoami (Client, mit Sitzung)', h('span', {}, badge('fail', String(e.status ?? '–')), ` ${e.hint} ${e.message}`)]);
+        rows.push([
+            'GET /whoami (Client, mit Sitzung)',
+            h('span', {}, badge('fail', String(e.status ?? '–')), ` ${e.hint} ${e.message}`),
+        ]);
     }
 
     // The same call without cookies shows what an anonymous visitor gets.
@@ -62,7 +70,10 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         }
     }
 
-    const label = person && person.id !== -1 ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() || `#${person.id}` : 'anonym';
+    const label =
+        person && person.id !== -1
+            ? `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim() || `#${person.id}`
+            : 'anonym';
     report.session = Object.fromEntries(rows.map(([k, v]) => [k, typeof v === 'string' ? v : (v.textContent ?? '')]));
 
     // Global permissions: shows whether the user has rights for our custom module.
@@ -72,7 +83,9 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
         .then((perms) => {
             const modules = Object.keys(perms);
             const custom = Object.fromEntries(
-                Object.entries(perms).filter(([, v]) => v && typeof v === 'object' && 'view custom data' in (v as object)),
+                Object.entries(perms).filter(
+                    ([, v]) => v && typeof v === 'object' && 'view custom data' in (v as object),
+                ),
             );
             const text =
                 `Module mit Rechten: ${modules.join(', ')}\n\n` +
@@ -88,10 +101,6 @@ export async function sessionPanel(apiBase: string): Promise<{ el: HTMLElement; 
             report.permissions = permsEl.textContent;
         });
 
-    body.append(
-        table(['Anfrage', 'Ergebnis'], rows),
-        h('h3', {}, 'Berechtigungen (GET /permissions/global)'),
-        permsEl,
-    );
+    body.append(table(['Anfrage', 'Ergebnis'], rows), h('h3', {}, 'Berechtigungen (GET /permissions/global)'), permsEl);
     return { el: root, session: { person, label } };
 }

@@ -187,7 +187,10 @@ function afterSermonWord(title: string, sermonNames: readonly string[]): string 
 }
 
 /** Sermon items: a sermon name ("Predigt …") as title, or that Dienst ("[Predigt]") as responsible. */
-export function isSermonItem(item: CtAgendaItemLike, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): boolean {
+export function isSermonItem(
+    item: CtAgendaItemLike,
+    sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES,
+): boolean {
     if (item.type !== 'text' && item.type !== 'normal') return false;
     if (afterSermonWord(item.title, sermonNames) !== null) return true;
     const responsible = normalizeName(item.responsible?.text ?? '');
@@ -205,7 +208,10 @@ export function sermonTitle(item: CtAgendaItemLike, sermonNames: readonly string
 }
 
 /** The kind the Ablaufplan suggests, before the admin's choice; null = not a segment. */
-export function autoSegmentKind(item: CtAgendaItemLike, sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES): SegmentKind | null {
+export function autoSegmentKind(
+    item: CtAgendaItemLike,
+    sermonNames: readonly string[] = DEFAULT_SERMON_SERVICES,
+): SegmentKind | null {
     if (item.type === 'song' && item.song?.songId !== undefined) return 'song';
     if (item.type !== 'text' && item.type !== 'normal') return null;
     if (isSermonItem(item, sermonNames)) return 'sermon';
@@ -332,7 +338,9 @@ export function catalogSegments(
         if (manual.parentAgendaItemId !== undefined && order.has(manual.parentAgendaItemId)) {
             anchor = order.get(manual.parentAgendaItemId)!;
         } else if (timing) {
-            const before = agendaPlaced.filter((entry) => entry.segment.timing && entry.segment.timing.startSec <= timing.startSec);
+            const before = agendaPlaced.filter(
+                (entry) => entry.segment.timing && entry.segment.timing.startSec <= timing.startSec,
+            );
             anchor = before.length ? Math.max(...before.map((entry) => entry.anchor)) : 0;
         } else {
             anchor = Number.MAX_SAFE_INTEGER;
@@ -362,7 +370,8 @@ export function catalogSegments(
         (a, b) =>
             a.anchor - b.anchor ||
             a.rank - b.rank ||
-            (a.segment.timing?.startSec ?? Number.POSITIVE_INFINITY) - (b.segment.timing?.startSec ?? Number.POSITIVE_INFINITY),
+            (a.segment.timing?.startSec ?? Number.POSITIVE_INFINITY) -
+                (b.segment.timing?.startSec ?? Number.POSITIVE_INFINITY),
     );
     const counts = new Map<SegmentKind, number>();
     return placed.map(({ segment }) => {
