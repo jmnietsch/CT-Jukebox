@@ -2,6 +2,13 @@
 
 ## 1.1.0
 
+- Songs and sermons in one installation: Einstellungen → „Hörer finden“ (was „Schwerpunkt“)
+  takes both, and „Startet mit“ sets which one opens first. Listeners then get a switch in the
+  header; switching goes to the sermon (or first song) of the same service. Each mode has its
+  own link (`#mode=sermons`), and older links still work. The Verwaltung shows the marking
+  status for every enabled mode. Existing installations keep their one mode, without a switch,
+  until an admin ticks another. Settings and backups from 1.0.0 still work. Stored as `modes`
+  next to `focus`, in the settings and in the published site info.
 - Verwaltung: an eye next to „Bearbeiten“ hides a service (e.g. one without a recording, or one
   that should not be listed). Hidden services are left out of the published catalog, the counts,
   the filters and the recording search; they are listed dimmed under a new „Ausgeblendet“

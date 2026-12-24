@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_URL_STATE, parseUrlState, serializeUrlState } from "./urlState";
 
 describe("URL state", () => {
-  it("round-trips current song and filters through the hash", () => {
+  /**
+   * Claim: Mode, song and filters survive the way through the link.
+   * Checks: a state with every field set equals itself after serializing and parsing.
+   */
+  it("round-trips current mode, song and filters through the hash", () => {
     const state = {
+      mode: "sermons",
       song: 555,
       date: "2026-11-22",
       team: "Anna",

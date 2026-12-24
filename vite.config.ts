@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
+import { isModeId, MODE_IDS } from './src/modes';
 
 /**
  * Based on vite.config.ts from churchtools/extension-boilerplate (aaddfe6).
@@ -12,10 +13,10 @@ import { defineConfig, loadEnv } from 'vite';
  */
 /**
  * Build settings: extension.config.json holds the key (ChurchTools "shorty", baked into the
- * asset paths), the default display name and the default main focus (songs | sermons).
+ * asset paths), the default display name and the default mode ("focus", an id from src/modes.ts).
  * VITE_KEY / VITE_APP_NAME / VITE_DEFAULT_FOCUS override them for one build; "flavours" lists
  * the builds `npm run release` makes. In ChurchTools the name the admin gives the extension
- * wins at runtime (utils/appName), and the focus chosen in Verwaltung wins over the default.
+ * wins at runtime (utils/appName), and the modes chosen in Verwaltung win over the default.
  */
 const buildConfig = JSON.parse(fs.readFileSync(new URL('./extension.config.json', import.meta.url), 'utf8')) as {
     key: string;
@@ -36,7 +37,7 @@ export default ({ mode, command }: { mode: string; command: 'serve' | 'build' })
     const key = env.VITE_KEY || DEFAULT_KEY;
     const name = env.VITE_APP_NAME || DEFAULT_NAME;
     const focus = env.VITE_DEFAULT_FOCUS || DEFAULT_BUILD_FOCUS;
-    if (focus !== 'songs' && focus !== 'sermons') throw new Error(`Invalid default focus "${focus}" (songs | sermons)`);
+    if (!isModeId(focus)) throw new Error(`Invalid default focus "${focus}" (${MODE_IDS.join(' | ')})`);
     if (!/^[a-z0-9][a-z0-9-]*$/.test(key)) throw new Error(`Invalid extension key "${key}" (a-z, 0-9, -)`);
     const target = env.VITE_BASE_URL || env.CT_BASE_URL;
     const token = command === 'serve' ? env.CT_LOGIN_TOKEN : undefined;

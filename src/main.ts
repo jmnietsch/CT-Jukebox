@@ -4,11 +4,11 @@ import { catalogToSongs } from './catalog/toJukebox';
 import type { KvClient } from './store/kv';
 import { KvStore, ModuleNotFoundError } from './store/kv';
 import { readListenerCatalog } from './store/jukeboxData';
-import { focusWords } from './jukebox/lib/focus';
+import { jukeboxMode } from './modes';
 import { isPlayable } from './jukebox/lib/songs';
 import { appName } from './utils/appName';
 import { DEFAULT_THEME, isThemeChoice } from './jukebox/ui/theme';
-import { chooseLanguage, setLanguage, t } from './i18n/i18n';
+import { chooseLanguage, joinList, setLanguage, t } from './i18n/i18n';
 
 /*
  * Entry point. Based on src/main.ts of churchtools/extension-boilerplate (aaddfe6): base URL
@@ -118,18 +118,20 @@ async function startJukebox(): Promise<void> {
         KvStore.open(kv, KEY).then(readListenerCatalog),
         canBuildCatalog(),
     ]);
-    const words = focusWords(catalog.focus);
-    const songs = catalogToSongs(catalog.services, words.kinds);
+    const modes = catalog.offer.modes.map(jukeboxMode);
+    const songs = catalogToSongs(catalog.services, modes.flatMap((mode) => mode.kinds));
+    const many = joinList(modes.map((mode) => mode.many));
     const { mountJukebox } = await import('./jukebox/app');
     mountJukebox(app, {
         // Listeners only see what they can play; the admin view shows what's still missing.
         songs: songs.filter(isPlayable),
         homeHref: viewHref(null),
         adminHref: isAdmin ? viewHref('admin') : null,
-        words,
+        modes,
+        startMode: catalog.offer.start,
         emptyMessage: isAdmin
-            ? t('Sobald Aufnahmen eingetragen und die {many} markiert sind, in der Verwaltung den Katalog veröffentlichen.', { many: words.many })
-            : t('Hier erscheinen die {many}, sobald die ersten Aufnahmen veröffentlicht sind.', { many: words.many }),
+            ? t('Sobald Aufnahmen eingetragen und die {many} markiert sind, in der Verwaltung den Katalog veröffentlichen.', { many })
+            : t('Hier erscheinen die {many}, sobald die ersten Aufnahmen veröffentlicht sind.', { many }),
     });
 }
 

@@ -2,11 +2,11 @@ import type { Song } from "../data/types";
 import { isPlayable } from "../lib/songs";
 import { $ } from "./dom";
 import { displayName, escapeHtml, formatDuration } from "./format";
-import { focusWords, type FocusWords } from "../lib/focus";
+import { jukeboxMode, type JukeboxMode } from "../../modes";
 import { t } from "../../i18n/i18n";
 
 /** Overview of the service video; each song segment selects that song when clicked. */
-export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void, words: FocusWords = focusWords("songs")) {
+export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void, words: JukeboxMode = jukeboxMode("songs")) {
   root.innerHTML = `
     <div class="timeline-heading-row">
       <h2 id="timeline-heading">${escapeHtml(words.inService)}</h2>
@@ -31,7 +31,7 @@ export function createTimeline(root: HTMLElement, onSelect: (song: Song) => void
         .filter((song) => song.eventId === current.eventId)
         .filter(isPlayable)
         .filter((song) => song.youtubeVideoId === current.youtubeVideoId)
-        .sort((a, b) => a.position - b.position);
+        .sort((a, b) => (a.startSec ?? 0) - (b.startSec ?? 0));
       const index = sameVideo.findIndex((song) => song.agendaItemId === current.agendaItemId);
       range.textContent =
         index >= 0 && current.startSec !== null && current.endSec !== null

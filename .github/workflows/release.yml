@@ -1,6 +1,6 @@
 # Builds both flavours of the extension and attaches the zips to a GitHub release:
-#   jukebox-v<version>.zip         main focus songs
-#   jukebox-sermon-v<version>.zip  main focus sermons
+#   jukebox-v<version>.zip         listeners find songs at first
+#   jukebox-sermon-v<version>.zip  listeners find sermons at first
 # Flavours come from extension.config.json ("flavours"); see scripts/release.mjs.
 #
 # Use: bump "version" in package.json, push, then publish a release with tag v<version>.

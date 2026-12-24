@@ -299,6 +299,38 @@ describe('admin page: loading', () => {
     });
 
     /**
+     * Claim: With both modes the status shows each mode while one is open, "Fertig" once all are,
+     * and a service with an open mode counts as open.
+     * Checks: pill texts and tones of the half-timed service and of the done one, no "Predigt ohne Zeitmarke"
+     * note (the pill says it), and that the "Zeitmarken offen" filter lists the half-timed one.
+     */
+    it('shows the status of every enabled mode', async () => {
+        const page = await mountPage(seededKv({ ...baseSettings, focus: 'songs', modes: ['songs', 'sermons'] }));
+        const pills = (id: number) => [...page.row(id).querySelectorAll('.admin-status .admin-pill')];
+        expect(pills(OPEN).map(text)).toEqual(['1 von 3 Liedern markiert', 'Predigt nicht markiert']);
+        expect(pills(OPEN).every((pill) => pill.classList.contains('admin-pill-warning'))).toBe(true);
+        expect(pills(DONE).map(text)).toEqual(['Fertig']);
+        expect(page.notesOf(OPEN)).not.toContain('Predigt ohne Zeitmarke');
+        [...page.app.querySelectorAll<HTMLButtonElement>('.admin-chip')].find((chip) => text(chip).startsWith('Zeitmarken offen'))!.click();
+        expect(page.rowIds()).toEqual([OPEN]);
+    });
+
+    /**
+     * Claim: A mode that is done next to an open one shows as done.
+     * Checks: pill texts and tones of a service whose songs are all marked and whose sermon isn't.
+     */
+    it('shows a finished mode next to an open one', async () => {
+        const kv = fakeKv();
+        kv.seed('settings', { ...baseSettings, focus: 'songs', modes: ['songs', 'sermons'] });
+        kv.seed('recordings', { ...openRecording, timings: { 901: timing(10), 903: timing(300), 904: timing(400) } });
+        const page = await mountPage(kv);
+        const pills = [...page.row(OPEN).querySelectorAll('.admin-status .admin-pill')];
+        expect(pills.map(text)).toEqual(['Lieder fertig', 'Predigt nicht markiert']);
+        expect(pills[0].classList).toContain('admin-pill-success');
+        expect(pills[1].classList).toContain('admin-pill-warning');
+    });
+
+    /**
      * Claim: A row shows the stored recording in its input, links to the video on YouTube and to the editor of that service.
      * Checks: input value, the YouTube link's href and hidden state for a row with and without recording, and the "Bearbeiten" link's href.
      */
@@ -897,17 +929,18 @@ describe('admin page: settings', () => {
     });
 
     /**
-     * Claim: Choosing "Predigten" as Schwerpunkt stores it and publishes it for listeners at once,
+     * Claim: Letting listeners find only "Predigten" stores it and publishes it for listeners at once,
      * and the step list then speaks of sermons.
      * Checks: the stored settings' focus, the site info in the catalog category, the status
-     * text, and the step label; a second save with the same focus writes no second site info.
+     * text, and the step label; a second save with the same choice writes no second site info.
      */
-    it('saves the main focus and publishes it for listeners', async () => {
+    it('saves a single mode and publishes it for listeners', async () => {
         const kv = seededKv();
         const page = await mountPage(kv);
-        const focus = page.app.querySelector<HTMLSelectElement>('#focus')!;
-        expect(focus.value).toBe('songs');
-        focus.value = 'sermons';
+        expect(page.input('mode-songs').checked).toBe(true);
+        expect(page.input('mode-sermons').checked).toBe(false);
+        page.input('mode-songs').click();
+        page.input('mode-sermons').click();
         page.button('Einstellungen speichern').click();
         await page.settled();
 
@@ -922,6 +955,52 @@ describe('admin page: settings', () => {
         await page.settled();
         expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert.');
         expect(kv.dump().catalog.filter((value) => (value as { type?: string }).type === 'site')).toHaveLength(1);
+    });
+
+    /**
+     * Claim: Ticking both modes stores and publishes both with the chosen start mode, which can
+     * only be chosen while there is more than one; unticking one goes back to the 1.0.0 form.
+     * Checks: visibility of "Startet mit" (#start-mode), the settings and the site info after
+     * each save, the status text and the step label.
+     */
+    it('saves several modes with a start mode', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        const site = () => kv.dump().catalog.filter((value) => (value as { type?: string }).type === 'site');
+        const start = page.app.querySelector<HTMLSelectElement>('#start-mode')!;
+        expect(start.closest('label')!.hidden).toBe(true);
+        page.input('mode-sermons').click();
+        expect(start.closest('label')!.hidden).toBe(false);
+        expect(start.value).toBe('songs');
+        start.value = 'sermons';
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'sermons', modes: ['songs', 'sermons'], timeZone: 'Europe/Berlin' }]);
+        expect(site()).toEqual([{ type: 'site', version: 1, focus: 'sermons', modes: ['songs', 'sermons'] }]);
+        expect(page.sectionStatus('Einstellungen')).toBe('Einstellungen gespeichert. Hörer sehen jetzt Lieder und Predigten.');
+        expect(page.app.querySelector('.admin-steps')?.textContent).toContain('Zeitmarken setzen');
+        expect(start.value).toBe('sermons');
+
+        page.input('mode-sermons').click();
+        expect(start.closest('label')!.hidden).toBe(true);
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(kv.dump().settings).toEqual([{ ...baseSettings, focus: 'songs', timeZone: 'Europe/Berlin' }]);
+        expect(site()).toEqual([{ type: 'site', version: 1, focus: 'songs' }]);
+    });
+
+    /**
+     * Claim: Listeners must find something: saving with no mode ticked is refused.
+     * Checks: the error text and that the stored settings are unchanged.
+     */
+    it('refuses to save without a mode', async () => {
+        const kv = seededKv();
+        const page = await mountPage(kv);
+        page.input('mode-songs').click();
+        page.button('Einstellungen speichern').click();
+        await page.settled();
+        expect(page.sectionStatus('Einstellungen')).toContain('Bitte mindestens eines wählen');
+        expect(kv.dump().settings).toEqual([baseSettings]);
     });
 
     /**

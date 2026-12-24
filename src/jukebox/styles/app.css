@@ -1,5 +1,44 @@
 /* Public jukebox page. Shared base (tokens, header, buttons) lives in styles/base.css. */
 
+/* Songs | Sermons: next to the name in the header, as it changes the whole page. */
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-right: auto;
+  padding: 4px;
+  border: 1px solid var(--header-field-line);
+  border-radius: var(--radius-md);
+  background: var(--header-field-bg);
+}
+
+.mode-switch[hidden] {
+  display: none;
+}
+
+.mode-link {
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  color: var(--header-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mode-link:hover {
+  color: var(--header-text);
+}
+
+.mode-link[aria-current="true"] {
+  background: var(--header-text);
+  color: var(--header-bg);
+}
+
 .page-layout {
   width: min(var(--content-width), 100%);
   margin: 0 auto;
@@ -583,6 +622,12 @@ iframe.player-frame {
 
   .header-actions {
     display: contents;
+  }
+
+  /* A row of its own, with targets wide enough for a thumb. */
+  .mode-switch {
+    order: 2;
+    flex: 1 0 100%;
   }
 
   .search-box {

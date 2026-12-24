@@ -1,18 +1,21 @@
 import { CATALOG_VERSION, type CatalogService, type RecordingEntry } from '../catalog/types';
 import { mapLimit } from '../catalog/mapLimit';
 import type { KvStore, StoredValue } from './kv';
-import { DEFAULT_FOCUS, isFocus, type Focus } from './settings';
+import { storedOffer, type ModeId, type ModeOffer } from '../modes';
+import { DEFAULT_MODE, offerOf } from './settings';
 import { locale, t } from '../i18n/i18n';
 
 /**
  * The one value in the catalog category that is not a service: what listeners need to know
  * besides the services. Listeners may read the catalog only, not the settings, so the admin's
- * choice of focus is published here.
+ * choice of modes is published here.
  */
 export interface SiteInfo {
     type: 'site';
     version: 1;
-    focus: Focus;
+    /** The start mode; the only one when `modes` is missing (always so in 1.0.0). */
+    focus: ModeId;
+    modes?: ModeId[];
 }
 
 function isSiteInfo(data: unknown): data is SiteInfo {
@@ -30,9 +33,8 @@ function currentServices(values: Array<StoredValue<unknown>>): CatalogService[] 
         .filter((service) => service.version === CATALOG_VERSION);
 }
 
-function focusOf(values: Array<StoredValue<unknown>>): Focus {
-    const site = values.find((value) => isSiteInfo(value.data))?.data as SiteInfo | undefined;
-    return isFocus(site?.focus) ? site.focus : DEFAULT_FOCUS;
+function publishedOffer(values: Array<StoredValue<unknown>>): ModeOffer {
+    return offerOf(values.find((value) => isSiteInfo(value.data))?.data as SiteInfo | undefined);
 }
 
 /** Published services, for listeners. Entries of other catalog versions are ignored. */
@@ -40,23 +42,23 @@ export async function readCatalog(store: KvStore): Promise<CatalogService[]> {
     return currentServices(await store.list<unknown>('catalog'));
 }
 
-/** What the listener page needs: the published services and the focus, in one request. */
-export async function readListenerCatalog(store: KvStore): Promise<{ services: CatalogService[]; focus: Focus }> {
+/** What the listener page needs: the published services and the modes, in one request. */
+export async function readListenerCatalog(store: KvStore): Promise<{ services: CatalogService[]; offer: ModeOffer }> {
     const values = await store.list<unknown>('catalog');
-    return { services: currentServices(values), focus: focusOf(values) };
+    return { services: currentServices(values), offer: publishedOffer(values) };
 }
 
 /**
- * Publishes the focus for listeners if it differs from the published one. Returns true when
+ * Publishes the modes for listeners if they differ from the published one. Returns true when
  * something was written. Without a catalog category there is nothing to show yet, but the
  * category is created so the choice is there once services are published.
  */
-export async function publishSiteInfo(store: KvStore, focus: Focus): Promise<boolean> {
+export async function publishSiteInfo(store: KvStore, offer: ModeOffer): Promise<boolean> {
     const values = await store.list<unknown>('catalog');
     const existing = values.find((value) => isSiteInfo(value.data)) as StoredValue<SiteInfo> | undefined;
-    if (existing && existing.data.version === 1 && existing.data.focus === focus) return false;
-    if (!existing && focus === DEFAULT_FOCUS) return false;
-    const info: SiteInfo = { type: 'site', version: 1, focus };
+    const info: SiteInfo = { type: 'site', version: 1, ...storedOffer(offer) };
+    if (existing && JSON.stringify(existing.data) === JSON.stringify(info)) return false;
+    if (!existing && !info.modes && info.focus === DEFAULT_MODE) return false;
     await store.categoryId('catalog', true);
     await store.save('catalog', info, existing?.valueId);
     return true;

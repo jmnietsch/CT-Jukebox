@@ -31,6 +31,8 @@ export interface SongFilters {
 }
 
 export interface UrlState extends SongFilters {
+  /** Id of the mode (modes.ts) as it stands in the link; null when there is only one. */
+  mode: string | null;
   song: number | null;
 }
 

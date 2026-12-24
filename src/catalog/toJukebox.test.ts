@@ -88,6 +88,21 @@ describe('catalogToSongs kinds', () => {
             'Predigt',
         ]);
     });
+
+    /**
+     * Claim: Several kinds can be asked for at once (all enabled modes), in agenda order, and
+     * the band is only named on what the band plays, not on a reading or a sermon.
+     * Checks: titles and teams for a service with a song, a reading and a sermon without people of their own.
+     */
+    it('mixes kinds and names the band only where it plays', () => {
+        const segments = [song(1, 'Way Maker', 1), song(2, 'Psalm 23', 1, null, 'reading'), song(3, 'Gnade', 1, null, 'sermon')];
+        const songs = catalogToSongs([service(5, '2026-11-22', null, segments)], ['sermon', 'reading', 'song']);
+        expect(songs.map((entry) => [entry.title, entry.team])).toEqual([
+            ['Way Maker', ['Anna', 'Miriam']],
+            ['Psalm 23', []],
+            ['Gnade', []],
+        ]);
+    });
 });
 
 describe('parseTimings', () => {

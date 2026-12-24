@@ -32,16 +32,15 @@ import {
 } from '../store/backup';
 import { KvStore, ModuleNotFoundError, type KvClient, type StoredValue } from '../store/kv';
 import {
-    DEFAULT_FOCUS,
     DEFAULT_JUKEBOX_SETTINGS,
-    isFocus,
+    offerOf,
     readSettings,
     saveSettings,
     serviceNames,
     timeZoneOf,
-    type Focus,
     type JukeboxSettings,
 } from '../store/settings';
+import { isModeId, jukeboxMode, MODE_IDS, storedOffer, type JukeboxMode, type ModeId, type ModeOffer } from '../modes';
 import { formatDate } from '../jukebox/ui/format';
 import { initThemeToggle } from '../jukebox/ui/theme';
 import { icon } from '../jukebox/ui/icons';
@@ -59,7 +58,7 @@ import { el, errorText } from './dom';
 import { serviceHref } from './serviceHref';
 import { cacheMatches, dropLegacyPreviewCache, previewCacheScope, readPreviewCache, writePreviewCache } from './previewCache';
 import { appName } from '../utils/appName';
-import { locale, t } from '../i18n/i18n';
+import { joinList, locale, t } from '../i18n/i18n';
 import { setPageTitle } from '../utils/pageTitle';
 
 export interface AdminOptions {
@@ -111,13 +110,10 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     const publishState = el('span', { class: 'admin-pill', hidden: '' });
     const fromInput = el('input', { type: 'date', class: 'field-control', id: 'from-date' });
     const calendarsInput = el('input', { type: 'text', class: 'field-control', id: 'calendars' });
-    const focusSelect = el(
-        'select',
-        { class: 'field-control', id: 'focus' },
-        el('option', { value: 'songs' }, t('Lieder')),
-        el('option', { value: 'sermons' }, t('Predigten')),
-    );
-    const markStep = el('span', {}, t('Lieder markieren'));
+    const modeBoxes = MODE_IDS.map((id) => el('input', { type: 'checkbox', id: `mode-${id}`, value: id }));
+    const startSelect = el('select', { class: 'field-control', id: 'start-mode' });
+    const startField = el('label', { for: 'start-mode' }, t('Startet mit'), startSelect);
+    const markStep = el('span', {}, jukeboxMode('songs').markStep);
     const musicInput = el('input', { type: 'text', class: 'field-control', id: 'music-services', placeholder: 'Musik' });
     const sermonInput = el('input', { type: 'text', class: 'field-control', id: 'sermon-services', placeholder: 'Predigt' });
     const timeZoneInput = el('input', {
@@ -245,7 +241,15 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
                     { class: 'admin-settings' },
                     el('label', { for: 'from-date' }, t('Gottesdienste ab'), fromInput),
                     el('label', { for: 'calendars' }, t('Kalender (Komma-getrennt)'), calendarsInput),
-                    el('label', { for: 'focus' }, t('Schwerpunkt'), focusSelect),
+                    el(
+                        'fieldset',
+                        { class: 'admin-modes' },
+                        el('legend', {}, t('Hörer finden')),
+                        ...modeBoxes.map((box, index) =>
+                            el('label', { class: 'admin-check', for: box.id }, box, jukeboxMode(MODE_IDS[index]).many),
+                        ),
+                    ),
+                    startField,
                     el('label', { for: 'music-services' }, t('Dienst Musik (wer spielt)'), musicInput),
                     el('label', { for: 'sermon-services' }, t('Dienst Predigt (wer predigt)'), sermonInput),
                     el('label', { for: 'time-zone' }, t('Zeitzone der Gemeinde'), timeZoneInput),
@@ -330,9 +334,22 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         return timeZoneOf(settings?.data);
     }
 
-    function currentFocus(): Focus {
-        return currentSettings().focus ?? DEFAULT_FOCUS;
+    function currentOffer(): ModeOffer {
+        return offerOf(currentSettings());
     }
+
+    function checkedModes(): ModeId[] {
+        return MODE_IDS.filter((_, index) => modeBoxes[index].checked);
+    }
+
+    /** "Startet mit" offers the ticked modes, and only shows when there is a choice. */
+    function updateStartField(start = startSelect.value): void {
+        const modes = checkedModes();
+        startSelect.replaceChildren(...modes.map((id) => el('option', { value: id }, jukeboxMode(id).many)));
+        startSelect.value = isModeId(start) && modes.includes(start) ? start : (modes[0] ?? '');
+        startField.hidden = modes.length < 2;
+    }
+    for (const box of modeBoxes) box.addEventListener('change', () => updateStartField());
 
     /**
      * Asks ChurchTools for the services and Ablaufpläne. On an ordinary visit only the
@@ -378,6 +395,7 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
     }
 
     type ServiceState = 'none' | 'open' | 'done';
+    type StatusPart = { state: ServiceState; text: string };
     type Filter = 'all' | ServiceState | 'hidden';
     let filter: Filter = 'all';
     /** Services whose published state differs from the preview (A3). */
@@ -403,25 +421,28 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         return recordings.get(service.eventId)?.data.youtubeVideoId ?? null;
     }
 
-    function serviceState(service: CatalogService): { state: ServiceState; text: string; note: string | null } {
-        if (!videoIdOf(service)) return { state: 'none', text: t('Keine Aufnahme'), note: null };
-        // Counted is what listeners see (the focus); the other kind is only a note.
-        const sermons = currentFocus() === 'sermons';
-        const main = service.segments.filter((segment) => segment.kind === (sermons ? 'sermon' : 'song'));
-        const timed = main.filter((segment) => segment.timing).length;
-        const otherOpen = service.segments.some((segment) => segment.kind === 'sermon' && !segment.timing);
-        // In the song focus an unmarked sermon is worth a note; in the sermon focus songs don't matter.
-        const note = !sermons && otherOpen ? t('Predigt ohne Zeitmarke') : null;
-        if (sermons && main.length === 0) return { state: 'open', text: t('Keine Predigt im Ablauf'), note };
-        if (timed < main.length) {
-            const text = sermons
-                ? main.length === 1
-                    ? t('Predigt nicht markiert')
-                    : t('{timed} von {count} Predigten markiert', { timed, count: main.length })
-                : t('{timed} von {count} Liedern markiert', { timed, count: main.length });
-            return { state: 'open', text, note };
-        }
-        return { state: 'done', text: t('Fertig'), note };
+    /** How far one mode's segments of a service are marked. */
+    function modeState(service: CatalogService, mode: JukeboxMode): { done: boolean; text: string } {
+        const segments = service.segments.filter((segment) => mode.kinds.includes(segment.kind));
+        const timed = segments.filter((segment) => segment.timing).length;
+        if (segments.length === 0 && mode.noneInPlan) return { done: false, text: mode.noneInPlan };
+        if (timed === segments.length) return { done: true, text: t('{many} fertig', { many: mode.many }) };
+        if (segments.length === 1 && mode.openOne) return { done: false, text: mode.openOne };
+        return { done: false, text: t(mode.openCount, { timed, count: segments.length }) };
+    }
+
+    /** The state of a service, and what its status cell shows: one part per enabled mode while something is open. */
+    function serviceState(service: CatalogService): { state: ServiceState; parts: StatusPart[]; notes: string[] } {
+        if (!videoIdOf(service)) return { state: 'none', parts: [{ state: 'none', text: t('Keine Aufnahme') }], notes: [] };
+        const { modes } = currentOffer();
+        const states = modes.map((id) => modeState(service, jukeboxMode(id)));
+        // Counted is what listeners see (the enabled modes); another mode is only worth a note.
+        const notes = MODE_IDS.filter((id) => !modes.includes(id))
+            .map(jukeboxMode)
+            .filter((mode) => mode.noteWhenOff && !modeState(service, mode).done && service.segments.some((segment) => mode.kinds.includes(segment.kind)))
+            .map((mode) => mode.noteWhenOff!);
+        if (states.every((entry) => entry.done)) return { state: 'done', parts: [{ state: 'done', text: t('Fertig') }], notes };
+        return { state: 'open', parts: states.map(({ done, text }) => ({ state: done ? 'done' : 'open', text })), notes };
     }
 
     const PILL_TONE: Record<ServiceState, string> = { none: 'neutral', open: 'warning', done: 'success' };
@@ -556,10 +577,11 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         /** Updates status, link and button after a change, without rebuilding the row (keeps focus). */
         function refresh(): void {
             const current = serviceState(service);
-            statusCell.replaceChildren(
-                hidden ? pill(t('Ausgeblendet'), 'neutral') : pill(current.text, PILL_TONE[current.state]),
-            );
-            if (current.note && !hidden) statusCell.append(el('span', { class: 'admin-note' }, current.note));
+            const pills = hidden
+                ? [pill(t('Ausgeblendet'), 'neutral')]
+                : current.parts.map((part) => pill(part.text, PILL_TONE[part.state]));
+            statusCell.replaceChildren(...pills);
+            if (!hidden) for (const note of current.notes) statusCell.append(el('span', { class: 'admin-note' }, note));
             if (isUnpublished(service.eventId)) {
                 statusCell.append(el('span', { class: 'admin-note admin-note-unpublished' }, t('Nicht veröffentlicht')));
             }
@@ -789,11 +811,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
         [settings, recordings] = await Promise.all([readSettings(store), readRecordings(store)]);
         fromInput.value = currentSettings().fromDate;
         calendarsInput.value = currentSettings().calendarNames.join(', ');
-        focusSelect.value = currentFocus();
+        const offer = currentOffer();
+        modeBoxes.forEach((box, index) => (box.checked = offer.modes.includes(MODE_IDS[index])));
+        updateStartField(offer.start);
         musicInput.value = serviceNames(currentSettings()).musicServiceNames.join(', ');
         sermonInput.value = serviceNames(currentSettings()).sermonServiceNames.join(', ');
         timeZoneInput.value = timeZone();
-        markStep.textContent = currentFocus() === 'sermons' ? t('Predigten markieren') : t('Lieder markieren');
+        markStep.textContent = offer.modes.length === 1 ? jukeboxMode(offer.start).markStep : t('Zeitmarken setzen');
         channelInput.value = currentSettings().youtubeChannel ?? '';
         apiKeyInput.value = currentSettings().youtubeApiKey ?? '';
         youtubeSection.open = !youtubeReady();
@@ -847,14 +871,17 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             if (!isTimeZone(zone)) {
                 throw new Error(t('Zeitzone nicht erkannt. Erwartet wird ein Name wie „Europe/Berlin“ oder „America/Chicago“.'));
             }
-            const focus: Focus = isFocus(focusSelect.value) ? focusSelect.value : DEFAULT_FOCUS;
+            const modes = checkedModes();
+            if (modes.length === 0) throw new Error(t('Bitte mindestens eines wählen, das Hörer finden.'));
+            const offer = offerOf({ focus: startSelect.value, modes });
             const list = (input: HTMLInputElement) =>
                 input.value
                     .split(',')
                     .map((name) => name.trim())
                     .filter(Boolean);
             // Stored from the first save on, so the dates don't depend on where an admin's browser is.
-            const next: JukeboxSettings = { ...currentSettings(), fromDate: fromInput.value, calendarNames: names, focus, timeZone: zone };
+            const { modes: _previous, ...kept } = currentSettings();
+            const next: JukeboxSettings = { ...kept, ...storedOffer(offer), fromDate: fromInput.value, calendarNames: names, timeZone: zone };
             const music = list(musicInput);
             const sermon = list(sermonInput);
             // Empty or the default: not stored, so the default applies.
@@ -863,11 +890,13 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             if (sermon.length && sermon.join() !== DEFAULT_SERMON_SERVICES.join()) next.sermonServices = sermon;
             else delete next.sermonServices;
             settings = await saveSettings(requireStore(), next, settings);
-            // Listeners can't read the settings: the focus takes effect for them at once.
-            const focusChanged = await publishSiteInfo(requireStore(), focus);
+            // Listeners can't read the settings: the modes take effect for them at once.
+            const offerChanged = await publishSiteInfo(requireStore(), offer);
             await load();
-            return focusChanged
-                ? t('Einstellungen gespeichert. Hörer sehen jetzt {what}.', { what: focus === 'sermons' ? t('Predigten') : t('Lieder') })
+            return offerChanged
+                ? t('Einstellungen gespeichert. Hörer sehen jetzt {what}.', {
+                      what: joinList(offer.modes.map((id) => jukeboxMode(id).many)),
+                  })
                 : t('Einstellungen gespeichert.');
         }, settingsStatus),
     );
@@ -939,8 +968,8 @@ export function mountAdmin(app: HTMLElement, options: AdminOptions): void {
             renderRows();
             // Hidden services are left out; published ones that are hidden now are removed.
             const result = await publishCatalog(requireStore(), withoutHidden(preview, recordings));
-            // Also after an import, the settings' focus reaches listeners with the catalog.
-            await publishSiteInfo(requireStore(), currentFocus());
+            // Also after an import, the settings' modes reach listeners with the catalog.
+            await publishSiteInfo(requireStore(), currentOffer());
             await refreshPublishState();
             renderRows();
             return (

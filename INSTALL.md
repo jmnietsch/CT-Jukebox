@@ -12,14 +12,18 @@ German ChurchTools; an English one words them differently.
 ## 1. Pick the zip
 
 Each [GitHub release](https://github.com/jmnietsch/ct-jukebox/releases) has two zips. They differ only in the key, the fallback
-name and the default main focus; the Verwaltung can switch the focus later.
+name and what listeners find at first. The Verwaltung can change that later, so one zip is enough
+for songs, sermons or both.
 
-| Zip | Key to install under | Default focus |
+| Zip | Key to install under | Listeners find at first |
 | --- | --- | --- |
 | `jukebox-v<version>.zip` | `jukebox` | songs |
 | `jukebox-sermon-v<version>.zip` | `jukebox-sermon` | sermons |
 
-Both can run side by side on one instance, each with its own data.
+For songs and sermons together, install one of them and tick both in the Einstellungen (step 4).
+Both zips can also run side by side on one instance, but then each has its own data and setup.
+There is no merge of the two yet: importing one's backup into the other takes whole services, so
+for a service timed in both, one side's time marks have to be entered again.
 
 **The key is built into the zip.** The page loads its files from `/ccm/<key>/assets/…`, so
 the key entered in ChurchTools must be exactly the zip's key. A wrong key shows as an empty
@@ -60,7 +64,8 @@ In the Verwaltung:
 
 1. **Einstellungen:** the calendar(s) whose events are services (comma-separated names), the
    first service date to include, the Dienst whose people are the band („Dienst Musik“) and the
-   one for sermons („Dienst Predigt“), the main focus, and the church's time zone („Zeitzone der
+   one for sermons („Dienst Predigt“), what listeners find („Hörer finden“:
+   songs, sermons or both; with both, „Startet mit“ sets which opens first), and the church's time zone („Zeitzone der
    Gemeinde“, a name like `Europe/Berlin` or `America/Chicago`; it decides the date a service
    is listed under and is pre-filled with your browser's zone). „Einstellungen speichern“.
 2. **YouTube-Kanal** (optional, recommended): the channel (`@handle`, channel id or link) and a
